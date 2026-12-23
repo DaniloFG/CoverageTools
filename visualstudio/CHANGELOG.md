@@ -46,9 +46,9 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - `Go to Next Uncovered Line` and `Go to Previous Uncovered Line`.
 - `Run All Coverage` and `Run Coverage...`, which lists the test projects and
   runs the ones you tick; `Stop Coverage` and `Clear Coverage`.
-- `Run Coverage` in the right-click menu of the Solution Explorer, for the
-  solution, projects, folders and test files. It appears only where there are
-  tests to run, and partial runs add to the project's coverage.
+- With a solution open, `Run Coverage` in the right-click menu of the Solution
+  Explorer, for the solution, projects, folders and test files. It appears only
+  where there are tests to run, and partial runs add to the project's coverage.
 - .NET (C#) support for VSTest test projects, using the coverage collector the
   project already has, and for Microsoft.Testing.Platform test projects
   (MSTest, NUnit, xUnit v3, TUnit).

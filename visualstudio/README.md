@@ -321,8 +321,8 @@ You only need the ones your solution uses.
 
 **Display and data**
 
-- **Coverage can go stale.** If you edit a file after a run, its lines keep the
-  colors of that run until you run again.
+- **Coverage can go stale.** After you edit a file, the lines you did not touch
+  keep the colors of the last run until you run again.
 - **Partial runs from the terminal count as full runs** and replace the
   project's data. Use the Solution Explorer for partial runs that add up.
 - **Nothing is saved.** Coverage starts empty every time you open a solution,
@@ -343,6 +343,9 @@ You only need the ones your solution uses.
 - **.NET projects are never run in parallel with each other**, because their
   builds share the projects they reference. Parallel mode speeds up solutions
   that mix stacks, or that have several Node or Python projects.
+- **With a folder open instead of a solution**, the right-click menu of the
+  Solution Explorer has no `Run Coverage`. Choose projects with
+  `Run Coverage...` instead.
 - **The parallel limits are estimates.** The extension cannot know how much a
   test run will need: it assumes 1.5 GB of memory per run.
 - **Very large selections of .NET or Python tests.** What you select goes on one
