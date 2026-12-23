@@ -12,14 +12,12 @@ public static class Merge
     {
         if (parts.Count == 0) throw new ArgumentException("UnionFiles needs at least one part");
         var comparer = (rules ?? PathRules.Current).Comparer;
-        var result = parts[0];
-        for (var i = 1; i < parts.Count; i++)
+        foreach (var part in parts)
         {
-            if (!comparer.Equals(parts[i].Path, result.Path))
-                throw new ArgumentException($"UnionFiles got different paths: {result.Path} and {parts[i].Path}");
-            result = Union(result, parts[i]);
+            if (!comparer.Equals(part.Path, parts[0].Path))
+                throw new ArgumentException($"UnionFiles got different paths: {parts[0].Path} and {part.Path}");
         }
-        return result;
+        return Union([.. parts]);
     }
 
     /// <summary>
@@ -29,24 +27,31 @@ public static class Merge
     public static IReadOnlyList<FileCoverage> UnionFileLists(
         IReadOnlyList<FileCoverage> a, IReadOnlyList<FileCoverage> b, PathRules? rules = null)
     {
-        var places = new Dictionary<string, int>(a.Count + b.Count, (rules ?? PathRules.Current).Comparer);
-        var result = new List<FileCoverage>(a.Count + b.Count);
-        foreach (var list in new[] { a, b })
+        var byPath = new Dictionary<string, List<FileCoverage>>(a.Count + b.Count, (rules ?? PathRules.Current).Comparer);
+        var inOrder = new List<List<FileCoverage>>(a.Count + b.Count);
+        foreach (var file in a.Concat(b))
         {
-            foreach (var file in list)
+            if (!byPath.TryGetValue(file.Path, out var parts))
             {
-                if (places.TryGetValue(file.Path, out var place))
-                {
-                    result[place] = Union(result[place], file);
-                }
-                else
-                {
-                    places.Add(file.Path, result.Count);
-                    result.Add(file);
-                }
+                parts = new List<FileCoverage>(1);
+                byPath.Add(file.Path, parts);
+                inOrder.Add(parts);
             }
+            parts.Add(file);
         }
-        return result;
+        return inOrder.ConvertAll(Union);
+    }
+
+    /// <summary>
+    /// The sum of the parts, which it takes over. Neighbours are added up first, then those sums: one part after the other onto a single sum
+    /// would copy it again for each of them.
+    /// </summary>
+    private static FileCoverage Union(List<FileCoverage> parts)
+    {
+        for (var count = parts.Count; count > 1; count = (count + 1) / 2)
+            for (var i = 0; i < count; i += 2)
+                parts[i / 2] = i + 1 < count ? Union(parts[i], parts[i + 1]) : parts[i];
+        return parts[0];
     }
 
     private static FileCoverage Union(FileCoverage a, FileCoverage b) => new(
