@@ -130,20 +130,20 @@ public static class UiAutomation
     // The mouse acts on whatever is in front, and not at all on a window that a dialog disables: both pass, or explain the failure.
     private static Point Reach(AutomationElement element)
     {
-        const int HalfRow = 12;
         var place = Point.Empty;
         Wait.Until(
             $"the mouse to reach {Describe(element)}",
             () =>
             {
-                var bounds = element.Current.BoundingRectangle;
+                // An item of a tree can be as wide as the tree and as tall as all that is below it: its text is what is sure to answer.
+                var target = element.FindFirst(TreeScope.Subtree, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)) ?? element;
+                var bounds = target.Current.BoundingRectangle;
                 if (bounds.IsEmpty)
                 {
                     return false;
                 }
 
-                // Near the top: an expanded item of a tree is as tall as everything below it.
-                place = new Point((int)(bounds.Left + (bounds.Width / 2)), (int)(bounds.Top + Math.Min(bounds.Height / 2, HalfRow)));
+                place = new Point((int)(bounds.Left + (bounds.Width / 2)), (int)(bounds.Top + (bounds.Height / 2)));
                 return TopLevelWindow.At(place)?.Handle == WindowOf(element);
             },
             ReachLimit,

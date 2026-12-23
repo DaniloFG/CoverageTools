@@ -120,8 +120,7 @@ public sealed class VisualStudioApp : IDisposable
         {
             if (pane.Name == name)
             {
-                var document = pane.TextDocument;
-                return document.StartPoint.CreateEditPoint().GetText(document.EndPoint);
+                return ReadText(pane);
             }
         }
 
@@ -177,8 +176,8 @@ public sealed class VisualStudioApp : IDisposable
     }
 
     /// <summary>
-    /// Selects an item in Solution Explorer, by the names on the way to it from the solution: a project, a folder, a
-    /// file. Without names, selects the solution itself.
+    /// Selects an item in Solution Explorer, by the names on the screen on the way to it from the solution: a project, a
+    /// folder, a file. Without names, selects the solution itself.
     /// </summary>
     public void SelectInSolutionExplorer(params string[] names)
     {
@@ -194,10 +193,12 @@ public sealed class VisualStudioApp : IDisposable
                 var node = dte.ToolWindows.SolutionExplorer.UIHierarchyItems.Item(1);
                 foreach (var name in names)
                 {
-                    var children = node.UIHierarchyItems;
-                    children.Expanded = true;
-                    there = string.Join(", ", children.Cast<EnvDTE.UIHierarchyItem>().Select(child => child.Name));
-                    if (children.Cast<EnvDTE.UIHierarchyItem>().FirstOrDefault(child => child.Name == name) is not { } next)
+                    node.UIHierarchyItems.Expanded = true;
+
+                    // The name of "Dependencies" comes with an asterisk in front that the screen does not show.
+                    var children = node.UIHierarchyItems.Cast<EnvDTE.UIHierarchyItem>().ToLookup(child => child.Name.TrimStart('*'));
+                    there = string.Join(", ", children.Select(child => child.Key));
+                    if (children[name].FirstOrDefault() is not { } next)
                     {
                         return false;
                     }
@@ -290,6 +291,20 @@ public sealed class VisualStudioApp : IDisposable
         automation = null;
         com.Dispose();
         tree.Dispose();
+    }
+
+    /// <summary>The whole text of a pane. Most of those that nothing was written to yet have no document, and only answer that they failed.</summary>
+    internal static string ReadText(EnvDTE.OutputWindowPane pane)
+    {
+        try
+        {
+            var document = pane.TextDocument;
+            return document.StartPoint.CreateEditPoint().GetText(document.EndPoint);
+        }
+        catch (COMException error) when (error.ErrorCode == NativeMethods.UnspecifiedFailure)
+        {
+            return "";
+        }
     }
 
     internal static object? FindAutomationObject(int majorVersion, int processId)

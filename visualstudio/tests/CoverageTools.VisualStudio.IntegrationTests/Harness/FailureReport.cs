@@ -1,5 +1,4 @@
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
 using EnvDTE80;
@@ -85,7 +84,9 @@ internal static class FailureReport
                 {
                     foreach (EnvDTE.OutputWindowPane pane in dte.ToolWindows.OutputWindow.OutputWindowPanes)
                     {
-                        lines.AddRange(ReadEnd(pane));
+                        var text = VisualStudioApp.ReadText(pane).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+                        lines.Add($"[{pane.Name}]{(text.Length == 0 ? " is empty" : "")}");
+                        lines.AddRange(text.Skip(text.Length - LastEntries));
                     }
                 }
 
@@ -101,24 +102,5 @@ internal static class FailureReport
         return File.Exists(file)
             ? File.ReadLines(file).Where(line => line.Contains("CoverageTools")).Take(LastEntries)
             : [$"(there is no {file})"];
-    }
-
-    private static IReadOnlyList<string> ReadEnd(EnvDTE.OutputWindowPane pane)
-    {
-        var lines = new List<string>();
-        try
-        {
-            lines.Add($"[{pane.Name}]");
-            var document = pane.TextDocument;
-            var text = document.StartPoint.CreateEditPoint().GetText(document.EndPoint);
-            lines.AddRange(text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Reverse().Take(LastEntries).Reverse());
-        }
-        catch (Exception error)
-        {
-            // Visual Studio has panes of its own that are not text, and they must not hide the ones that are.
-            lines.Add($"(could not be read: {error.Message})");
-        }
-
-        return lines;
     }
 }
