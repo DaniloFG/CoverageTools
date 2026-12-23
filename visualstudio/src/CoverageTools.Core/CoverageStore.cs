@@ -1,42 +1,163 @@
+using System.Runtime.CompilerServices;
+
 namespace CoverageTools.Core;
 
 /// <summary>
-/// The coverage accumulated so far, per project key. A project holds at most one entry per file; a file that several projects cover shows up
-/// in a <see cref="CoverageSnapshot"/> once, with one part per project.
+/// The coverage accumulated so far, per project key. A project holds at most one entry per file; a file that several projects cover shows
+/// up in a <see cref="CoverageSnapshot"/> once, with one part per project.
 /// </summary>
 /// <remarks>
-/// Safe on several threads at once. The work of a call is done on the calling thread, outside the lock, so writers do not wait for each other's
-/// merging; <see cref="Changed"/> is raised on the thread that made the change, after it, under no lock.
+/// Safe on several threads at once. The work of a call is done on the calling thread, outside the lock, so writers do not wait for each
+/// other's merging; <see cref="Changed"/> is raised on the thread that made the change, after it, under no lock.
 /// </remarks>
 public sealed class CoverageStore : ICoverageSink
 {
+    private readonly Action<string>? _onError;
+    private readonly PathRules _rules;
+    private readonly object _lock = new();
+    private readonly object _snapshotLock = new();
+    private readonly ConditionalWeakTable<Delegate, StrongBox<int>> _failures = new();
+    private State _state = new(0, []);
+    private CoverageSnapshot _snapshot = CoverageSnapshot.Empty;
+    private long _replacements;
+
     /// <param name="onError">Gets a message the first time a listener of <see cref="Changed"/> throws; the others are still called.</param>
     /// <param name="rules">How paths compare; the platform's when omitted.</param>
     public CoverageStore(Action<string>? onError = null, PathRules? rules = null)
     {
+        _onError = onError;
+        _rules = rules ?? PathRules.Current;
     }
 
     /// <summary>The coverage is another one. Not raised by a call that changed nothing.</summary>
-    public event EventHandler? Changed
+    public event EventHandler? Changed;
+
+    /// <inheritdoc />
+    public void Replace(string key, IReadOnlyList<FileCoverage> files)
     {
-        add => throw new NotImplementedException();
-        remove => throw new NotImplementedException();
+        var replacement = Interlocked.Increment(ref _replacements);
+        var next = new Held(key, Merge.UnionFileLists(files, [], _rules), replacement);
+        lock (_lock)
+        {
+            var current = Find(key);
+            if (current is not null && current.Replacement > replacement) return;
+            var isChange = current is null || current.Files.Count > 0 || next.Files.Count > 0;
+            Put(next, isChange);
+            if (!isChange) return;
+        }
+        RaiseChanged();
     }
 
     /// <inheritdoc />
-    public void Replace(string key, IReadOnlyList<FileCoverage> files) => throw new NotImplementedException();
-
-    /// <inheritdoc />
-    public void Union(string key, IReadOnlyList<FileCoverage> files) => throw new NotImplementedException();
+    public void Union(string key, IReadOnlyList<FileCoverage> files)
+    {
+        while (true)
+        {
+            var current = Find(key);
+            if (current is not null && files.Count == 0) return;
+            var next = new Held(key, Merge.UnionFileLists(current?.Files ?? [], files, _rules), current?.Replacement ?? 0);
+            lock (_lock)
+            {
+                if (Find(key) != current) continue; // What was added to is no longer there.
+                Put(next, isChange: true);
+            }
+            RaiseChanged();
+            return;
+        }
+    }
 
     /// <summary>Forgets one project, or all of them when no key is given.</summary>
-    public void Clear(string? key = null) => throw new NotImplementedException();
+    public void Clear(string? key = null)
+    {
+        lock (_lock)
+        {
+            var kept = key is null ? [] : _state.Projects.Where(project => project.Key != key).ToArray();
+            if (kept.Length == _state.Projects.Count) return;
+            Volatile.Write(ref _state, new State(_state.Version + 1, kept));
+        }
+        RaiseChanged();
+    }
 
     /// <summary>
     /// The coverage now. The first call after a change adds up every file that several projects cover, which takes a while for a large
     /// workspace: never on the UI thread. Later calls give the same object.
     /// </summary>
-    public CoverageSnapshot Snapshot() => throw new NotImplementedException();
+    public CoverageSnapshot Snapshot()
+    {
+        var known = Volatile.Read(ref _snapshot);
+        if (known.Version == Volatile.Read(ref _state).Version) return known;
+        // One thread at a time: the next one finds the work done, and the files that did not change are the same objects for both.
+        lock (_snapshotLock)
+        {
+            var state = Volatile.Read(ref _state);
+            if (_snapshot.Version != state.Version) Volatile.Write(ref _snapshot, SnapshotOf(state));
+            return _snapshot;
+        }
+    }
+
+    private CoverageSnapshot SnapshotOf(State state)
+    {
+        var partsByPath = new Dictionary<string, List<FileCoverage>>(_snapshot.Files.Count, _rules.Comparer);
+        foreach (var file in state.Projects.SelectMany(project => project.Files))
+        {
+            if (partsByPath.TryGetValue(file.Path, out var parts)) parts.Add(file);
+            else partsByPath.Add(file.Path, new List<FileCoverage>(1) { file });
+        }
+        var files = partsByPath.Values
+            .Select(parts => _snapshot.Find(parts[0].Path) is { } known && known.Parts.SequenceEqual(parts)
+                ? known
+                : new CoveredFile(parts, _rules))
+            .OrderBy(file => file.Path, StringComparer.Ordinal)
+            .ToArray();
+        return new CoverageSnapshot(state.Version, files, state.Projects.Select(project => project.Coverage).ToArray(), _rules);
+    }
+
+    private Held? Find(string key) => Volatile.Read(ref _state).Projects.FirstOrDefault(project => project.Key == key);
+
+    /// <summary>Puts a project in its place, or behind the others when it is new. Under the lock.</summary>
+    private void Put(Held next, bool isChange)
+    {
+        var projects = _state.Projects.ToList();
+        var place = projects.FindIndex(project => project.Key == next.Key);
+        if (place < 0) projects.Add(next);
+        else projects[place] = next;
+        Volatile.Write(ref _state, new State(_state.Version + (isChange ? 1 : 0), projects));
+    }
+
+    private void RaiseChanged()
+    {
+        foreach (var listener in Changed?.GetInvocationList() ?? [])
+        {
+            try
+            {
+                ((EventHandler)listener)(this, EventArgs.Empty);
+            }
+            catch (Exception error)
+            {
+                // It must stop neither the other listeners nor the run whose coverage this is.
+                if (Interlocked.Exchange(ref _failures.GetOrCreateValue(listener).Value, 1) == 0)
+                    _onError?.Invoke($"A coverage listener failed: {error}");
+            }
+        }
+    }
+
+    /// <summary>Everything the store holds at one moment. Immutable, so that it is read without the lock.</summary>
+    /// <param name="Projects">In the order they first got coverage.</param>
+    private sealed record State(long Version, IReadOnlyList<Held> Projects);
+
+    /// <summary>What a project holds. Immutable.</summary>
+    /// <param name="files">One entry per file.</param>
+    /// <param name="replacement">The number of the replacement it comes from, in the order they started; 0 for none.</param>
+    private sealed class Held(string key, IReadOnlyList<FileCoverage> files, long replacement)
+    {
+        public string Key { get; } = key;
+
+        public IReadOnlyList<FileCoverage> Files { get; } = files;
+
+        public long Replacement { get; } = replacement;
+
+        public ProjectCoverage Coverage { get; } = new(key, files.Aggregate(default(FileSummary), (sum, file) => sum + file.Summary));
+    }
 }
 
 /// <summary>The accumulated coverage at one moment. Immutable; any thread, the UI thread included.</summary>
@@ -66,8 +187,8 @@ public sealed class CoverageSnapshot
     public long Version { get; }
 
     /// <summary>
-    /// One entry per file, in ordinal order of path. A file that no project got new coverage for is the same object as in the snapshot before, so
-    /// who shows a file sees at once that nothing changed.
+    /// One entry per file, in ordinal order of path. A file that no project got new coverage for is the same object as in the snapshot
+    /// before, so who shows a file sees at once that nothing changed.
     /// </summary>
     public IReadOnlyList<CoveredFile> Files { get; }
 
@@ -80,7 +201,7 @@ public sealed class CoverageSnapshot
     /// <summary>Without coverage there is nothing to show, which is not the same as 0%.</summary>
     public bool IsEmpty => Files.Count == 0;
 
-    /// <summary>The entry of a file, by the rules of the platform; null when it has no coverage. Takes the same time for any size.</summary>
+    /// <summary>The entry of a file, by the rules of the platform; null without coverage. Takes the same time for any size.</summary>
     public CoveredFile? Find(string path) => _byPath.TryGetValue(path, out var file) ? file : null;
 }
 
