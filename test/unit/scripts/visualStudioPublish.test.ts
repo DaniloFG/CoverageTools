@@ -9,10 +9,15 @@ const ROOT = path.resolve(__dirname, '../../..');
 const MARKETPLACE = 'An error occurred while communicating with the marketplace: ';
 const said = (id: string, text: string) => `VSSDK: error VsixPub${id} : ${text}\r\n`;
 
+const UPLOADED = "VSSDK: information VsixPub0038 : Uploaded 'Coverage Tools' to the marketplace.\r\n";
+
 test('exit code 0: published', () => {
-  expect(readResult(0, "VSSDK: information VsixPub0038 : Uploaded 'Coverage Tools' to the marketplace.\r\n", '0.3.0').result).toBe(
-    'published',
-  );
+  expect(readResult(0, UPLOADED, '0.3.0').result).toBe('published');
+});
+
+test('a crash after the upload: published, and without its release the next merge would send the same version again', () => {
+  const crash = 'Unhandled Exception: System.IO.FileNotFoundException: Could not load file or assembly\r\n';
+  expect(readResult(3762504530, UPLOADED + crash, '0.3.0').result).toBe('published');
 });
 
 test.each([
