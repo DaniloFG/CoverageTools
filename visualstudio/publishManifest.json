@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/vsix-publish",
+  "identity": {
+    "internalName": "coverage-tools-visual-studio"
+  },
+  "publisher": "DaniloFG",
+  "overview": "README.md",
+  "assetFiles": [],
+  "categories": ["testing", "coding"],
+  "priceCategory": "free",
+  "private": false,
+  "qna": true,
+  "repo": "https://github.com/DaniloFG/CoverageTools"
+}
