@@ -1,0 +1,205 @@
+name: Publish Visual Studio extension
+
+# Publishes the extension of visualstudio/ to the Visual Studio Marketplace after testing, building and checking it.
+# The VS Code extension has a workflow of its own (publish-extension.yml). When this one runs:
+#  - on every merge to main that touches what goes into the extension. The version is the one in the manifest of
+#    the package (source.extension.vsixmanifest) when it is above the last for-visual-studio-v* tag; otherwise the
+#    last tag with its last number + 1 (see scripts/visualstudio-version.mjs). For a minor or major, bump the
+#    manifest by hand. If the version is already released, the workflow ends without error;
+#  - when a tag such as "for-visual-studio-v0.5.1" is pushed (the published version is the tag's);
+#  - manually, from Actions → Run workflow.
+on:
+  push:
+    branches: [main]
+    # Only what ends up in the .vsix or on its Marketplace page: the sources and their build files, the images, the
+    # page, the CHANGELOG, the license and the lock file, which has the version of the bundled c8. Not the tests.
+    # Tags ignore this filter.
+    paths:
+      - 'visualstudio/src/**'
+      - 'visualstudio/images/**'
+      - 'visualstudio/Directory.Build.props'
+      - 'visualstudio/Directory.Build.targets'
+      - 'visualstudio/publishManifest.json'
+      - 'visualstudio/README.md'
+      - 'visualstudio/CHANGELOG.md'
+      - 'LICENSE'
+      - 'package-lock.json'
+    # Not "v...": a v* tag publishes the VS Code extension.
+    tags: ['for-visual-studio-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (e.g. 0.5.1). Blank for the automatic one: the version in source.extension.vsixmanifest if it is above the last for-visual-studio-v* tag, otherwise the last tag + 1 in the last number.'
+        required: false
+
+# Minimal at the top; writing (the release) is only for the job that publishes, which builds nothing.
+permissions:
+  contents: read
+
+# One publication at a time (two merges in a row do not race for the same version).
+concurrency:
+  group: publish-visualstudio
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # on Windows too
+
+# Where things are. Everything below takes the paths from here.
+env:
+  EXTENSION: visualstudio/src/CoverageTools.VisualStudio
+  CORE_TESTS: visualstudio/tests/CoverageTools.Core.Tests
+  WINDOWS_TESTS: visualstudio/tests/CoverageTools.VisualStudio.Tests
+  CHANGELOG: visualstudio/CHANGELOG.md
+  PACKAGE: release/coverage-tools-visual-studio # then -<version>.vsix
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # brings the tags: the automatic version comes from them
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Event inputs (the typed version, the ref type and name) reach the shell only through env: inside run:
+      # they would be interpolated into the script and allow command injection.
+      - name: Choose the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: node scripts/visualstudio-version.mjs ci
+
+      # The release body comes from the CHANGELOG (never from PR or commit titles) and is written before anything is
+      # built: a minor or major version without a CHANGELOG section stops here. A patch accepts the neutral note.
+      - name: Release notes (from the CHANGELOG)
+        if: steps.version.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p release
+          node scripts/release-notes.mjs "$VERSION" release/release-notes.md auto "$CHANGELOG"
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.publish == 'true'
+        with:
+          name: release-notes
+          path: release/release-notes.md
+
+  # The engine, with the tools of the samples: .NET, Node and Python.
+  core:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: npm ci
+      - run: node scripts/setup-samples.mjs
+      - run: dotnet test "$CORE_TESTS" -c Release
+
+  package:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: windows-2025 # as in visualstudio.yml, which tests the extension in Visual Studio itself
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Only what ships: c8 and its dependencies.
+      - run: npm ci --omit=dev
+      - run: node scripts/visualstudio-version.mjs set "$VERSION"
+
+      # The packager writes the name of the file inside the package too, and does not create its folder.
+      - name: Build the .vsix
+        run: |
+          mkdir -p release
+          dotnet build "$EXTENSION" -c Release -p:Version="$VERSION" -p:TargetVsixContainer="$GITHUB_WORKSPACE/$PACKAGE-$VERSION.vsix"
+      - run: dotnet test "$WINDOWS_TESTS" -c Release -p:Version="$VERSION"
+      - name: Check the .vsix
+        run: node scripts/check-vsix.mjs "$PACKAGE-$VERSION.vsix" "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-tools-visual-studio-vsix
+          path: release/*.vsix
+          if-no-files-found: error
+
+  # Apart from the build, so that the token and the right to write are not within reach of what the build and the
+  # tests run, and so that "Re-run failed jobs" tries the same package again.
+  publish:
+    needs: [version, core, package]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: windows-2025 # VsixPublisher only runs on Windows
+    timeout-minutes: 20
+    permissions:
+      contents: write # the tag and the release
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      # VsixPublisher comes in the package that builds the .vsix (Microsoft.VSSDK.BuildTools), so its version is the
+      # one the project asks for. The one of Visual Studio changes with the image of the runner.
+      - name: Find VsixPublisher
+        id: tool
+        run: |
+          dotnet restore "$EXTENSION"
+          FOLDER=$(dotnet msbuild "$EXTENSION" -getProperty:VsSDKToolsPath | tr -d '\r')
+          echo "path=$FOLDER/VsixPublisher.exe" >> "$GITHUB_OUTPUT"
+
+      # The page is visualstudio/publishManifest.json and what it names. Without VSCE_PAT it only warns.
+      - name: Publish to the Visual Studio Marketplace
+        id: marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          VSIX_PUBLISHER: ${{ steps.tool.outputs.path }}
+        run: node scripts/visualstudio-publish.mjs "$PACKAGE-$VERSION.vsix" "$VERSION" "$VSIX_PUBLISHER"
+
+      # On a tag push, on a new publication, or when VSCE_PAT is not configured (then the release is the only place
+      # the .vsix ships). Skipped only when the version was already on the Marketplace: no new version came out.
+      - name: Attach the .vsix to the release
+        if: (github.event_name == 'push' && github.ref_type == 'tag') || steps.marketplace.outputs.published == 'true' || steps.marketplace.outputs.configured == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: for-visual-studio-v${{ needs.version.outputs.version }}
+          name: Coverage Tools for Visual Studio ${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: release/*.vsix
+          fail_on_unmatched_files: true
+          body_path: release/release-notes.md
+          generate_release_notes: false
+          make_latest: false # stays with the VS Code extension
