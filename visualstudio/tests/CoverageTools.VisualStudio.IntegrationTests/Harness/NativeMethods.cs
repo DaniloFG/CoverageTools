@@ -22,6 +22,7 @@ internal static class NativeMethods
     internal const uint RenderFullContent = 2;
     internal const int DwmExtendedFrameBounds = 9;
     internal const int CloseWindow = 0x0010;
+    internal const int UnspecifiedFailure = unchecked((int)0x80004005);
     internal const int OwnerWindow = 4;
     internal const int RootWindow = 2;
 

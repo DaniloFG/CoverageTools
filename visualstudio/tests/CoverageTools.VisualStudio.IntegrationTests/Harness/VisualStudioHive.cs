@@ -100,11 +100,11 @@ public sealed class VisualStudioHive
         Set(@"FeatureFlags\Setup\BackgroundDownload", "Value", "dword", "0");
         Set("Text Editor", "Report Exceptions", "dword", "0");
 
-        // What opens by itself over the editor or over Solution Explorer: the news of the version, and the offers of Copilot.
+        // What opens by itself over the editor and Solution Explorer: the news of the version, the tip and the chat of Copilot.
+        // In 2022 a page asking for an account came after the chat, and kept Visual Studio blocked for a minute.
         Set(@"FeatureFlags\Shell\EnableWhatsNew", "Value", "dword", "0");
         Set(@"FeatureFlags\VS\Copilot\BadgeTip", "Value", "dword", "0");
         Set(@"Copilot\Experiments", "ChatWindowAutoShown", "dword", "1");
-        Set("Setup", "UpdateAvailableToastVersion", "string", "99.0.0.0");
 
         // The switch of the targeted notices is read from the user's registry, outside the hive.
         using (var remote = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\VisualStudio\RemoteSettings"))

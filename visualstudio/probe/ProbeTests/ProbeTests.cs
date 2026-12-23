@@ -80,11 +80,12 @@ public sealed class ProbeTests(ProbeFixture fixture)
     {
         RunOn("Sample.sln");
         RunOn(@"Sample\Sample.csproj", "Sample");
-        RunOn(@"Sample\Shapes", "Sample", "Shapes");
+        RunOn(@"Sample\Shapes\", "Sample", "Shapes");
         RunOn(@"Sample\Calculator.cs", "Sample", "Calculator.cs");
 
         app.SelectInSolutionExplorer("Sample", "Dependencies");
         Assert.False(app.IsCommandAvailable(ProbeIds.CommandSet, ProbeIds.ItemCommand));
+        HarnessLog.Write(app.ReadOutputPane(ProbeIds.OutputPaneName)!);
 
         void RunOn(string path, params string[] names)
         {
@@ -93,8 +94,7 @@ public sealed class ProbeTests(ProbeFixture fixture)
 
             app.ExecuteCommand(ProbeIds.CommandSet, ProbeIds.ItemCommand);
 
-            var output = app.WaitForOutput(ProbeIds.OutputPaneName, $@"Command on the item {fixture.SolutionDirectory}\{path}", Limit);
-            HarnessLog.Write(output.Substring(output.LastIndexOf("Command on the item", StringComparison.Ordinal)).TrimEnd());
+            app.WaitForOutput(ProbeIds.OutputPaneName, $@"Command on the item {fixture.SolutionDirectory}\{path}{Environment.NewLine}", Limit);
         }
     });
 
@@ -108,7 +108,7 @@ public sealed class ProbeTests(ProbeFixture fixture)
 
         app.FindElement(ControlType.MenuItem, ProbeIds.ItemCommandText).Click();
 
-        app.WaitForOutput(ProbeIds.OutputPaneName, $@"Command on the item {fixture.SolutionDirectory}\Sample\Shapes\Square.cs", Limit);
+        app.WaitForOutput(ProbeIds.OutputPaneName, $@"Command on the item {fixture.SolutionDirectory}\Sample\Shapes\Square.cs{Environment.NewLine}", Limit);
     });
 
     [Fact]

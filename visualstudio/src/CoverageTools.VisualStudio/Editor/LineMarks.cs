@@ -28,8 +28,8 @@ internal sealed class LineMarks
         throw new NotImplementedException();
 
     /// <summary>
-    /// The marks as the text is in <paramref name="snapshot"/>, with the line numbers of now, in ascending order. Empty when the file has no coverage or marks are
-    /// not shown.
+    /// The marks as the text is in <paramref name="snapshot"/>, with the line numbers of now, in ascending order. Empty when the file has no coverage or
+    /// marks are not shown.
     /// </summary>
     public IReadOnlyList<LineStatus> In(ITextSnapshot snapshot) => throw new NotImplementedException();
 }
