@@ -4,6 +4,10 @@
 
 See [What's included](#whats-included) and [CHANGELOG.md](CHANGELOG.md).
 
+There is also one for Visual Studio 2022 and 2026:
+[Coverage Tools for Visual Studio](https://marketplace.visualstudio.com/items?itemName=DaniloFG.coverage-tools-visual-studio)
+([what it does](visualstudio/README.md)).
+
 ## The problem
 
 VS Code can show test coverage natively: the **Test Coverage** view, a
