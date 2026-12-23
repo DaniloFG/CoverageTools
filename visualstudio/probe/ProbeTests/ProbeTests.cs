@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows.Automation;
+using System.Windows.Forms;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
 
 namespace CoverageTools.Probe.Tests;
@@ -18,7 +19,10 @@ public sealed class ProbeTests(ProbeFixture fixture)
         var output = app.WaitForOutput(ProbeIds.OutputPaneName, "Folder: ", Limit);
 
         Assert.Contains("Package loaded, in the background: True.", output);
-        Assert.Contains($"Folder: {fixture.ExtensionDirectory}", output);
+
+        // The location of the assembly of an extension comes in lower case.
+        Assert.Contains($"Folder: {fixture.ExtensionDirectory}", output, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(app.ReadActivityLog().Errors, error => error.ToString().Contains(ProbeIds.ExtensionId));
     });
 
     [Fact]
@@ -45,33 +49,53 @@ public sealed class ProbeTests(ProbeFixture fixture)
     [Fact]
     public void TheWindowOpensAndAnswersAClick() => app.Check(() =>
     {
-        app.ExecuteCommand(ProbeIds.CommandSet, ProbeIds.ShowWindowCommand);
-        app.WaitForOutput(ProbeIds.OutputPaneName, "Window shown.", Limit);
+        ShowWindow();
 
         Assert.Equal("Total 87.5 %", app.FindElement(ProbeIds.MessageElement).Text());
         Assert.NotNull(app.FindElement(ProbeIds.TreeElement).Find(ControlType.TreeItem, "Calculator.cs, 100 %"));
         app.FindElement(ProbeIds.ButtonElement).Click();
 
-        Wait.Until(
-            "the click to be counted",
-            () => app.FindElement(ProbeIds.CountElement).Text() == "Clicked 1 times",
-            Limit,
-            () => $"It says: {app.FindElement(ProbeIds.CountElement).Text()}");
+        WaitForText(ProbeIds.CountElement, "Clicked 1 times");
         AssertReadable(app.Screenshot("window"));
     });
 
     [Fact]
-    public void ACommandRunsOnTheItemSelectedInSolutionExplorer() => app.Check(() =>
+    public void TheWindowTakesTheMouseAndTheKeyboard() => app.Check(() =>
     {
-        app.SelectInSolutionExplorer("Sample", "Calculator.cs");
-        Assert.True(app.IsCommandAvailable(ProbeIds.CommandSet, ProbeIds.ItemCommand));
+        ShowWindow();
+        var file = app.FindElement(ControlType.TreeItem, "Calculator.cs, 100 %");
 
-        app.ExecuteCommand(ProbeIds.CommandSet, ProbeIds.ItemCommand);
+        file.DoubleClick();
+        WaitForText(ProbeIds.LastElement, "Double click: Calculator.cs, 100 %");
 
-        app.WaitForOutput(ProbeIds.OutputPaneName, $@"Command on the item {fixture.SolutionDirectory}\Sample\Calculator.cs", Limit);
+        file.Press(Keys.Down, Keys.Enter);
+        WaitForText(ProbeIds.LastElement, "Enter: Unused.cs, 0 %");
+
+        app.FindElement(ProbeIds.FilterElement).SetText("calc");
+        WaitForText(ProbeIds.LastElement, "Filter: calc");
+    });
+
+    [Fact]
+    public void ACommandRunsOnWhatIsSelectedInSolutionExplorer() => app.Check(() =>
+    {
+        RunOn("Sample.sln");
+        RunOn(@"Sample\Sample.csproj", "Sample");
+        RunOn(@"Sample\Shapes", "Sample", "Shapes");
+        RunOn(@"Sample\Calculator.cs", "Sample", "Calculator.cs");
 
         app.SelectInSolutionExplorer("Sample", "Dependencies");
         Assert.False(app.IsCommandAvailable(ProbeIds.CommandSet, ProbeIds.ItemCommand));
+
+        void RunOn(string path, params string[] names)
+        {
+            app.SelectInSolutionExplorer(names);
+            Assert.True(app.IsCommandAvailable(ProbeIds.CommandSet, ProbeIds.ItemCommand), $"There is no command on {path}.");
+
+            app.ExecuteCommand(ProbeIds.CommandSet, ProbeIds.ItemCommand);
+
+            var output = app.WaitForOutput(ProbeIds.OutputPaneName, $@"Command on the item {fixture.SolutionDirectory}\{path}", Limit);
+            HarnessLog.Write(output.Substring(output.LastIndexOf("Command on the item", StringComparison.Ordinal)).TrimEnd());
+        }
     });
 
     [Fact]
@@ -106,6 +130,18 @@ public sealed class ProbeTests(ProbeFixture fixture)
     [InlineData(@"c8\lib\index.js")]
     [InlineData(@"c8\bin\c8.js")]
     public void LooseContentIsInstalled(string path) => Assert.True(File.Exists(Path.Combine(fixture.ExtensionDirectory, path)));
+
+    private void ShowWindow()
+    {
+        app.ExecuteCommand(ProbeIds.CommandSet, ProbeIds.ShowWindowCommand);
+        app.WaitForOutput(ProbeIds.OutputPaneName, "Window shown.", Limit);
+    }
+
+    private void WaitForText(string automationId, string text)
+    {
+        var last = "";
+        Wait.Until($"\"{text}\" in {automationId}", () => (last = app.FindElement(automationId).Text()) == text, Limit, () => $"It says \"{last}\".");
+    }
 
     private static void AssertReadable(Photo photo)
     {

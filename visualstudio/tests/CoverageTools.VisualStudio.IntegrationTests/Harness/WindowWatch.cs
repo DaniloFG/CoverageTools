@@ -4,14 +4,13 @@ using System.Threading;
 namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 
 /// <summary>
-/// Writes down every window that opens and closes while Visual Studio runs, and closes the dialogs that other programs
-/// put in front of it: a sign-in page that nobody asked for holds the main window until somebody answers.
+/// Writes down every window that opens and closes, of any program, while Visual Studio runs: when it does not do what
+/// it was told, the reason is often a window that nobody asked for.
 /// </summary>
 internal sealed class WindowWatch : IDisposable
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(500);
 
-    private readonly ProcessTree tree;
     private readonly int root;
     private readonly ManualResetEventSlim stop = new();
     private readonly Thread thread;
@@ -20,7 +19,6 @@ internal sealed class WindowWatch : IDisposable
 
     public WindowWatch(ProcessTree tree)
     {
-        this.tree = tree;
         root = tree.Root.Id;
         thread = new Thread(Follow) { IsBackground = true, Name = "Visual Studio windows" };
         thread.Start();
@@ -70,25 +68,6 @@ internal sealed class WindowWatch : IDisposable
                     sinceWindow.Restart();
                 }
             }
-
-            CloseIntruders(current);
-        }
-    }
-
-    private void CloseIntruders(Dictionary<IntPtr, TopLevelWindow> windows)
-    {
-        var intruders = windows.Values.Where(window =>
-            window.ProcessId != root && windows.TryGetValue(window.Owner, out var owner) && owner.ProcessId == root).ToArray();
-        if (intruders.Length == 0)
-        {
-            return;
-        }
-
-        var processes = tree.ProcessIds;
-        foreach (var window in intruders.Where(window => processes.Contains(window.ProcessId)))
-        {
-            HarnessLog.Write($"  closing a dialog that nobody asked for: {window}");
-            NativeMethods.PostMessage(window.Handle, NativeMethods.CloseWindow, IntPtr.Zero, IntPtr.Zero);
         }
     }
 }
