@@ -70,7 +70,8 @@ The window and the editor turn a `CoverageSnapshot` into what they show with `Co
 
 - English: code, comments, commit messages and what the user reads. Where the VS Code extension has the text, it is that text, word for word.
 - A comment is for a constraint that the code does not show. Not what the next line does, not where the code came from, not which part wrote it.
-- C# 12, file-scoped namespaces, `_camelCase` private fields, lines of at most 140 characters. `if (…) return …;` on one line is fine.
+- C# 12, file-scoped namespaces, `_camelCase` private fields, lines of at most 160 characters. `if (…) return …;` on one line is fine.
+- A `using` and the plain name, never part of a namespace: `Adapters.PathKind` stops compiling when a test folder gets the name `Adapters`.
 - Immutable types, `IReadOnlyList<T>` and the like in signatures. `null` means that there is none.
 - **Engine**: `ConfigureAwait(false)` on every `await` (CA2007 is an error); a `CancellationToken` in what waits or runs for long; no `async void`, no `.Result`, no `.Wait()`. Catch an exception only where something can be done about it, by its type.
 - **Visual Studio layer**: the threading analyzers (VSTHRD) are on. `SwitchToMainThreadAsync` before a service is used. What nobody awaits goes in `JoinableTaskFactory.RunAsync` with a `catch` of its own that writes to the output, never in `FileAndForget`, which sends telemetry. In our namespaces `VisualStudio` and `Package` are ours: write `Microsoft.VisualStudio.…` in full.
@@ -104,9 +105,9 @@ What there is in `CoverageTools.Core.Tests/Support/`:
 
 | | |
 |---|---|
-| `Golden` | `Names`, `Case`, `RulesOf`, `Expected` and `Equal`, as above. `Portable` puts the names of the places (`${root}`) and `/` into results that are paths, `Named` only the names, for the command lines of plans; `Filled` does the reverse for inputs. `SettingsOf` makes the settings of a case, `ToCoverage` and `Of` turn coverage from and to the form of the files |
+| `Golden` | `Names`, `Case`, `RulesOf`, `Expected` and `Equal`, as above. `Portable` puts the names of the places (`${root}`) and `/` into results that are paths, `Named` only the names, for the command lines of plans; `Place` is the path that a name stands for. `SettingsOf` makes the settings of a case, `ToCoverage` and `Of` turn coverage from and to the form of the files |
 | `MemoryReader` | An `IFileReader` over files in memory, with the paths of either platform. `OfCase` has the files of a golden case. It counts what is read (`Read`) and searched (`Searched`) |
-| `PlanCases` | `CheckAsync(section, name)`: one case of `plans.json`, whole, against the adapter that is to plan it |
+| `PlanCases` | `CheckAsync(section, name)`: one case of `plans.json`, whole, against the adapter that is to plan it. `Names(section, adapters)`: the cases of a section, or of those of some adapters. `Adapters/CustomAdapterTests.cs` uses it |
 | `ManualClock` | An `IClock` that the test moves; `Waiting` is the number of timers, 0 at rest |
 | `MainThread.Run` | Runs a test on a thread that is a main thread to its `JoinableTaskFactory` |
 | `FakeCoverageToolsService` | An `ICoverageToolsService` whose state the test sets; `Raise`, and what was asked of it in `Calls` |
@@ -232,10 +233,10 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 | `Adapters/VitestAdapter.cs` | name frozen | `adapters/vitest.ts` | adapters/vitest 14 | |
 | `Adapters/NodeGenericAdapter.cs` | name frozen | `adapters/nodeGeneric.ts` | adapters/nodeGeneric 16 | |
 | `Adapters/PythonAdapter.cs` | name frozen | `adapters/python.ts` | adapters/python 29, not those about the interpreter selected in the Python extension | There is no such extension: the setting, then the environment of the project, then the one of the system |
-| `Adapters/CustomAdapter.cs` | name frozen | `adapters/custom.ts` | adapters/custom 5 | Discovery makes its projects, with `Project.ForCommand` |
+| `Adapters/CustomAdapter.cs` | name frozen, written | `adapters/custom.ts` | ported: `CustomAdapterTests.cs` | Discovery makes its projects, with `Project.ForCommand` |
 
 - **Tests** in `Core.Tests/Adapters/`. New files: in `Adapters/`, with the prefix `Node`, `Jest`, `Vitest`, `Python` or `Custom`.
-- **Golden**: `plans.json` `node`, `scripts`, `python`, `custom` and the cases of `samples` that are not .NET; `discovery.json` `nodeTools`; `command-line.json` `shellQuote`, `splitByCost`, and `cost` of `quoteForCmd` (`NodeShared.ArgumentCost`).
+- **Golden**: `plans.json` `node`, `scripts`, `python` and the cases of `samples` that are not .NET; `discovery.json` `nodeTools`; `command-line.json` `shellQuote`, `splitByCost`, and `cost` of `quoteForCmd` (`NodeShared.ArgumentCost`).
 - Hints are word for word those of the golden files, also where they say "output channel".
 - `Project.WorkspaceFolder` is where a search upwards stops (a lock file, a pytest configuration).
 
@@ -323,15 +324,15 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 | `Editor/UncoveredLineNavigator.cs` | free | To the next and the previous line that is not covered |
 
 - **Tests** in `Core.Tests/Logic/Editor/` and `VisualStudio.Tests/Editor/`. New files: in `Editor/` and `Logic/Editor/`.
-- `visualstudio/probe/ProbeExtension/ProbeMargin.cs` is a margin in the same place that has been seen in the real editor. A `FrameworkElement` has to create its automation peer (`OnCreateAutomationPeer`) to be found by `AutomationIds.Margin`.
+- `visualstudio/probe/ProbeExtension/ProbeMargin.cs` is a margin in the same place, and its test passes in Visual Studio 2022 and 2026. A `FrameworkElement` has to create its automation peer (`OnCreateAutomationPeer`) to be found by `AutomationIds.Margin`.
 - **Budget**: drawing touches only the lines in sight, and a key that is typed adds no work that grows with the file.
 
 ### M10. Delivery
 
 | What | Where |
 |---|---|
-| The extension's project | `src/CoverageTools.VisualStudio/CoverageTools.VisualStudio.csproj`; from the `Condition`s on, all that makes the `.vsix` |
-| Manifest, icon, licence, `c8` with what it needs | `src/CoverageTools.VisualStudio/source.extension.vsixmanifest` and next to it. `PackageFiles.C8Bin` says where `c8` is found |
+| The extension's project | `src/CoverageTools.VisualStudio/CoverageTools.VisualStudio.csproj`: what makes the `.vsix` is at its end, and only on Windows |
+| Manifest, icon, licence, `c8` with what it needs | `src/CoverageTools.VisualStudio/source.extension.vsixmanifest` and next to it. There is a first manifest, without which nothing builds on Windows: it has the identity, the versions and the assets. `PackageFiles.C8Bin` says where `c8` is found |
 | Tests in the real Visual Studio | `tests/CoverageTools.VisualStudio.IntegrationTests/`, with its `.csproj` and without `Harness/` |
 | Documents | `README.md` (the page on the Marketplace), `CHANGELOG.md` and `CONTRIBUTING.md`, in `visualstudio/` |
 | Workflows | `.github/workflows/visualstudio.yml`, the publishing one, and the job of the C# tests in `ci.yml` |
@@ -344,6 +345,6 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 
 - **What an assembly of Visual Studio has.** The packages are in `~/.nuget/packages`, most with their XML documentation: `microsoft.visualstudio.*/17.0.32112.339/lib/net472`, those of the editor `microsoft.visualstudio.text.*/17.0.491`. ILSpy: `/tmp/claude-0/s/129348427146/scratchpad/contrato/tools/ilspycmd -t <Type> <dll>`.
 - **The `.vsct`**, with the compiler of the SDK, on Linux: `dotnet /tmp/claude-0/s/129348427146/scratchpad/contrato/vsct/Check/bin/Debug/net8.0/Check.dll <file.vsct>`.
-- **The manifest**: the schemas are in `~/.nuget/packages/microsoft.vssdk.buildtools/18.13.1091/tools/vssdk/schemas/`.
+- **The manifest**, against its schema: `xmllint --noout --nonet --schema ~/.nuget/packages/microsoft.vssdk.buildtools/18.13.1091/tools/vssdk/schemas/PackageManifestSchema.xsd <file>`.
 - **What works in the real Visual Studio**: `visualstudio/probe/`, a small extension with a command, a window, a margin and loose files, which runs in CI on 2022 and 2026.
 - learn.microsoft.com and marketplace.visualstudio.com cannot be reached from here.

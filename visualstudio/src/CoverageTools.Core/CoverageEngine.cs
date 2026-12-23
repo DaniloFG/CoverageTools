@@ -63,7 +63,9 @@ public sealed class CoverageEngine : IDisposable
         remove => throw new NotImplementedException();
     }
 
-    /// <summary>How runs are scheduled now: as asked for last (see <see cref="RunProjectsAsync"/>), as the repository says, or as the user's options do.</summary>
+    /// <summary>
+    /// How runs are scheduled now: as asked for last (see <see cref="RunProjectsAsync"/>), as the repository says, or as the user's options do.
+    /// </summary>
     public RunSettings RunSettings => throw new NotImplementedException();
 
     /// <summary>Something to tell the user, outside any dialog.</summary>
@@ -91,7 +93,7 @@ public sealed class CoverageEngine : IDisposable
 
     /// <summary>
     /// The user's options, now and each time they change. Each folder has its own over them, from its <see cref="WorkspaceSettings.RelativePath"/>, which
-    /// is read again when it is written.
+    /// is read again when it is written. A <see cref="RootFolder.DotnetOnly"/> folder without that file has the settings of the solution's folder.
     /// </summary>
     public void Configure(EngineSettings settings) => throw new NotImplementedException();
 
