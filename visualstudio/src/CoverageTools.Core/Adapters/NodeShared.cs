@@ -330,6 +330,33 @@ public static class NodeShared
     }
 
     /// <summary>
+    /// A run for each selection. <paramref name="call"/> makes the command from the directory its report goes to, which is another one for each run,
+    /// and the arguments that select the tests.
+    /// </summary>
+    internal static RunPlan PlanOf(
+        Project project, PlanContext context, ScriptCall? script, IReadOnlyList<IReadOnlyList<string>> selections,
+        Func<string, IReadOnlyList<string>, CommandCall> call, string hint)
+    {
+        var rules = context.Files.Rules;
+        // Makes both tools run once instead of watching the files.
+        var variables = With(script?.Environment, "CI", "true", rules);
+        return new RunPlan
+        {
+            Steps = selections.Select((selection, i) =>
+            {
+                var (command, arguments) = call(ChunkDirectory(context.TempDirectory, i + 1, selections.Count, rules), selection);
+                return new CommandSpec(command, arguments, project.Directory) { Environment = variables };
+            }).ToArray(),
+            ReportSearchDirectory = context.TempDirectory,
+            UnionReports = selections.Count > 1,
+            Hint = hint,
+        };
+    }
+
+    internal static RunPlan NothingToRun(PlanContext context, string hint) =>
+        new() { Steps = [], ReportSearchDirectory = context.TempDirectory, Hint = hint };
+
+    /// <summary>
     /// The path of a file from the directory of its project, with forward slashes; null for one outside it or in its <c>node_modules</c>.
     /// </summary>
     internal static string? PathOfProject(string directory, string path, PathRules rules)
