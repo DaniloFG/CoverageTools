@@ -211,7 +211,7 @@ function stripCode(source: string): string {
       let quotes = 0;
       while (source[j + quotes] === '"') quotes++;
       let stop: number;
-      if (quotes >= 3) {
+      if (quotes >= 3 && !verbatim) { // a raw string: `@"""` opens a verbatim one that begins with a quote
         const end = source.indexOf('"'.repeat(quotes), j + quotes);
         stop = end < 0 ? source.length : end + quotes;
       } else if (quotes === 2) {

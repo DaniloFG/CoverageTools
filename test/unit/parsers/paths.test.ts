@@ -110,3 +110,15 @@ test('a report outside every root tries the roots before the report directory\'s
   // Ancestors are still a last resort for a file no root has.
   expect(resolveReportPath('only-up.js', [], c, path.posix)).toBe('/tmp/run-1/only-up.js');
 });
+
+// Inside a root, what is above the report comes before the root; outside, after it.
+test.each([
+  ['POSIX: in a directory whose name begins with two dots, inside', path.posix, '/w', '/w/..x/coverage', '/w/..x/src/a.js', '/w/src/a.js'],
+  ['Windows: in a directory whose name begins with two dots, inside', path.win32, 'C:\\w', 'C:\\w\\..x\\coverage', 'C:\\w\\..x\\src\\a.js', 'C:\\w\\src\\a.js'],
+  ['POSIX: above the root, outside', path.posix, '/w/app', '/w', '/w/app/src/a.js', '/src/a.js'],
+  ['Windows: above the root, outside', path.win32, 'C:\\w\\app', 'C:\\w', 'C:\\w\\app\\src\\a.js', 'C:\\src\\a.js'],
+  ['POSIX: next to the root, outside', path.posix, '/w/app', '/w/x', '/w/app/src/a.js', '/w/src/a.js'],
+  ['Windows: next to the root, outside', path.win32, 'C:\\w\\app', 'C:\\w\\x', 'C:\\w\\app\\src\\a.js', 'C:\\w\\src\\a.js'],
+])('where a report is, %s', (_where, pathImpl, root, reportDir, expected, other) => {
+  expect(resolveReportPath('src/a.js', [], ctxOf([expected, other], reportDir, [root]), pathImpl)).toBe(expected);
+});

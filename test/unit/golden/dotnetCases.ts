@@ -140,7 +140,6 @@ export const FACTS: ReadonlyArray<{ name: string; files: Files }> = [
   underMtp('the test SDK, a library', properties('<OutputType>Library</OutputType>') + packages(TEST_SDK)),
 ];
 
-// Left out: a verbatim text that begins with a quote, such as `@""""`. This engine takes it for a raw one and loses the code after it; add the case when it is fixed.
 export const SOURCES: ReadonlyArray<{ name: string; source: string }> = [
   { name: 'a file-scoped namespace', source: 'namespace A.B;\npublic class CalcTests { [Fact] public void T() {} }' },
   {
@@ -233,6 +232,29 @@ class C { [Fact] void T() { } }
 `,
   },
   {
+    name: 'verbatim texts that begin with a quote',
+    source: `
+namespace N;
+class A { [Fact] void T() { var s = @""""; } }
+class B { [Fact] void T() { var s = @"""x"" {"; } }
+class C { [Fact] void T() { var s = $@""""; } }
+class D { [Fact] void T() { var s = $@"""x"" {{"; } }
+class E { [Fact] void T() { var s = @$""""; } }
+class F { [Fact] void T() { var s = @$"""x"" {{"; } }
+class G { [Fact] void T() { } }
+`,
+  },
+  {
+    name: 'raw texts with a quote in them, and any number of dollars',
+    source: `
+namespace N;
+class A { [Fact] void T() { var s = """{ " """; } }
+class B { [Fact] void T() { var s = $"""{x} " """; } }
+class C { [Fact] void T() { var s = $$"""{ {{x}} " """; } }
+class D { [Fact] void T() { } }
+`,
+  },
+  {
     name: 'a text that is not closed ends with its line',
     source: 'namespace N;\nclass A {\n  string s = "open {\n  ;\n  char c = \'{\n  ;\n  [Fact] void T() { }\n}\nclass B { [Fact] void T() { } }',
   },
@@ -309,7 +331,7 @@ export const ATTRIBUTES: readonly string[] = [
     '[Category("x"),\n   Test]', '\n#if DEBUG\n  [Test]\n#endif\n ', '[Fact(Skip = "no")]', '[Fact<int>]',
     '[fact]', '[Facts]', '[TestFixture]', '[TestClass]', '[Testing]', '[InlineData("x, Test")]', '[InlineData(1, Test)]', '[Test.Other]', '[Obsolete("[Test]")]', '[MyFact]', '[My_Test]', '[Test1]', '[\u00c9Test]', '[return: NotNull]', '[]',
   ].map(inClass),
-  '// [Fact]\npublic class C {}', '/* [Test] */ class C {}', 'class C { string s = "[Fact]"; }', 'class C { string s = @"\n[Fact]"; }', '[Testing] class C {}', '[Fact] class C {}', '#region [Fact]\n',
+  '// [Fact]\npublic class C {}', '/* [Test] */ class C {}', 'class C { string s = "[Fact]"; }', 'class C { string s = @"\n[Fact]"; }', 'class C { string s = @""""; [Fact] void T() { } }', '[Testing] class C {}', '[Fact] class C {}', '#region [Fact]\n',
   'class C { void T() { var a = new[] { x, Test, y }; } }', 'class C { void T() { M(a, Test); } }', 'class C { void T() { var v = grid[x, Test]; } }', 'class C { void T() { var t = (x, Test); } }',
   'class C { int[] a = [Test]; }', 'class C { void M([Test] int x) { } }', 'class C { void T() { var f = [Fact] () => 1; } }', 'class C { void T() { M([Fact]); } }', '',
 ];

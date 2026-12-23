@@ -32,7 +32,7 @@ function normalize(p: string, pathImpl: PathImpl): string {
 /** True when `dir` is `root` or lies below it. */
 function isWithin(dir: string, root: string, pathImpl: PathImpl): boolean {
   const rel = pathImpl.relative(root, dir);
-  return rel === '' || (!rel.startsWith('..') && !pathImpl.isAbsolute(rel));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${pathImpl.sep}`) && !pathImpl.isAbsolute(rel));
 }
 
 const searchDirCache = new WeakMap<ParseContext, { pathImpl: PathImpl; dirs: readonly string[] }>();
