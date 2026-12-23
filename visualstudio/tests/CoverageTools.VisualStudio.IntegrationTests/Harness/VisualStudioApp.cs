@@ -120,8 +120,7 @@ public sealed class VisualStudioApp : IDisposable
         {
             if (pane.Name == name)
             {
-                var document = pane.TextDocument;
-                return document.StartPoint.CreateEditPoint().GetText(document.EndPoint);
+                return ReadText(pane);
             }
         }
 
@@ -290,6 +289,20 @@ public sealed class VisualStudioApp : IDisposable
         automation = null;
         com.Dispose();
         tree.Dispose();
+    }
+
+    /// <summary>The whole text of a pane. Most of those that nothing was written to yet have no document, and only answer that they failed.</summary>
+    internal static string ReadText(EnvDTE.OutputWindowPane pane)
+    {
+        try
+        {
+            var document = pane.TextDocument;
+            return document.StartPoint.CreateEditPoint().GetText(document.EndPoint);
+        }
+        catch (COMException error) when (error.ErrorCode == NativeMethods.UnspecifiedFailure)
+        {
+            return "";
+        }
     }
 
     internal static object? FindAutomationObject(int majorVersion, int processId)
