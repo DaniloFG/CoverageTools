@@ -138,11 +138,7 @@ public class DotnetProjectFactsTests
         Assert.False(ProjectFacts.Read(files.At(Project), files).IsTest);
         Assert.Single(files.Read, files.At("Directory.Build.props"));
 
-        var later = MemoryReader.Of(Newtonsoft.Json.Linq.JObject.FromObject(new Dictionary<string, string>
-        {
-            [Project] = Xml(""),
-            ["Directory.Build.props"] = Xml("<IsTestProject>true</IsTestProject>"),
-        }), PathRules.Posix);
+        var later = Files((Project, Xml("")), ("Directory.Build.props", Xml("<IsTestProject>true</IsTestProject>")));
         Assert.True(ProjectFacts.Read(later.At(Project), later).IsTest);
     }
 

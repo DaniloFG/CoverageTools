@@ -15,9 +15,9 @@ public class DotnetProjectFactsGoldenTests
     public void Reads_a_project(string name)
     {
         var @case = Golden.Case(File, "facts", name);
-        foreach (var rules in new[] { PathRules.Posix, PathRules.Windows })
+        foreach (var rules in Golden.RulesOf(@case))
         {
-            var files = MemoryReader.Of(@case["files"]!, rules);
+            var files = MemoryReader.OfCase(@case, rules);
             var facts = ProjectFacts.Read(files.At((string)Golden.File(File)["project"]!), files);
 
             Golden.Equal(Golden.Expected(@case, rules), new JObject
@@ -64,11 +64,12 @@ public class DotnetSourceGoldenTests
     [MemberData(nameof(Files))]
     public void Knows_a_test_file(string path)
     {
-        foreach (var rules in new[] { PathRules.Posix, PathRules.Windows })
+        var @case = Golden.Case(File, "testFiles", path);
+        foreach (var rules in Golden.RulesOf(@case))
         {
             var files = Tree(rules);
             var project = files.At((string)Golden.File(File)["tree"]!["projectDir"]!);
-            Assert.Equal((bool)Golden.Case(File, "testFiles", path)["expected"]!, DotnetSource.IsTestFile(project, files.At(path), files));
+            Assert.Equal((bool)Golden.Expected(@case, rules)!, DotnetSource.IsTestFile(project, files.At(path), files));
         }
     }
 
@@ -77,7 +78,7 @@ public class DotnetSourceGoldenTests
     public void Finds_the_test_classes_of_a_selection(string name)
     {
         var @case = Golden.Case(File, "selections", name);
-        foreach (var rules in new[] { PathRules.Posix, PathRules.Windows })
+        foreach (var rules in Golden.RulesOf(@case))
         {
             var files = Tree(rules);
             var paths = Golden.Texts(@case["paths"]).Select(files.At).ToArray();
@@ -102,7 +103,7 @@ public class DotnetSourceGoldenTests
         }
     }
 
-    private static MemoryReader Tree(PathRules rules) => MemoryReader.Of(Golden.File(File)["tree"]!["files"]!, rules);
+    private static MemoryReader Tree(PathRules rules) => MemoryReader.OfCase(Golden.File(File)["tree"]!, rules);
 
     private static JArray Of(IEnumerable<DotnetTestType> types) =>
         new(types.Select(type => new JObject { ["name"] = type.Name, ["generic"] = type.IsGeneric }));
