@@ -23,7 +23,7 @@ const VISUAL_STUDIO = '[17.0,19.0)'; // 2022 and 2026
 const ARCHITECTURES = ['amd64', 'arm64'];
 const MANIFEST = 'extension.vsixmanifest';
 
-const C8 = /(^|\/)c8\/bin\/c8\.js$/;
+const C8 = 'node_modules/c8/bin/c8.js'; // where the extension looks for it: PackageFiles.cs
 // The extension runs c8 with --reporter=json, and c8 puts the path of the reporter together at run time.
 const C8_REPORTER = 'istanbul-reports/lib/json/index.js';
 
@@ -262,19 +262,16 @@ function referenceProblems(files, manifest) {
 }
 
 function c8Problems(files) {
-  const executables = [...files.keys()].filter((path) => C8.test(path));
-  if (executables.length === 0) {
+  if (!files.has(C8)) {
     return [
-      'c8 is missing (no c8/bin/c8.js), and Node projects without a coverage tool of their own need it. Include ' +
-        'node_modules/c8 and the packages it depends on.',
+      `c8 is missing: the extension runs ${C8} for Node projects without a coverage tool of their own. Include ` +
+        'node_modules/c8 and the packages it depends on, at the same paths.',
     ];
   }
-  const missing = executables.flatMap((path) =>
-    missingModules(files, [
-      [path, `./${basename(path)}`],
-      [path, C8_REPORTER],
-    ]),
-  );
+  const missing = missingModules(files, [
+    [C8, `./${basename(C8)}`],
+    [C8, C8_REPORTER],
+  ]);
   if (missing.length === 0) return [];
   return [
     `c8 would not start, because the package does not have all it loads: ${some(missing, String)}. ` +

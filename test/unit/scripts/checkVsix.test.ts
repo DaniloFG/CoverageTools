@@ -14,6 +14,7 @@ const EXPECTED = { version: '0.1.2', publisher: 'DaniloFG' };
 const problems = (files: Files, expected = EXPECTED) => checkVsix(pack(files), expected);
 /** The good package without the files whose path matches. */
 const without = (pattern: RegExp): Files => Object.fromEntries(Object.entries(GOOD).filter(([name]) => !pattern.test(name)));
+const moved = (from: RegExp, to: string): Files => Object.fromEntries(Object.entries(GOOD).map(([name, data]) => [name.replace(from, to), data]));
 const withManifest = (from: string | RegExp, to: string): Files => ({ ...GOOD, 'extension.vsixmanifest': MANIFEST.replace(from, to) });
 
 test('a right package has no problem', () => {
@@ -94,6 +95,7 @@ const WRONG: [string, Files, RegExp][] = [
   // c8.
   ['no c8', without(/^node_modules\//), /c8 is missing/],
   ['no c8 executable', without(/c8\/bin\/c8\.js$/), /c8 is missing/],
+  ['c8 whole, but where the extension does not look', moved(/^node_modules\//, 'tools/node_modules/'), /c8 is missing.*\bnode_modules\/c8\/bin\/c8\.js/],
   ['a file of c8', without(/c8\/lib\/report\.js$/), /node_modules\/c8\/lib\/commands\/index\.js.*"\.\.\/report"/s],
   ['a package that c8 loads', without(/@bcoe/), /node_modules\/c8\/lib\/report\.js.*"@bcoe\/v8-coverage"/s],
   ['a file without extension', without(/yargs\/yargs$/), /"yargs\/yargs"/],
@@ -110,6 +112,15 @@ test.each(WRONG)('%s: one problem', (_name, files, message) => {
   const found = problems(files);
   expect(found).toHaveLength(1);
   expect(found[0]).toMatch(message);
+});
+
+test('c8 is looked for where the extension does', () => {
+  const source = readFileSync(path.join(ROOT, 'visualstudio/src/CoverageTools.VisualStudio/PackageFiles.cs'), 'utf8');
+  const [, parts] = /C8Bin\b.*Path\.Combine\(Directory, ([^)]*)\)/.exec(source) ?? [];
+  const place = (JSON.parse(`[${parts}]`) as string[]).join('/');
+  expect(Object.keys(GOOD)).toContain(place);
+  const rest = Object.fromEntries(Object.entries(GOOD).filter(([name]) => name !== place));
+  expect(problems(rest)).toEqual([expect.stringContaining(` ${place} `)]);
 });
 
 test('what c8 can do without is not a problem', () => {
