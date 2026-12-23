@@ -3,6 +3,7 @@ import { customProject } from './adapters/custom';
 import { projectsInSolution } from './adapters/dotnetShared';
 import type { Adapter, Ecosystem, FsReader, Project, RunTarget } from './adapters/types';
 import { matchesAny } from './glob';
+import { relativeWithin } from './paths';
 import type { Settings } from './settings';
 
 /**
@@ -75,10 +76,7 @@ const cmp = (p: string): string => (CASE_INSENSITIVE ? path.resolve(p).toLowerCa
 const samePath = (a: string, b: string): boolean => cmp(a) === cmp(b);
 
 /** Whether `child` is `parent` or inside it. */
-function atOrUnder(child: string, parent: string): boolean {
-  const rel = path.relative(parent, child);
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-}
+const atOrUnder = (child: string, parent: string): boolean => relativeWithin(parent, child) !== undefined;
 
 function strictlyUnder(child: string, parent: string): boolean {
   return atOrUnder(child, parent) && !samePath(child, parent);

@@ -155,6 +155,7 @@ test('isTestFile accepts .cs files with test attributes inside the project, outs
     [csproj]: XUNIT3,
     [path.join(dir, 'CalcTests.cs')]: tests,
     [path.join(dir, 'Helper.cs')]: 'public class Helper {}',
+    [path.join(dir, '..shared', 'CalcTests.cs')]: tests,
     [path.join(dir, 'obj', 'X.cs')]: tests,
     [path.join(dir, 'bin', 'X.cs')]: tests,
     [path.resolve('/w/Other/CalcTests.cs')]: tests,
@@ -162,6 +163,7 @@ test('isTestFile accepts .cs files with test attributes inside the project, outs
   const project = await detected(fs);
   const is = (p: string) => dotnetMtpAdapter.isTestFile(project, p, fs);
   expect(await is(path.join(dir, 'CalcTests.cs'))).toBe(true);
+  expect(await is(path.join(dir, '..shared', 'CalcTests.cs'))).toBe(true);
   expect(await is(path.join(dir, 'Helper.cs'))).toBe(false);
   expect(await is(path.join(dir, 'obj', 'X.cs'))).toBe(false);
   expect(await is(path.join(dir, 'bin', 'X.cs'))).toBe(false);

@@ -5,6 +5,7 @@ import type { Adapter, AdapterId, CommandSpec, FsReader, PlanContext, Project, R
 import { unionFileListsInSlices } from '../merge';
 import { formatOf } from '../parsers/load';
 import { FORMAT_PRIORITY, type ReportFormat } from '../parsers/types';
+import { relativeWithin } from '../paths';
 import type { Settings } from '../settings';
 import type { CoverageStore } from '../store';
 import type { ParserClient } from '../worker/client';
@@ -79,7 +80,7 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
 
     // When the adapter scans the project itself, reports already there are left over from earlier runs:
     // only files that are new or changed since this snapshot count.
-    const insideTmp = isInside(plan.reportSearchDir, tmpDir);
+    const insideTmp = relativeWithin(tmpDir, plan.reportSearchDir) !== undefined;
     const before = insideTmp ? undefined : await scanReports(plan.reportSearchDir);
     if (signal.aborted) return cancelled();
 
@@ -174,11 +175,6 @@ function describe(step: CommandSpec): string {
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
-}
-
-function isInside(child: string, parent: string): boolean {
-  const rel = path.relative(parent, path.resolve(child));
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
 interface Found { format: ReportFormat; mtimeMs: number; size: number; ino: number }

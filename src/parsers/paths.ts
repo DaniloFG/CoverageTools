@@ -1,4 +1,5 @@
 import nodePath from 'node:path';
+import { relativeWithin } from '../paths';
 import type { ParseContext } from './types';
 
 type PathImpl = Pick<typeof nodePath, 'dirname' | 'isAbsolute' | 'join' | 'normalize' | 'relative' | 'resolve' | 'sep'>;
@@ -29,12 +30,6 @@ function normalize(p: string, pathImpl: PathImpl): string {
   return n;
 }
 
-/** True when `dir` is `root` or lies below it. */
-function isWithin(dir: string, root: string, pathImpl: PathImpl): boolean {
-  const rel = pathImpl.relative(root, dir);
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${pathImpl.sep}`) && !pathImpl.isAbsolute(rel));
-}
-
 const searchDirCache = new WeakMap<ParseContext, { pathImpl: PathImpl; dirs: readonly string[] }>();
 
 /**
@@ -49,7 +44,7 @@ function searchDirs(ctx: ParseContext, pathImpl: PathImpl): readonly string[] {
 
   const dirs: string[] = [];
   const outsideAncestors: string[] = [];
-  const inside = ctx.roots.some(root => isWithin(ctx.reportDir, root, pathImpl));
+  const inside = ctx.roots.some(root => relativeWithin(root, ctx.reportDir, pathImpl) !== undefined);
   let dir = pathImpl.normalize(ctx.reportDir);
   for (let up = 0; ; up++) {
     (inside || up === 0 ? dirs : outsideAncestors).push(dir);

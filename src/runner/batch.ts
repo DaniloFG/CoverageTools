@@ -1,5 +1,5 @@
-import path from 'node:path';
 import type { Project, RunTarget } from '../adapters/types';
+import { relativeWithin } from '../paths';
 import type { RunOutcome } from './runProject';
 
 export interface RunItem { project: Project; target: RunTarget }
@@ -45,11 +45,6 @@ export class InFlight {
   }
 }
 
-const isUnder = (child: string, parent: string): boolean => {
-  const rel = path.relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-};
-
 /**
  * One item per project, in order of first appearance: a full run of a project covers its partial
  * runs; partial runs of the same project become one with the union of their paths, leaving out any
@@ -66,7 +61,7 @@ export function mergeRunItems(items: readonly RunItem[]): RunItem[] {
   return [...byProject.values()].map(({ project, full, paths }): RunItem => {
     if (full) return { project, target: { kind: 'full' } };
     const unique = [...new Set(paths)];
-    return { project, target: { kind: 'partial', paths: unique.filter(p => !unique.some(o => o !== p && isUnder(p, o))) } };
+    return { project, target: { kind: 'partial', paths: unique.filter(p => !unique.some(o => o !== p && relativeWithin(o, p) !== undefined)) } };
   });
 }
 
