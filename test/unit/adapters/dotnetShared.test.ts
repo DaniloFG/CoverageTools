@@ -337,6 +337,22 @@ test('testClassesIn reads a verbatim interpolated string whichever way its prefi
   }
 });
 
+/** The test classes found when the first of three has this C# string in its test. */
+const classesAround = (text: string): string[] => testClassesIn(
+  `class A { [Fact] public void T() { var s = ${text}; } }\nclass B { [Fact] public void T() {} }\nclass C { [Fact] public void T() {} }`);
+
+test.each(['@""""', '@"""x"" {"', '$@""""', '$@"""x"" {{"', '@$""""', '@$"""x"" {{"'])('testClassesIn takes %s, which begins with a quote, for a verbatim string and not for a raw one', text => {
+  expect(classesAround(text)).toEqual(['A', 'B', 'C']);
+});
+
+test.each(['"""{ " """', '$"""{x} " """', '$$"""{ {{x}} " """'])('testClassesIn takes %s for a raw string', text => {
+  expect(classesAround(text)).toEqual(['A', 'B', 'C']);
+});
+
+test('hasTestAttributes sees an attribute after a verbatim string that begins with a quote', () => {
+  expect(hasTestAttributes('class A { string quote = @""""; [Fact] public void T() {} }')).toBe(true);
+});
+
 test('testClassesIn falls back to every class when attributes cannot be placed in one', () => {
   // The attribute is outside any class body (e.g. after a parse it does not understand).
   expect(testClassesIn('[Fact]\nnamespace N;\npublic class A {}\npublic class B {}')).toEqual(['N.A', 'N.B']);

@@ -248,6 +248,7 @@ test('mergeRunItems: one run per project with the union of its paths, none conta
   ]);
   expect(mergeRunItems([p(a, '/w/a/t/x.test.js'), p(a, '/w/a/t'), p(a, '/w/a/t')])).toEqual([p(a, '/w/a/t')]);
   expect(mergeRunItems([p(a, '/w/a/t'), p(a, '/w/a/tt/x.test.js')])).toEqual([p(a, '/w/a/t', '/w/a/tt/x.test.js')]);
+  expect(mergeRunItems([p(a, '/w/a'), p(a, '/w/a/..t/x.test.js')])).toEqual([p(a, '/w/a')]);
   // A full run of a project covers any partial run of it.
   expect(mergeRunItems([p(a, '/w/a/t/x.test.js'), { project: a, target: full }, p(b, '/w/b/y.test.js')])).toEqual([
     { project: a, target: full }, p(b, '/w/b/y.test.js'),

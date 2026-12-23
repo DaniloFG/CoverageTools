@@ -4223,6 +4223,39 @@
       "expectedPath": "/w/app/a.js"
     },
     {
+      "name": "a report in a directory whose name begins with two dots is in the root",
+      "rules": "posix",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "/w/..x/coverage",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.js", "/w/..x/src/a.js"],
+      "expected": "/w/..x/src/a.js",
+      "expectedPath": "/w/src/a.js"
+    },
+    {
+      "name": "a report above the root is outside",
+      "rules": "posix",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "/w",
+      "roots": ["/w/app"],
+      "exists": ["/src/a.js", "/w/app/src/a.js"],
+      "expected": "/w/app/src/a.js",
+      "expectedPath": "/w/app/src/a.js"
+    },
+    {
+      "name": "a report next to the root is outside",
+      "rules": "posix",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "/w/x",
+      "roots": ["/w/app"],
+      "exists": ["/w/src/a.js", "/w/app/src/a.js"],
+      "expected": "/w/app/src/a.js",
+      "expectedPath": "/w/app/src/a.js"
+    },
+    {
       "name": "Windows: backslashes and the case of the drive",
       "rules": "windows",
       "raw": "c:\\w\\src\\a.cs",
@@ -4298,6 +4331,39 @@
       "exists": ["C:\\a\\src\\calc.js", "D:\\b\\src\\calc.js", "D:\\b\\pkg\\src\\calc.js"],
       "expected": "D:\\b\\pkg\\src\\calc.js",
       "expectedPath": "C:\\a\\src\\calc.js"
+    },
+    {
+      "name": "Windows: a report in a directory whose name begins with two dots is in the root",
+      "rules": "windows",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "C:\\w\\..x\\coverage",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.js", "C:\\w\\..x\\src\\a.js"],
+      "expected": "C:\\w\\..x\\src\\a.js",
+      "expectedPath": "C:\\w\\src\\a.js"
+    },
+    {
+      "name": "Windows: a report above the root is outside",
+      "rules": "windows",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "C:\\w",
+      "roots": ["C:\\w\\app"],
+      "exists": ["C:\\src\\a.js", "C:\\w\\app\\src\\a.js"],
+      "expected": "C:\\w\\app\\src\\a.js",
+      "expectedPath": "C:\\w\\app\\src\\a.js"
+    },
+    {
+      "name": "Windows: a report next to the root is outside",
+      "rules": "windows",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "C:\\w\\x",
+      "roots": ["C:\\w\\app"],
+      "exists": ["C:\\w\\src\\a.js", "C:\\w\\app\\src\\a.js"],
+      "expected": "C:\\w\\app\\src\\a.js",
+      "expectedPath": "C:\\w\\app\\src\\a.js"
     },
     {
       "name": "Windows: nowhere, relative",

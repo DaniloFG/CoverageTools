@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { relativeWithin } from '../paths';
 import { DEFAULT_SETTINGS, type Settings } from '../settings';
 import type { Adapter, CommandSpec, FsReader, PlanContext, Project, RunPlan, RunTarget } from './types';
 
@@ -151,15 +152,10 @@ export async function pytestConfigHasCov(projectDir: string, fs: FsReader, stopA
     const lines = await selectedConfig(dir, fs);
     if (lines !== undefined) return lines.some(line => COV_OPTION.test(line));
     const parent = path.dirname(dir);
-    const atLimit = stop === undefined ? level >= MAX_CONFIG_LEVELS_UP : dir === stop || !isInside(parent, stop);
+    const atLimit = stop === undefined ? level >= MAX_CONFIG_LEVELS_UP : dir === stop || relativeWithin(stop, parent) === undefined;
     if (atLimit || parent === dir) return false;
     dir = parent;
   }
-}
-
-function isInside(child: string, parent: string): boolean {
-  const rel = path.relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
 function parseProbe(stdout: string): Installed | undefined {
@@ -201,7 +197,7 @@ function unittestRuns(project: Project, target: RunTarget, extraArgs: readonly s
   if (target.kind === 'full') return [['discover', ...extraArgs]];
   const isFile = (p: string) => p.toLowerCase().endsWith('.py');
   const allDirs = target.paths.filter(p => !isFile(p)).map(p => path.resolve(p));
-  const coveredByOther = (p: string) => allDirs.some(d => d !== p && isInside(p, d));
+  const coveredByOther = (p: string) => allDirs.some(d => d !== p && relativeWithin(d, p) !== undefined);
   const files = [...new Set(target.paths.filter(isFile).map(p => path.resolve(p)))].filter(p => !coveredByOther(p));
   const dirs = [...new Set(allDirs)].filter(d => !coveredByOther(d));
   const runs: string[][] = [];
@@ -235,8 +231,8 @@ export function createPythonAdapter(options: PythonAdapterOptions = {}): Adapter
     },
 
     async isTestFile(project, p) {
-      const rel = path.relative(project.dir, p);
-      if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+      const rel = relativeWithin(project.dir, p);
+      if (!rel) return false;
       const parts = rel.split(/[\\/]/);
       if (parts.slice(0, -1).some(part => SKIPPED_DIRS.has(part))) return false;
       return TEST_FILE_NAME.test(parts[parts.length - 1]);
