@@ -29,8 +29,6 @@ public class ReportPathsGoldenTests
     private static (string Raw, string[] Sources, ParseContext Context, JObject Case) Read(string name)
     {
         var @case = Golden.Case(File, "resolve", name);
-        var context = ParserCases.Context(
-            (string)@case["reportDir"]!, Golden.Texts(@case["roots"]), Golden.Texts(@case["exists"]), Golden.RulesOf(@case));
-        return ((string)@case["raw"]!, Golden.Texts(@case["sources"]), context, @case);
+        return ((string)@case["raw"]!, Golden.Texts(@case["sources"]), ParserCases.Context(@case, Assert.Single(Golden.RulesOf(@case))), @case);
     }
 }

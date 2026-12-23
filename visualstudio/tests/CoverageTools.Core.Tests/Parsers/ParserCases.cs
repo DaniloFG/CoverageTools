@@ -1,17 +1,59 @@
 using CoverageTools.Core.Parsers;
 using CoverageTools.Core.Tests.Support;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CoverageTools.Core.Tests.Parsers;
 
 /// <summary>Where the reports of these tests are, and what the tests look at in what was read.</summary>
 internal static class ParserCases
 {
+    private const string File = "parsers.json";
+
+    /// <summary>The method that reads one format.</summary>
+    public delegate ParsedReport Parse(string text, ParseContext context, CancellationToken cancellationToken);
+
+    /// <summary>One case of <c>parsers.json</c> whose input is a text: what is read, or the error there is to be.</summary>
+    public static void CheckGolden(string section, string name, Parse parse)
+    {
+        var @case = Golden.Case(File, section, name);
+        var place = Golden.File(File)["contexts"]![(string)@case["context"]!]!;
+        var context = Context(place, (string?)place["rules"] == "windows" ? PathRules.Windows : PathRules.Posix);
+        CheckGolden(@case["expected"]!, () => parse(TextOf(@case), context, CancellationToken.None), Golden.Of);
+    }
+
+    /// <summary>Compares a report, or the error in its place, with what a golden case expects.</summary>
+    public static void CheckGolden(JToken expected, Func<ParsedReport> read, Func<ParsedReport, JToken> written)
+    {
+        if (expected["error"] is not { } error)
+        {
+            Golden.Equal(expected, written(read()));
+            return;
+        }
+        var thrown = Assert.ThrowsAny<Exception>(() => { read(); });
+        Assert.Equal((string?)error["type"], thrown switch
+        {
+            ReportParseException => "ReportParseError",
+            NotCoverageReportException => "NotCoverageReportError",
+            _ => thrown.GetType().Name,
+        });
+        // What a tool or a library says differs from one to the other.
+        const string Detail = "${detail}";
+        var message = (string)error["message"]!;
+        if (message.EndsWith(Detail, StringComparison.Ordinal)) Assert.StartsWith(message.Replace(Detail, ""), thrown.Message, StringComparison.Ordinal);
+        else Assert.Equal(message, thrown.Message);
+    }
+
+    /// <summary>The place of a golden case: its directory, its roots and the files that exist.</summary>
+    public static ParseContext Context(JToken place, PathRules rules) =>
+        Context((string)place["reportDir"]!, Golden.Texts(place["roots"]), Golden.Texts(place["exists"]), rules);
+
     /// <summary>A report in <paramref name="directory"/>, with only these files on the disk, named exactly.</summary>
     public static ParseContext Context(string directory, string[] roots, string[] existing, PathRules? rules = null) =>
         new(directory, roots, new HashSet<string>(existing, StringComparer.Ordinal).Contains, rules ?? PathRules.Posix);
 
-    /// <summary>A real report of the TypeScript tests.</summary>
-    public static string Fixture(string folder, string name) => File.ReadAllText(Path.Combine(Repository.Fixtures, folder, name));
+    /// <summary>A report of the TypeScript tests: made by hand in <c>reports</c>, by the tools themselves in <c>native</c>.</summary>
+    public static string Fixture(string folder, string name) => System.IO.File.ReadAllText(Path.Combine(Repository.Fixtures, folder, name));
 
     public static IEnumerable<string> Paths(ParsedReport report) => report.Files.Select(file => file.Path);
 
@@ -24,4 +66,10 @@ internal static class ParserCases
 
     public static FileSummary Totals(IEnumerable<FileCoverage> files) =>
         files.Aggregate(default(FileSummary), (sum, file) => sum + file.Summary);
+
+    private static string TextOf(JObject @case)
+    {
+        if (@case["report"] is { } report) return System.IO.File.ReadAllText(Path.Combine(Repository.Root, (string)report!));
+        return @case["json"] is { } json ? json.ToString(Formatting.None) : Golden.Text(@case["text"]!);
+    }
 }
