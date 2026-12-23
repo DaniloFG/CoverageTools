@@ -275,7 +275,7 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 - **Golden**: `watcher.json`, all of it but `within`, which `Shared/` has. `sequences` runs a `ReportWatcher` with a `ManualClock`, and the runs in it go through the real `ProjectRunner`.
 - **Keys** of `.vscode/settings.json`, all with the prefix `coverageTools.`: `run.mode`, `run.maxParallel`, `watch.enabled`, `watch.globs`, `exclude`, `nestedProjects`, `dotnet.collector`, `dotnet.extraArgs`, `node.extraArgs`, `python.interpreter`, `python.extraArgs`, `commands`. The file is read in each root. A `DotnetOnly` root without one has the settings of the folder of the solution.
 - **The facade** says what `vscode/commands.ts` and `extension.ts` say, in `NoticeRaised` and `OutputWritten`: no projects, nothing to run here, a run that waits, what was loaded, what failed. Lines of a run are tagged with the name of its project in parallel mode. `LoggedRunAsync` and `Batch.Notices` have the rest.
-- **End to end**, on copies of `samples/` with the real tools (`node scripts/setup-samples.mjs` installs what they need), from `test/e2e/`: dotnetMtp 4, dotnetVstest 4, jest 3, nodeGeneric 3, parallel 3, parity 5, python 7, vitest 5. All of it is `Phase.Integration`.
+- **End to end**, on copies of `samples/` with the real tools, from `test/e2e/` (`npm ci` in the root of the repository brings `c8`, and `node scripts/setup-samples.mjs` what the samples need): dotnetMtp 4, dotnetVstest 4, jest 3, nodeGeneric 3, parallel 3, parity 5, python 7, vitest 5. All of it is `Phase.Integration`.
 - **Budgets**, from `test/perf/watch` and `test/perf/activation`: 50,000 events that matter to nobody take less than 100 ms, without touching the disk or starting a timer; at rest there is no timer.
 
 ### M7. Package
@@ -338,6 +338,7 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 | Workflows | `.github/workflows/visualstudio.yml`, the publishing one, and the job of the C# tests in `ci.yml` |
 
 - `scripts/check-vsix.mjs` and the other `scripts/visualstudio-*.mjs` say what the package, the version and the changelog must be like, and `.github/workflows/visualstudio.yml` how it is tested today, with the probe. The probe goes away when the extension takes its place there: that is yours too.
+- Visual Studio gives the location of the assembly of an extension in lower case (`visualstudio/probe/ProbeTests/ProbeTests.cs`): a test compares paths next to it without case.
 - What to test in Visual Studio: section 7 of the design, and what there is of it in `test/ui/` (run 12, watch 8, publish 5).
 - The scripts are finished: a change they need is reported, as any other.
 
