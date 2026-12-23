@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
@@ -13,12 +14,16 @@ internal static class NativeMethods
     internal const int JobExtendedLimits = 9;
     internal const int JobProcessIds = 3;
     internal const uint KillOnJobClose = 0x2000;
+    internal const int MouseLeftDown = 0x0002;
+    internal const int MouseLeftUp = 0x0004;
     internal const int MouseRightDown = 0x0008;
     internal const int MouseRightUp = 0x0010;
+    internal const int KeyUp = 0x0002;
     internal const uint RenderFullContent = 2;
     internal const int DwmExtendedFrameBounds = 9;
     internal const int CloseWindow = 0x0010;
     internal const int OwnerWindow = 4;
+    internal const int RootWindow = 2;
 
     // Positions on the screen are read and given in real pixels, whatever the scale of the display.
     static NativeMethods() => SetProcessDPIAware();
@@ -57,6 +62,12 @@ internal static class NativeMethods
     internal static extern IntPtr GetWindow(IntPtr window, int relation);
 
     [DllImport("user32.dll")]
+    internal static extern IntPtr GetAncestor(IntPtr window, int relation);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr WindowFromPoint(Point point);
+
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool PostMessage(IntPtr window, int message, IntPtr wordParameter, IntPtr longParameter);
 
@@ -70,6 +81,9 @@ internal static class NativeMethods
 
     [DllImport("user32.dll", EntryPoint = "mouse_event")]
     internal static extern void MouseEvent(int flags, int x, int y, int data, UIntPtr extra);
+
+    [DllImport("user32.dll", EntryPoint = "keybd_event")]
+    internal static extern void KeyboardEvent(byte key, byte scanCode, int flags, UIntPtr extra);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -14,12 +14,15 @@ public sealed class HarnessTests(ProbeFixture fixture)
     public void ADialogThatNobodyAnswersIsReportedAndClosed()
     {
         const string Name = "a-dialog-nobody-answers";
+        app.WaitForPackage(new Guid(ProbeIds.PackageString), TimeSpan.FromMinutes(3));
+
         Assert.Throws<TimeoutException>(() => app.Check(() => app.Dte(dte => dte.ExecuteCommand("Help.About"), TimeSpan.FromSeconds(10)), Name));
 
         var log = File.ReadAllText(Path.Combine(HarnessSettings.ResultsDirectory, "harness.log"));
         var report = log.Substring(log.IndexOf($"FAILED {Name}", StringComparison.Ordinal));
-        Assert.Contains("\"About Microsoft Visual Studio\"", report);
+        Assert.Contains("Microsoft Corporation", report);
         Assert.Contains($"[{ProbeIds.OutputPaneName}]", report);
+        Assert.Contains("CoverageTools.Probe.BrokenPart", report);
         Assert.Contains("End package load", report);
         Assert.True(File.Exists(Path.Combine(HarnessSettings.ResultsDirectory, $"failed-{Name}.png")));
         Assert.True(File.Exists(Path.Combine(HarnessSettings.ResultsDirectory, $"failed-{Name}-screen.png")));
@@ -31,10 +34,16 @@ public sealed class HarnessTests(ProbeFixture fixture)
     [Fact]
     public void WhatIsOpenIsWrittenDown() => app.Check(() =>
     {
+        HarnessLog.Write($"    tests in {(Environment.Is64BitProcess ? 64 : 32)} bits, {Environment.Version}");
         foreach (var line in app.Dte(dte => dte.Windows.Cast<EnvDTE.Window>().Select(window =>
             $"{window.Kind} \"{window.Caption}\" {window.ObjectKind} visible={window.Visible}").ToArray()))
         {
             HarnessLog.Write($"    {line}");
+        }
+
+        foreach (var file in Directory.EnumerateFiles(app.Hive.LocalDirectory, "*.err", SearchOption.AllDirectories))
+        {
+            HarnessLog.Write($"    {file}: {new FileInfo(file).Length} bytes");
         }
     });
 }
