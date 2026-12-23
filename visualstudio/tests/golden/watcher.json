@@ -1,0 +1,1812 @@
+{
+  "about": "Whose the reports that others write are, and what becomes of them. sequences: `at` and `until` are milliseconds on a clock that starts at 0; what is read, logged and stored, and when.",
+  "within": [
+    { "name": "/w in /w", "rules": "posix", "directory": "/w", "path": "/w", "expected": true },
+    { "name": "/w/a/b in /w", "rules": "posix", "directory": "/w", "path": "/w/a/b", "expected": true },
+    { "name": "/w/a/b in /w/", "rules": "posix", "directory": "/w/", "path": "/w/a/b", "expected": true },
+    { "name": "/wx/a in /w", "rules": "posix", "directory": "/w", "path": "/wx/a", "expected": false },
+    { "name": "/w in /w/a", "rules": "posix", "directory": "/w/a", "path": "/w", "expected": false },
+    { "name": "/w/a in /", "rules": "posix", "directory": "/", "path": "/w/a", "expected": true },
+    { "name": "/W/a in /w", "rules": "posix", "directory": "/w", "path": "/W/a", "expected": false },
+    { "name": "/w/../x in /w", "rules": "posix", "directory": "/w", "path": "/w/../x", "expected": false },
+    { "name": "/w//b/c in /w/./a/../b", "rules": "posix", "directory": "/w/./a/../b", "path": "/w//b/c", "expected": true },
+    { "name": "/w/..x/y in /w", "rules": "posix", "directory": "/w", "path": "/w/..x/y", "expected": true },
+    { "name": "/w/a\\b in /w", "rules": "posix", "directory": "/w", "path": "/w/a\\b", "expected": true },
+    { "name": "C:\\w\\a in C:\\w", "rules": "windows", "directory": "C:\\w", "path": "C:\\w\\a", "expected": true },
+    { "name": "c:\\w in C:\\", "rules": "windows", "directory": "C:\\", "path": "c:\\w", "expected": true },
+    { "name": "D:\\W\\a in C:\\W", "rules": "windows", "directory": "C:\\W", "path": "D:\\W\\a", "expected": false },
+    { "name": "c:\\w in C:\\W", "rules": "windows", "directory": "C:\\W", "path": "c:\\w", "expected": true },
+    { "name": "c:/w/A/b in C:\\W", "rules": "windows", "directory": "C:\\W", "path": "c:/w/A/b", "expected": true },
+    { "name": "C:\\W2\\a in C:\\W", "rules": "windows", "directory": "C:\\W", "path": "C:\\W2\\a", "expected": false },
+    { "name": "C:\\W\\..\\x in C:\\W", "rules": "windows", "directory": "C:\\W", "path": "C:\\W\\..\\x", "expected": false },
+    { "name": "c:\\área\\x in C:\\Área", "rules": "windows", "directory": "C:\\Área", "path": "c:\\área\\x", "expected": true },
+    {
+      "name": "\\\\SERVER\\share\\a in \\\\server\\share",
+      "rules": "windows",
+      "directory": "\\\\server\\share",
+      "path": "\\\\SERVER\\share\\a",
+      "expected": true
+    },
+    {
+      "name": "\\\\server\\share2\\a in \\\\server\\share",
+      "rules": "windows",
+      "directory": "\\\\server\\share",
+      "path": "\\\\server\\share2\\a",
+      "expected": false
+    }
+  ],
+  "owners": [
+    {
+      "name": "the nearest project above",
+      "rules": "posix",
+      "report": "/w/api/Tests/TestResults/g1/coverage.cobertura.xml",
+      "projects": [
+        { "key": "/w/api/Tests", "dir": "/w/api/Tests", "ecosystem": "custom" },
+        { "key": "/w/api", "dir": "/w/api", "ecosystem": "custom" }
+      ],
+      "expected": ["/w/api/Tests"]
+    },
+    {
+      "name": "the nearest project above, in the other order",
+      "rules": "posix",
+      "report": "/w/api/Tests/TestResults/g1/coverage.cobertura.xml",
+      "projects": [
+        { "key": "/w", "dir": "/w", "ecosystem": "custom" },
+        { "key": "/w/api", "dir": "/w/api", "ecosystem": "custom" },
+        { "key": "/w/api/Tests", "dir": "/w/api/Tests", "ecosystem": "custom" }
+      ],
+      "expected": ["/w/api/Tests"]
+    },
+    {
+      "name": "above a nested project",
+      "rules": "posix",
+      "report": "/w/api/coverage/lcov.info",
+      "projects": [
+        { "key": "/w/api/Tests", "dir": "/w/api/Tests", "ecosystem": "custom" },
+        { "key": "/w/api", "dir": "/w/api", "ecosystem": "custom" }
+      ],
+      "expected": ["/w/api"]
+    },
+    {
+      "name": "in the directory of the project",
+      "rules": "posix",
+      "report": "/w/api/coverage.xml",
+      "projects": [{ "key": "/w/api", "dir": "/w/api", "ecosystem": "custom" }],
+      "expected": ["/w/api"]
+    },
+    {
+      "name": "a project in another directory",
+      "rules": "posix",
+      "report": "/w/web/coverage/lcov.info",
+      "projects": [{ "key": "/w/api", "dir": "/w/api", "ecosystem": "custom" }],
+      "expected": []
+    },
+    {
+      "name": "a directory whose name begins like that of the project",
+      "rules": "posix",
+      "report": "/w/api2/coverage/lcov.info",
+      "projects": [{ "key": "/w/api", "dir": "/w/api", "ecosystem": "custom" }],
+      "expected": []
+    },
+    { "name": "no project", "rules": "posix", "report": "/w/coverage/lcov.info", "projects": [], "expected": [] },
+    {
+      "name": "another letter case",
+      "rules": "posix",
+      "report": "/w/API/coverage/lcov.info",
+      "projects": [{ "key": "/w/api", "dir": "/w/api", "ecosystem": "custom" }],
+      "expected": []
+    },
+    {
+      "name": "another letter case, Windows",
+      "rules": "windows",
+      "report": "c:\\work\\api\\tests\\TestResults\\g\\coverage.cobertura.xml",
+      "projects": [
+        { "key": "C:\\Work\\Api", "dir": "C:\\Work\\Api", "ecosystem": "custom" },
+        { "key": "C:\\Work\\Api\\Tests", "dir": "C:\\Work\\Api\\Tests", "ecosystem": "custom" }
+      ],
+      "expected": ["C:\\Work\\Api\\Tests"]
+    },
+    {
+      "name": "forward slashes, Windows",
+      "rules": "windows",
+      "report": "C:/Work/API/coverage/lcov.info",
+      "projects": [
+        { "key": "C:\\Work\\Api", "dir": "C:\\Work\\Api", "ecosystem": "custom" },
+        { "key": "C:\\Work\\Api\\Tests", "dir": "C:\\Work\\Api\\Tests", "ecosystem": "custom" }
+      ],
+      "expected": ["C:\\Work\\Api"]
+    },
+    {
+      "name": "a directory whose name begins like that of the project, Windows",
+      "rules": "windows",
+      "report": "C:\\Work\\Api2\\coverage\\lcov.info",
+      "projects": [
+        { "key": "C:\\Work\\Api", "dir": "C:\\Work\\Api", "ecosystem": "custom" },
+        { "key": "C:\\Work\\Api\\Tests", "dir": "C:\\Work\\Api\\Tests", "ecosystem": "custom" }
+      ],
+      "expected": []
+    },
+    {
+      "name": "Python and Node in one directory, lcov",
+      "rules": "posix",
+      "report": "/w/out/report",
+      "format": "lcov",
+      "projects": [{ "key": "python", "dir": "/w", "ecosystem": "python" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["node"]
+    },
+    {
+      "name": "Python and Node in one directory, istanbul",
+      "rules": "posix",
+      "report": "/w/out/report",
+      "format": "istanbul",
+      "projects": [{ "key": "python", "dir": "/w", "ecosystem": "python" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["node"]
+    },
+    {
+      "name": "Python and Node in one directory, coveragepy",
+      "rules": "posix",
+      "report": "/w/out/report",
+      "format": "coveragepy",
+      "projects": [{ "key": "python", "dir": "/w", "ecosystem": "python" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["python"]
+    },
+    {
+      "name": "Python and Node in one directory, cobertura",
+      "rules": "posix",
+      "report": "/w/out/report",
+      "format": "cobertura",
+      "projects": [{ "key": "python", "dir": "/w", "ecosystem": "python" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["python", "node"]
+    },
+    {
+      "name": "Python and Node in one directory, an unknown format",
+      "rules": "posix",
+      "report": "/w/out/report",
+      "projects": [{ "key": "python", "dir": "/w", "ecosystem": "python" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["python", "node"]
+    },
+    {
+      "name": ".NET and Node in one directory, lcov",
+      "rules": "posix",
+      "report": "/w/out/report",
+      "format": "lcov",
+      "projects": [{ "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["node"]
+    },
+    {
+      "name": ".NET and Node in one directory, cobertura",
+      "rules": "posix",
+      "report": "/w/out/report",
+      "format": "cobertura",
+      "projects": [{ "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["dotnet", "node"]
+    },
+    {
+      "name": "two Node projects in one directory",
+      "rules": "posix",
+      "report": "/w/lcov.info",
+      "format": "lcov",
+      "projects": [
+        { "key": "b", "dir": "/w", "ecosystem": "node" },
+        { "key": "c", "dir": "/w", "ecosystem": "python" },
+        { "key": "a", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["b", "a"]
+    },
+    {
+      "name": "the format does not matter when one project is nearest",
+      "rules": "posix",
+      "report": "/w/api/lcov.info",
+      "format": "lcov",
+      "projects": [{ "key": "/w", "dir": "/w", "ecosystem": "node" }, { "key": "/w/api", "dir": "/w/api", "ecosystem": "python" }],
+      "expected": ["/w/api"]
+    },
+    {
+      "name": "no project of the format in the nearest directory",
+      "rules": "posix",
+      "report": "/w/lcov.info",
+      "format": "lcov",
+      "projects": [{ "key": "python", "dir": "/w", "ecosystem": "python" }, { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" }],
+      "expected": ["python", "dotnet"]
+    }
+  ],
+  "resultsRoots": [
+    {
+      "name": "/w/TestResults/3f2a9c1e-0b7d-4c55-9a1e-2f3b4c5d6e7f/coverage.cobertura.xml",
+      "rules": "posix",
+      "expected": "/w/TestResults"
+    },
+    { "name": "/w/TestResults/coverage.cobertura.xml", "rules": "posix", "expected": "/w/TestResults" },
+    { "name": "/w/coverage/lcov.info", "rules": "posix", "expected": "/w/coverage" },
+    { "name": "/w/TestResults/a/TestResults/b/c/x.cobertura.xml", "rules": "posix", "expected": "/w/TestResults/a/TestResults" },
+    { "name": "/w/testresults/g/coverage.cobertura.xml", "rules": "posix", "expected": "/w/testresults/g" },
+    { "name": "/w/TestResults.old/g/coverage.cobertura.xml", "rules": "posix", "expected": "/w/TestResults.old/g" },
+    { "name": "/TestResults/coverage.xml", "rules": "posix", "expected": "/TestResults" },
+    { "name": "/coverage.xml", "rules": "posix", "expected": "/" },
+    { "name": "C:\\w\\testresults\\g\\coverage.cobertura.xml", "rules": "windows", "expected": "C:\\w\\testresults" },
+    { "name": "C:\\w\\TestResults\\a\\b\\coverage.cobertura.xml", "rules": "windows", "expected": "C:\\w\\TestResults" },
+    { "name": "C:\\w\\coverage\\lcov.info", "rules": "windows", "expected": "C:\\w\\coverage" },
+    { "name": "C:\\coverage.xml", "rules": "windows", "expected": "C:\\" },
+    { "name": "\\\\server\\share\\TestResults\\g\\coverage.xml", "rules": "windows", "expected": "\\\\server\\share\\TestResults" }
+  ],
+  "unownedKeys": [
+    { "name": "/w/TestResults/g/coverage.cobertura.xml", "rules": "posix", "signature": "A|B", "expected": "unowned:/w/TestResults#A|B" },
+    { "name": "/w/coverage/lcov.info", "rules": "posix", "signature": "", "expected": "unowned:/w/coverage#" },
+    {
+      "name": "C:\\w\\TestResults\\g\\coverage.cobertura.xml",
+      "rules": "windows",
+      "signature": "A",
+      "expected": "unowned:C:\\w\\TestResults#A"
+    }
+  ],
+  "paths": [
+    {
+      "name": "/w/src/a.ts",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": "src/a.ts", "name": "a.ts" }
+    },
+    {
+      "name": "/w/a",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": "a", "name": "a" }
+    },
+    {
+      "name": "/w",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": "", "name": "" }
+    },
+    {
+      "name": "/w/inner/lib/b.py",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w/inner", "relativePath": "lib/b.py", "name": "b.py" }
+    },
+    {
+      "name": "/w/inner",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w/inner", "relativePath": "", "name": "" }
+    },
+    {
+      "name": "/w/inner2/x",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": "inner2/x", "name": "x" }
+    },
+    {
+      "name": "/wx/a",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/x",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/W/a",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/.git/index",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/.git",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/sub/.git/refs/heads/x",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/inner/.git",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/.github/workflows/ci.yml",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": ".github/workflows/ci.yml", "name": "ci.yml" }
+    },
+    {
+      "name": "/w/a.git/x",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": "a.git/x", "name": "x" }
+    },
+    {
+      "name": "/w/.gitignore",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": ".gitignore", "name": ".gitignore" }
+    },
+    {
+      "name": "/w/node_modules/p/i.js",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/node_modules",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/bin/Debug/x.dll",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/a/obj/y.json",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/binary/x",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": "binary/x", "name": "x" }
+    },
+    {
+      "name": "/w/gen/x.ts",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": "gen/x.ts", "name": "x.ts" }
+    },
+    {
+      "name": "/w/inner/gen/x.ts",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/inner/node_modules/p/i.js",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w/inner", "relativePath": "node_modules/p/i.js", "name": "i.js" }
+    },
+    {
+      "name": "/w/inner/top.js",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/inner/a/top.js",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w/inner", "relativePath": "a/top.js", "name": "top.js" }
+    },
+    {
+      "name": "/w/build/lib/x.py",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": null
+    },
+    {
+      "name": "/w/build/x.py",
+      "rules": "posix",
+      "folders": [{ "path": "/w" }, { "path": "/w/inner", "settings": { "exclude": ["**/gen/**", "top.js"] } }],
+      "expected": { "folder": "/w", "relativePath": "build/x.py", "name": "x.py" }
+    },
+    {
+      "name": "C:\\Work\\src\\a.ts",
+      "rules": "windows",
+      "folders": [{ "path": "C:\\Work" }, { "path": "c:\\work\\Inner" }],
+      "expected": { "folder": "C:\\Work", "relativePath": "src/a.ts", "name": "a.ts" }
+    },
+    {
+      "name": "c:\\WORK\\src\\A.ts",
+      "rules": "windows",
+      "folders": [{ "path": "C:\\Work" }, { "path": "c:\\work\\Inner" }],
+      "expected": { "folder": "C:\\Work", "relativePath": "src/A.ts", "name": "A.ts" }
+    },
+    {
+      "name": "C:\\Work\\inner\\b.py",
+      "rules": "windows",
+      "folders": [{ "path": "C:\\Work" }, { "path": "c:\\work\\Inner" }],
+      "expected": { "folder": "c:\\work\\Inner", "relativePath": "b.py", "name": "b.py" }
+    },
+    { "name": "C:\\Work2\\a", "rules": "windows", "folders": [{ "path": "C:\\Work" }, { "path": "c:\\work\\Inner" }], "expected": null },
+    {
+      "name": "C:\\Work\\bin\\x.dll",
+      "rules": "windows",
+      "folders": [{ "path": "C:\\Work" }, { "path": "c:\\work\\Inner" }],
+      "expected": null
+    },
+    {
+      "name": "C:\\Work\\.git\\index",
+      "rules": "windows",
+      "folders": [{ "path": "C:\\Work" }, { "path": "c:\\work\\Inner" }],
+      "expected": null
+    },
+    {
+      "name": "c:\\work",
+      "rules": "windows",
+      "folders": [{ "path": "C:\\Work" }, { "path": "c:\\work\\Inner" }],
+      "expected": { "folder": "C:\\Work", "relativePath": "", "name": "" }
+    },
+    { "name": "D:\\Work\\a", "rules": "windows", "folders": [{ "path": "C:\\Work" }, { "path": "c:\\work\\Inner" }], "expected": null }
+  ],
+  "applied": [
+    { "name": "files", "files": { "one/a.js": [[1, 1], [2, 0]] }, "dropped": 0, "expected": { "applied": true, "log": [] } },
+    {
+      "name": "files, and others that were not found",
+      "files": { "one/a.js": [[1, 1], [2, 0]] },
+      "dropped": 2,
+      "expected": { "applied": true, "log": [] }
+    },
+    {
+      "name": "none of the files was found",
+      "files": {},
+      "dropped": 3,
+      "expected": {
+        "applied": false,
+        "log": [
+          "Kept the earlier coverage: none of the 3 file(s) in ${root}/coverage/lcov.info could be found in the workspace (paths outside the workspace, or files that no longer exist)."
+        ]
+      }
+    },
+    { "name": "no file at all", "files": {}, "dropped": 0, "expected": { "applied": true, "log": [] } }
+  ],
+  "sequences": [
+    {
+      "name": "a report is read once it has been quiet for 750 ms",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 500, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 1249, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 1999, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [{ "at": 1999, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          {
+            "at": 1999,
+            "projects": { "unowned:${root}/one/coverage#": [2, 3] },
+            "files": { "${root}/one/a.js": [[1, 0], [2, 2], [3, 5]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a later report replaces the earlier one",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]], "one/gone.js": [[1, 1]] } }] },
+        { "at": 5000, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }, { "at": 5750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (2 file(s))." },
+          { "at": 5750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 750,
+            "projects": { "unowned:${root}/one/coverage#": [2, 3] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/gone.js": [[1, 1]] }
+          },
+          {
+            "at": 5750,
+            "projects": { "unowned:${root}/one/coverage#": [2, 3] },
+            "files": { "${root}/one/a.js": [[1, 0], [2, 2], [3, 5]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reports in two directories wait each by itself",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 400, "written": "two/coverage/lcov.info", "reads": [{ "files": { "two/b.js": [[1, 3]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }, { "at": 1150, "path": "${root}/two/coverage/lcov.info" }],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." },
+          { "at": 1150, "text": "Loaded ${root}/two/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } },
+          {
+            "at": 1150,
+            "projects": { "unowned:${root}/one/coverage#": [1, 2], "unowned:${root}/two/coverage#": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/two/b.js": [[1, 3]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the best format of one directory",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/coverage-final.json", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "one/coverage/cobertura-coverage.xml", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] },
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/coverage-final.json" }],
+        "log": [{ "at": 750, "text": "Loaded ${root}/one/coverage/coverage-final.json (1 file(s))." }],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "the best format of a project, wherever the reports are",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/web/coverage.xml", "reads": [{ "files": { "one/web/w.js": [[1, 1]] } }] },
+        { "at": 0, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 2]] } }] },
+        { "at": 100, "written": "one/web/packages/x/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 3]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 850, "path": "${root}/one/web/coverage.xml" }],
+        "log": [{ "at": 850, "text": "Loaded ${root}/one/web/coverage.xml (1 file(s))." }],
+        "coverage": [{ "at": 850, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 1]] } }]
+      }
+    },
+    {
+      "name": "the last report of a project in one format",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "api", "dir": "one/api", "ecosystem": "dotnet" }],
+      "events": [
+        { "at": 0, "written": "one/api/TestResults/g1/coverage.cobertura.xml", "reads": [{ "files": { "one/api/1.cs": [[1, 1]] } }] },
+        { "at": 0, "written": "one/api/TestResults/g2/coverage.cobertura.xml", "reads": [{ "files": { "one/api/2.cs": [[1, 1]] } }] },
+        { "at": 10, "written": "one/api/TestResults/g1/coverage.cobertura.xml", "reads": [{ "files": { "one/api/1.cs": [[1, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 760, "path": "${root}/one/api/TestResults/g1/coverage.cobertura.xml" }],
+        "log": [{ "at": 760, "text": "Loaded ${root}/one/api/TestResults/g1/coverage.cobertura.xml (1 file(s))." }],
+        "coverage": [{ "at": 760, "projects": { "api": [1, 1] }, "files": { "${root}/one/api/1.cs": [[1, 1]] } }]
+      }
+    },
+    {
+      "name": "every results directory no project owns, what they cover is the same",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/TestResults/1111/coverage.cobertura.xml",
+          "reads": [{ "files": { "one/A.cs": [[1, 1]] }, "signature": "Api" }]
+        },
+        {
+          "at": 0,
+          "written": "one/TestResults/2222/first.cobertura.xml",
+          "reads": [{ "files": { "one/B.cs": [[1, 1]] }, "signature": "Api" }]
+        },
+        {
+          "at": 0,
+          "written": "one/TestResults/2222/second.cobertura.xml",
+          "reads": [{ "files": { "one/A.cs": [[1, 0], [2, 4]] }, "signature": "Api" }]
+        }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/TestResults/1111/coverage.cobertura.xml" },
+          { "at": 750, "path": "${root}/one/TestResults/2222/second.cobertura.xml" }
+        ],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/TestResults/1111/coverage.cobertura.xml (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/TestResults/2222/second.cobertura.xml (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/TestResults#Api": [1, 2] }, "files": { "${root}/one/A.cs": [[1, 0], [2, 4]] } }
+        ]
+      }
+    },
+    {
+      "name": "every results directory no project owns, what they cover differs",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/TestResults/1111/coverage.cobertura.xml",
+          "reads": [{ "files": { "one/A.cs": [[1, 1]] }, "signature": "Api" }]
+        },
+        {
+          "at": 0,
+          "written": "one/TestResults/2222/coverage.cobertura.xml",
+          "reads": [{ "files": { "one/B.cs": [[1, 0]] }, "signature": "Web|Core" }]
+        }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/TestResults/1111/coverage.cobertura.xml" },
+          { "at": 750, "path": "${root}/one/TestResults/2222/coverage.cobertura.xml" }
+        ],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/TestResults/1111/coverage.cobertura.xml (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/TestResults/2222/coverage.cobertura.xml (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 750,
+            "projects": { "unowned:${root}/one/TestResults#Api": [1, 1], "unowned:${root}/one/TestResults#Web|Core": [0, 1] },
+            "files": { "${root}/one/A.cs": [[1, 1]], "${root}/one/B.cs": [[1, 0]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the results directory written last is read last, each in its best format",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/TestResults/1/coverage.cobertura.xml", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        {
+          "at": 0,
+          "written": "one/TestResults/2/coverage.cobertura.xml",
+          "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }]
+        },
+        { "at": 100, "written": "one/TestResults/1/coverage.lcov", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] },
+        { "at": 200, "written": "one/TestResults/1/coverage.cobertura.xml", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 950, "path": "${root}/one/TestResults/2/coverage.cobertura.xml" },
+          { "at": 950, "path": "${root}/one/TestResults/1/coverage.cobertura.xml" }
+        ],
+        "log": [
+          { "at": 950, "text": "Loaded ${root}/one/TestResults/2/coverage.cobertura.xml (1 file(s))." },
+          { "at": 950, "text": "Loaded ${root}/one/TestResults/1/coverage.cobertura.xml (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 950, "projects": { "unowned:${root}/one/TestResults#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "a file that is no coverage report",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage.xml", "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }] }
+      ],
+      "expected": { "reads": [{ "at": 750, "path": "${root}/one/coverage.xml" }], "log": [], "coverage": [] }
+    },
+    {
+      "name": "a report that cannot be read is read once more after a second",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/coverage/lcov.info",
+          "reads": [{ "error": { "type": "ReportParseError", "message": "unexpected end" } }]
+        }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }, { "at": 1750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [
+          { "at": 750, "text": "Could not read the coverage report ${root}/one/coverage/lcov.info yet: unexpected end" },
+          { "at": 1750, "text": "Could not read the coverage report ${root}/one/coverage/lcov.info yet: unexpected end" }
+        ],
+        "coverage": []
+      }
+    },
+    {
+      "name": "a report that can be read the second time",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/coverage/lcov.info",
+          "reads": [
+            { "error": { "type": "ReportParseError", "message": "unexpected end" } },
+            { "files": { "one/a.js": [[1, 1], [2, 0]] } }
+          ]
+        }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }, { "at": 1750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [
+          { "at": 750, "text": "Could not read the coverage report ${root}/one/coverage/lcov.info yet: unexpected end" },
+          { "at": 1750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 1750, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "a report written again before the second attempt",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/coverage/lcov.info",
+          "reads": [{ "error": { "type": "ReportParseError", "message": "unexpected end" } }]
+        },
+        { "at": 1500, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }, { "at": 2250, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [
+          { "at": 750, "text": "Could not read the coverage report ${root}/one/coverage/lcov.info yet: unexpected end" },
+          { "at": 2250, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 2250, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "a report written again while it is read, and cannot be",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/coverage/lcov.info",
+          "reads": [{ "error": { "type": "ReportParseError", "message": "unexpected end" }, "takes": 500 }]
+        },
+        { "at": 1000, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }, { "at": 1750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [
+          { "at": 1250, "text": "Could not read the coverage report ${root}/one/coverage/lcov.info yet: unexpected end" },
+          { "at": 1750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 1750, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "another report of the project is written while one is read that cannot be",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/web/coverage/lcov.info",
+          "reads": [
+            { "error": { "type": "ReportParseError", "message": "unexpected end" }, "takes": 2000 },
+            { "files": { "one/web/w.js": [[1, 1]] } }
+          ]
+        },
+        { "at": 1000, "written": "one/web/coverage/coverage-final.json", "reads": [{ "files": { "one/web/w.js": [[1, 2]] } }] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/web/coverage/lcov.info" },
+          { "at": 2750, "path": "${root}/one/web/coverage/coverage-final.json" }
+        ],
+        "log": [
+          { "at": 2750, "text": "Could not read the coverage report ${root}/one/web/coverage/lcov.info yet: unexpected end" },
+          { "at": 2750, "text": "Loaded ${root}/one/web/coverage/coverage-final.json (1 file(s))." }
+        ],
+        "coverage": [{ "at": 2750, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 2]] } }]
+      }
+    },
+    {
+      "name": "only the report that could not be read is read again",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/TestResults/1/coverage.cobertura.xml", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        {
+          "at": 0,
+          "written": "one/TestResults/2/coverage.cobertura.xml",
+          "reads": [
+            { "error": { "type": "ReportParseError", "message": "unexpected end" } },
+            { "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }
+          ]
+        }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/TestResults/1/coverage.cobertura.xml" },
+          { "at": 750, "path": "${root}/one/TestResults/2/coverage.cobertura.xml" },
+          { "at": 1750, "path": "${root}/one/TestResults/2/coverage.cobertura.xml" }
+        ],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/TestResults/1/coverage.cobertura.xml (1 file(s))." },
+          { "at": 750, "text": "Could not read the coverage report ${root}/one/TestResults/2/coverage.cobertura.xml yet: unexpected end" },
+          { "at": 1750, "text": "Loaded ${root}/one/TestResults/2/coverage.cobertura.xml (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/TestResults#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } },
+          {
+            "at": 1750,
+            "projects": { "unowned:${root}/one/TestResults#": [2, 3] },
+            "files": { "${root}/one/a.js": [[1, 0], [2, 2], [3, 5]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "any other failure",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [{ "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "error": { "type": "Error", "message": "access denied" } }] }],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [{ "at": 750, "text": "Could not load the coverage report ${root}/one/coverage/lcov.info: access denied" }],
+        "coverage": []
+      }
+    },
+    {
+      "name": "none of the files is found: the earlier coverage stays",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 1000, "written": "one/coverage/lcov.info", "reads": [{ "files": {}, "dropped": 4 }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }, { "at": 1750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." },
+          {
+            "at": 1750,
+            "text": "Kept the earlier coverage: none of the 4 file(s) in ${root}/one/coverage/lcov.info could be found in the workspace (paths outside the workspace, or files that no longer exist)."
+          }
+        ],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "none of the files is found, without earlier coverage",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [{ "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": {}, "dropped": 1 }] }],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [
+          {
+            "at": 750,
+            "text": "Kept the earlier coverage: none of the 1 file(s) in ${root}/one/coverage/lcov.info could be found in the workspace (paths outside the workspace, or files that no longer exist)."
+          }
+        ],
+        "coverage": []
+      }
+    },
+    {
+      "name": "some of the files are not found",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [{ "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 7]] }, "dropped": 2 }] }],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [{ "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }],
+        "coverage": [{ "at": 750, "projects": { "unowned:${root}/one/coverage#": [1, 1] }, "files": { "${root}/one/a.js": [[1, 7]] } }]
+      }
+    },
+    {
+      "name": "a report that is deleted",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 2000, "deleted": "one/coverage/lcov.info" }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [{ "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "a report without files",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 1000, "written": "one/coverage/lcov.info", "reads": [{ "files": {} }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }, { "at": 1750, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." },
+          { "at": 1750, "text": "Loaded ${root}/one/coverage/lcov.info (0 file(s))." }
+        ],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } },
+          { "at": 1750, "projects": { "unowned:${root}/one/coverage#": [0, 0] }, "files": {} }
+        ]
+      }
+    },
+    {
+      "name": "Python and Node projects in one directory",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "python", "dir": "one", "ecosystem": "python" }, { "key": "node", "dir": "one", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "one/coverage.xml", "reads": [{ "files": { "one/b.py": [[1, 1]] } }] },
+        { "at": 2000, "written": "one/coverage.xml", "reads": [{ "files": { "one/c.py": [[1, 1]] } }] },
+        { "at": 4000, "written": "one/coverage/coverage-final.json", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/coverage/lcov.info" },
+          { "at": 750, "path": "${root}/one/coverage.xml" },
+          { "at": 2750, "path": "${root}/one/coverage.xml" },
+          { "at": 4750, "path": "${root}/one/coverage/coverage-final.json" }
+        ],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." },
+          { "at": 2750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." },
+          { "at": 4750, "text": "Loaded ${root}/one/coverage/coverage-final.json (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 750,
+            "projects": { "node": [1, 2], "python#cobertura": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1]] }
+          },
+          {
+            "at": 2750,
+            "projects": { "node": [1, 2], "python#cobertura": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/c.py": [[1, 1]] }
+          },
+          {
+            "at": 4750,
+            "projects": { "node": [2, 3], "python#cobertura": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 0], [2, 2], [3, 5]], "${root}/one/c.py": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the nearest project",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "root", "dir": "one", "ecosystem": "node" }, { "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 1]] } }] },
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "two/coverage/lcov.info", "reads": [{ "files": { "two/b.js": [[1, 3]] } }] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/web/coverage/lcov.info" },
+          { "at": 750, "path": "${root}/one/coverage/lcov.info" },
+          { "at": 750, "path": "${root}/two/coverage/lcov.info" }
+        ],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/two/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 750,
+            "projects": { "root": [1, 2], "unowned:${root}/two/coverage#": [1, 1], "web": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/web/w.js": [[1, 1]], "${root}/two/b.js": [[1, 3]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a file two projects cover",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }, { "key": "api", "dir": "one/api", "ecosystem": "dotnet" }],
+      "events": [
+        { "at": 0, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/shared.ts": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "one/api/coverage.xml", "reads": [{ "files": { "one/shared.ts": [[1, 2], [2, 0], [3, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/web/coverage/lcov.info" }, { "at": 750, "path": "${root}/one/api/coverage.xml" }],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/api/coverage.xml (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 750, "projects": { "api": [2, 3], "web": [1, 2] }, "files": { "${root}/one/shared.ts": [[1, 3], [2, 0], [3, 1]] } }
+        ]
+      }
+    },
+    {
+      "name": "while a project is run its reports are left alone, those of the others are not",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }, { "key": "api", "dir": "one/api", "ecosystem": "dotnet" }],
+      "events": [
+        { "at": 0, "run": "web", "target": "full", "report": { "files": { "one/web/w.js": [[1, 1], [2, 1]] } }, "until": 3000 },
+        { "at": 1000, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 9]] } }] },
+        { "at": 1000, "written": "one/api/coverage.xml", "reads": [{ "files": { "one/api/1.cs": [[1, 1]] } }] },
+        { "at": 1000, "written": "two/coverage/lcov.info", "reads": [{ "files": { "two/b.js": [[1, 3]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 1750, "path": "${root}/one/api/coverage.xml" }, { "at": 1750, "path": "${root}/two/coverage/lcov.info" }],
+        "log": [
+          { "at": 1750, "text": "Loaded ${root}/one/api/coverage.xml (1 file(s))." },
+          { "at": 1750, "text": "Loaded ${root}/two/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 1750,
+            "projects": { "api": [1, 1], "unowned:${root}/two/coverage#": [1, 1] },
+            "files": { "${root}/one/api/1.cs": [[1, 1]], "${root}/two/b.js": [[1, 3]] }
+          },
+          {
+            "at": 3000,
+            "projects": { "api": [1, 1], "unowned:${root}/two/coverage#": [1, 1], "web": [2, 2] },
+            "files": { "${root}/one/api/1.cs": [[1, 1]], "${root}/one/web/w.js": [[1, 1], [2, 1]], "${root}/two/b.js": [[1, 3]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reports written less than two seconds after a run are left alone",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "run": "web", "target": "full", "report": { "files": { "one/web/w.js": [[1, 1]] } }, "until": 1000 },
+        { "at": 2999, "written": "one/web/coverage/coverage-final.json", "reads": [{ "files": { "one/web/w.js": [[1, 8]] } }] },
+        { "at": 3000, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 9]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 3750, "path": "${root}/one/web/coverage/lcov.info" }],
+        "log": [{ "at": 3750, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          { "at": 1000, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 1]] } },
+          { "at": 3750, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 9]] } }
+        ]
+      }
+    },
+    {
+      "name": "a second run before those two seconds are over",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "run": "web", "target": "full", "report": { "files": { "one/web/w.js": [[1, 1]] } }, "until": 1000 },
+        { "at": 2500, "run": "web", "target": "full", "report": { "files": { "one/web/w.js": [[1, 2]] } }, "until": 6000 },
+        { "at": 3100, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 7]] } }] },
+        { "at": 7999, "written": "one/web/coverage/coverage-final.json", "reads": [{ "files": { "one/web/w.js": [[1, 8]] } }] },
+        { "at": 8000, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 9]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 8750, "path": "${root}/one/web/coverage/lcov.info" }],
+        "log": [{ "at": 8750, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          { "at": 1000, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 1]] } },
+          { "at": 6000, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 2]] } },
+          { "at": 8750, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 9]] } }
+        ]
+      }
+    },
+    {
+      "name": "two runs of a project at the same time",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "run": "web", "target": "full", "report": { "files": { "one/web/w.js": [[1, 1]] } }, "until": 3000 },
+        { "at": 1000, "run": "web", "target": "partial", "report": { "files": { "one/web/w.js": [[1, 2]] } }, "until": 2000 },
+        { "at": 4500, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 9]] } }] }
+      ],
+      "expected": {
+        "reads": [],
+        "log": [],
+        "coverage": [
+          { "at": 2000, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 2]] } },
+          { "at": 3000, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 1]] } }
+        ]
+      }
+    },
+    {
+      "name": "a report that waits when a run starts is dropped",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 9]] } }] },
+        { "at": 500, "run": "web", "target": "full", "report": { "files": { "one/web/w.js": [[1, 1]] } }, "until": 1000 }
+      ],
+      "expected": {
+        "reads": [],
+        "log": [],
+        "coverage": [{ "at": 1000, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 1]] } }]
+      }
+    },
+    {
+      "name": "a second attempt that waits when a run starts is dropped",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/web/coverage/lcov.info",
+          "reads": [{ "error": { "type": "ReportParseError", "message": "unexpected end" } }, { "files": { "one/web/w.js": [[1, 9]] } }]
+        },
+        { "at": 1000, "run": "web", "target": "full", "report": { "files": { "one/web/w.js": [[1, 1]] } }, "until": 1100 }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/web/coverage/lcov.info" }],
+        "log": [{ "at": 750, "text": "Could not read the coverage report ${root}/one/web/coverage/lcov.info yet: unexpected end" }],
+        "coverage": [{ "at": 1100, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 1]] } }]
+      }
+    },
+    {
+      "name": "a full run replaces, a partial one adds, a report replaces",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/web/coverage/lcov.info",
+          "reads": [{ "files": { "one/web/w.js": [[1, 1], [2, 0]], "one/web/old.js": [[1, 1]] } }]
+        },
+        {
+          "at": 1000,
+          "run": "web",
+          "target": "partial",
+          "report": { "files": { "one/web/w.js": [[1, 2], [2, 3]], "one/web/new.js": [[1, 0]] } },
+          "until": 2000
+        },
+        { "at": 5000, "run": "web", "target": "full", "report": { "files": { "one/web/w.js": [[1, 1], [2, 0], [3, 0]] } }, "until": 6000 },
+        { "at": 7000, "run": "web", "target": "partial", "report": { "files": { "one/web/w.js": [[1, 1], [2, 1]] } }, "until": 8000 },
+        { "at": 20000, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 4]] } }] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/web/coverage/lcov.info" },
+          { "at": 20750, "path": "${root}/one/web/coverage/lcov.info" }
+        ],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/web/coverage/lcov.info (2 file(s))." },
+          { "at": 20750, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 750,
+            "projects": { "web": [2, 3] },
+            "files": { "${root}/one/web/old.js": [[1, 1]], "${root}/one/web/w.js": [[1, 1], [2, 0]] }
+          },
+          {
+            "at": 2000,
+            "projects": { "web": [3, 4] },
+            "files": { "${root}/one/web/new.js": [[1, 0]], "${root}/one/web/old.js": [[1, 1]], "${root}/one/web/w.js": [[1, 3], [2, 3]] }
+          },
+          { "at": 6000, "projects": { "web": [1, 3] }, "files": { "${root}/one/web/w.js": [[1, 1], [2, 0], [3, 0]] } },
+          { "at": 8000, "projects": { "web": [2, 3] }, "files": { "${root}/one/web/w.js": [[1, 2], [2, 1], [3, 0]] } },
+          { "at": 20750, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 4]] } }
+        ]
+      }
+    },
+    {
+      "name": "a partial run without earlier coverage",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [{ "at": 0, "run": "web", "target": "partial", "report": { "files": { "one/web/w.js": [[1, 1], [2, 0]] } }, "until": 100 }],
+      "expected": {
+        "reads": [],
+        "log": [],
+        "coverage": [{ "at": 100, "projects": { "web": [1, 2] }, "files": { "${root}/one/web/w.js": [[1, 1], [2, 0]] } }]
+      }
+    },
+    {
+      "name": "a report that is written while another of the project is read",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 1]] }, "takes": 2000 }] },
+        { "at": 1000, "written": "one/web/coverage/coverage-final.json", "reads": [{ "files": { "one/web/w.js": [[1, 2]] } }] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/web/coverage/lcov.info" },
+          { "at": 2750, "path": "${root}/one/web/coverage/coverage-final.json" }
+        ],
+        "log": [
+          { "at": 2750, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." },
+          { "at": 2750, "text": "Loaded ${root}/one/web/coverage/coverage-final.json (1 file(s))." }
+        ],
+        "coverage": [{ "at": 2750, "projects": { "web": [1, 1] }, "files": { "${root}/one/web/w.js": [[1, 2]] } }]
+      }
+    },
+    {
+      "name": "reports of two projects are read at the same time",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }, { "key": "api", "dir": "one/api", "ecosystem": "dotnet" }],
+      "events": [
+        { "at": 0, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 1]] }, "takes": 2000 }] },
+        { "at": 100, "written": "one/api/coverage.xml", "reads": [{ "files": { "one/api/1.cs": [[1, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/web/coverage/lcov.info" }, { "at": 850, "path": "${root}/one/api/coverage.xml" }],
+        "log": [
+          { "at": 850, "text": "Loaded ${root}/one/api/coverage.xml (1 file(s))." },
+          { "at": 2750, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 850, "projects": { "api": [1, 1] }, "files": { "${root}/one/api/1.cs": [[1, 1]] } },
+          {
+            "at": 2750,
+            "projects": { "api": [1, 1], "web": [1, 1] },
+            "files": { "${root}/one/api/1.cs": [[1, 1]], "${root}/one/web/w.js": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a folder where reports are not watched",
+      "folders": [{ "path": "one", "settings": { "watchEnabled": false } }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "two/coverage/lcov.info", "reads": [{ "files": { "two/b.js": [[1, 3]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/two/coverage/lcov.info" }],
+        "log": [{ "at": 750, "text": "Loaded ${root}/two/coverage/lcov.info (1 file(s))." }],
+        "coverage": [{ "at": 750, "projects": { "unowned:${root}/two/coverage#": [1, 1] }, "files": { "${root}/two/b.js": [[1, 3]] } }]
+      }
+    },
+    {
+      "name": "a folder with its own report globs",
+      "folders": [{ "path": "one", "settings": { "watchGlobs": ["out/*.xml", "**/x.info"] } }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "one/out/r.xml", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 2000, "written": "one/a/out/r.xml", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] },
+        { "at": 4000, "written": "one/a/b/x.info", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/out/r.xml" }, { "at": 4750, "path": "${root}/one/a/b/x.info" }],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/out/r.xml (1 file(s))." },
+          { "at": 4750, "text": "Loaded ${root}/one/a/b/x.info (1 file(s))." }
+        ],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/out#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } },
+          {
+            "at": 4750,
+            "projects": { "unowned:${root}/one/a/b#": [2, 3], "unowned:${root}/one/out#": [1, 2] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 2], [3, 5]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a folder without report globs",
+      "folders": [{ "path": "one", "settings": { "watchGlobs": [] } }],
+      "projects": [],
+      "events": [{ "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] }],
+      "expected": { "reads": [], "log": [], "coverage": [] }
+    },
+    {
+      "name": "excluded paths, the .git directory, paths in no folder and files that are no reports",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/node_modules/p/coverage/lcov.info" },
+        { "at": 0, "written": "one/.git/coverage/lcov.info" },
+        { "at": 0, "written": "three/coverage/lcov.info" },
+        { "at": 0, "written": "one/src/a.js" },
+        { "at": 0, "written": "one/lcov.info" },
+        { "at": 0, "written": "one/LICENSE" }
+      ],
+      "expected": { "reads": [], "log": [], "coverage": [] }
+    },
+    {
+      "name": "a folder in another one",
+      "folders": [{ "path": "one" }, { "path": "one/inner", "settings": { "watchGlobs": ["*.xml"] } }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/inner/r.xml", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 2000, "written": "one/inner/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] },
+        { "at": 4000, "written": "one/r.xml", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/inner/r.xml" }],
+        "log": [{ "at": 750, "text": "Loaded ${root}/one/inner/r.xml (1 file(s))." }],
+        "coverage": [
+          { "at": 750, "projects": { "unowned:${root}/one/inner#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "a folder that is created with a report in it",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "folder": "one/coverage",
+          "holding": {
+            "one/coverage/lcov.info": { "written": 0, "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+            "one/coverage/other.info": { "written": 0 }
+          }
+        }
+      ],
+      "expected": {
+        "reads": [{ "at": 1500, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [{ "at": 1500, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          { "at": 1500, "projects": { "unowned:${root}/one/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "a folder and the report in it, each with its event",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "folder": "one/coverage",
+          "holding": { "one/coverage/lcov.info": { "written": 0, "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] } }
+        },
+        { "at": 100, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 1500, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [{ "at": 1500, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          {
+            "at": 1500,
+            "projects": { "unowned:${root}/one/coverage#": [2, 3] },
+            "files": { "${root}/one/a.js": [[1, 0], [2, 2], [3, 5]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "folders created one in the other, with an excluded one",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "folder": "one/out",
+          "holding": {
+            "one/out/coverage/lcov.info": { "written": 0, "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+            "one/out/node_modules/p/coverage/lcov.info": { "written": 0 }
+          }
+        },
+        { "at": 100, "folder": "one/out/coverage", "holding": {} },
+        { "at": 200, "folder": "one/out/node_modules", "holding": {} }
+      ],
+      "expected": {
+        "reads": [{ "at": 1600, "path": "${root}/one/out/coverage/lcov.info" }],
+        "log": [{ "at": 1600, "text": "Loaded ${root}/one/out/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          { "at": 1600, "projects": { "unowned:${root}/one/out/coverage#": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } }
+        ]
+      }
+    },
+    {
+      "name": "a folder in an excluded one or in the .git directory",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "folder": "one/node_modules/p/coverage", "holding": { "one/node_modules/p/coverage/lcov.info": { "written": 0 } } },
+        { "at": 0, "folder": "one/.git/coverage", "holding": { "one/.git/coverage/lcov.info": { "written": 0 } } }
+      ],
+      "expected": { "reads": [], "log": [], "coverage": [] }
+    },
+    {
+      "name": "of a folder that is moved in, the reports of the last minute are read",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "folder": "one/my.results",
+          "holding": {
+            "one/my.results/a/coverage/lcov.info": { "written": -59250, "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+            "one/my.results/b/coverage/lcov.info": { "written": -59251 }
+          }
+        }
+      ],
+      "expected": {
+        "reads": [{ "at": 1500, "path": "${root}/one/my.results/a/coverage/lcov.info" }],
+        "log": [{ "at": 1500, "text": "Loaded ${root}/one/my.results/a/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          {
+            "at": 1500,
+            "projects": { "unowned:${root}/one/my.results/a/coverage#": [1, 2] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a recent report after 50 old ones",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "folder": "one/moved",
+          "holding": {
+            "one/moved/01/coverage/lcov.info": { "written": -300000 },
+            "one/moved/02/coverage/lcov.info": { "written": -300000 },
+            "one/moved/03/coverage/lcov.info": { "written": -300000 },
+            "one/moved/04/coverage/lcov.info": { "written": -300000 },
+            "one/moved/05/coverage/lcov.info": { "written": -300000 },
+            "one/moved/06/coverage/lcov.info": { "written": -300000 },
+            "one/moved/07/coverage/lcov.info": { "written": -300000 },
+            "one/moved/08/coverage/lcov.info": { "written": -300000 },
+            "one/moved/09/coverage/lcov.info": { "written": -300000 },
+            "one/moved/10/coverage/lcov.info": { "written": -300000 },
+            "one/moved/11/coverage/lcov.info": { "written": -300000 },
+            "one/moved/12/coverage/lcov.info": { "written": -300000 },
+            "one/moved/13/coverage/lcov.info": { "written": -300000 },
+            "one/moved/14/coverage/lcov.info": { "written": -300000 },
+            "one/moved/15/coverage/lcov.info": { "written": -300000 },
+            "one/moved/16/coverage/lcov.info": { "written": -300000 },
+            "one/moved/17/coverage/lcov.info": { "written": -300000 },
+            "one/moved/18/coverage/lcov.info": { "written": -300000 },
+            "one/moved/19/coverage/lcov.info": { "written": -300000 },
+            "one/moved/20/coverage/lcov.info": { "written": -300000 },
+            "one/moved/21/coverage/lcov.info": { "written": -300000 },
+            "one/moved/22/coverage/lcov.info": { "written": -300000 },
+            "one/moved/23/coverage/lcov.info": { "written": -300000 },
+            "one/moved/24/coverage/lcov.info": { "written": -300000 },
+            "one/moved/25/coverage/lcov.info": { "written": -300000 },
+            "one/moved/26/coverage/lcov.info": { "written": -300000 },
+            "one/moved/27/coverage/lcov.info": { "written": -300000 },
+            "one/moved/28/coverage/lcov.info": { "written": -300000 },
+            "one/moved/29/coverage/lcov.info": { "written": -300000 },
+            "one/moved/30/coverage/lcov.info": { "written": -300000 },
+            "one/moved/31/coverage/lcov.info": { "written": -300000 },
+            "one/moved/32/coverage/lcov.info": { "written": -300000 },
+            "one/moved/33/coverage/lcov.info": { "written": -300000 },
+            "one/moved/34/coverage/lcov.info": { "written": -300000 },
+            "one/moved/35/coverage/lcov.info": { "written": -300000 },
+            "one/moved/36/coverage/lcov.info": { "written": -300000 },
+            "one/moved/37/coverage/lcov.info": { "written": -300000 },
+            "one/moved/38/coverage/lcov.info": { "written": -300000 },
+            "one/moved/39/coverage/lcov.info": { "written": -300000 },
+            "one/moved/40/coverage/lcov.info": { "written": -300000 },
+            "one/moved/41/coverage/lcov.info": { "written": -300000 },
+            "one/moved/42/coverage/lcov.info": { "written": -300000 },
+            "one/moved/43/coverage/lcov.info": { "written": -300000 },
+            "one/moved/44/coverage/lcov.info": { "written": -300000 },
+            "one/moved/45/coverage/lcov.info": { "written": -300000 },
+            "one/moved/46/coverage/lcov.info": { "written": -300000 },
+            "one/moved/47/coverage/lcov.info": { "written": -300000 },
+            "one/moved/48/coverage/lcov.info": { "written": -300000 },
+            "one/moved/49/coverage/lcov.info": { "written": -300000 },
+            "one/moved/50/coverage/lcov.info": { "written": -300000 },
+            "one/moved/new/coverage/lcov.info": { "written": 0, "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] }
+          }
+        }
+      ],
+      "expected": {
+        "reads": [{ "at": 1500, "path": "${root}/one/moved/new/coverage/lcov.info" }],
+        "log": [{ "at": 1500, "text": "Loaded ${root}/one/moved/new/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          {
+            "at": 1500,
+            "projects": { "unowned:${root}/one/moved/new/coverage#": [1, 2] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "at most 50 reports of a folder are read",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        {
+          "at": 0,
+          "folder": "one/moved",
+          "holding": {
+            "one/moved/01/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/02/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/03/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/04/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/05/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/06/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/07/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/08/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/09/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/10/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/11/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/12/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/13/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/14/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/15/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/16/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/17/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/18/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/19/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/20/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/21/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/22/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/23/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/24/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/25/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/26/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/27/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/28/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/29/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/30/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/31/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/32/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/33/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/34/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/35/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/36/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/37/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/38/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/39/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/40/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/41/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/42/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/43/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/44/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/45/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/46/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/47/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/48/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/49/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/50/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            },
+            "one/moved/51/coverage/lcov.info": {
+              "written": 0,
+              "reads": [{ "error": { "type": "NotCoverageReportError", "message": "not a report" } }]
+            }
+          }
+        }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 1500, "path": "${root}/one/moved/01/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/02/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/03/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/04/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/05/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/06/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/07/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/08/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/09/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/10/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/11/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/12/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/13/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/14/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/15/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/16/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/17/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/18/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/19/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/20/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/21/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/22/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/23/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/24/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/25/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/26/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/27/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/28/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/29/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/30/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/31/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/32/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/33/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/34/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/35/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/36/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/37/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/38/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/39/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/40/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/41/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/42/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/43/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/44/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/45/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/46/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/47/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/48/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/49/coverage/lcov.info" },
+          { "at": 1500, "path": "${root}/one/moved/50/coverage/lcov.info" }
+        ],
+        "log": [],
+        "coverage": []
+      }
+    },
+    {
+      "name": "nothing is read after the end",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 700, "dispose": true }
+      ],
+      "expected": { "reads": [], "log": [], "coverage": [] }
+    },
+    {
+      "name": "nothing is kept of what is read at the end",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] }, "takes": 1000 }] },
+        { "at": 1000, "dispose": true }
+      ],
+      "expected": { "reads": [{ "at": 750, "path": "${root}/one/coverage/lcov.info" }], "log": [], "coverage": [] }
+    }
+  ]
+}

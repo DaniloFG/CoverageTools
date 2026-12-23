@@ -1,0 +1,715 @@
+{
+  "about": "rows: the projects in discovery order, the open folders and the keys of the projects run last time, and the rows of the picker (`project` is the key).",
+  "rows": [
+    {
+      "name": "one folder: no heading",
+      "rules": "posix",
+      "projects": [
+        {
+          "key": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "/w/api/Api.Tests",
+          "definingFile": "/w/api/Api.Tests/Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "/w/api"
+        },
+        {
+          "key": "project:/w/api/src/Core.Tests/Core.Tests.csproj",
+          "adapter": "dotnet-mtp",
+          "dir": "/w/api/src/Core.Tests",
+          "definingFile": "/w/api/src/Core.Tests/Core.Tests.csproj",
+          "name": "Core.Tests",
+          "workspaceFolder": "/w/api"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "/w/api" }],
+      "remembered": [],
+      "expected": [
+        {
+          "kind": "project",
+          "project": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        {
+          "kind": "project",
+          "project": "project:/w/api/src/Core.Tests/Core.Tests.csproj",
+          "label": "Core.Tests",
+          "description": "src/Core.Tests/Core.Tests.csproj · .NET",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "several folders: each heads its projects",
+      "rules": "posix",
+      "projects": [
+        {
+          "key": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "/w/api/Api.Tests",
+          "definingFile": "/w/api/Api.Tests/Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "/w/api"
+        },
+        {
+          "key": "project:/w/web/package.json",
+          "adapter": "jest",
+          "dir": "/w/web",
+          "definingFile": "/w/web/package.json",
+          "name": "web-app",
+          "workspaceFolder": "/w/web"
+        },
+        {
+          "key": "project:/w/web/packages/cart/package.json",
+          "adapter": "vitest",
+          "dir": "/w/web/packages/cart",
+          "definingFile": "/w/web/packages/cart/package.json",
+          "name": "cart",
+          "workspaceFolder": "/w/web"
+        },
+        { "key": "project:/w/web/jobs", "adapter": "python", "dir": "/w/web/jobs", "name": "jobs", "workspaceFolder": "/w/web" }
+      ],
+      "folders": [{ "name": "api", "fsPath": "/w/api" }, { "name": "Web (front)", "fsPath": "/w/web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:/w/web/package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        },
+        {
+          "kind": "project",
+          "project": "project:/w/web/packages/cart/package.json",
+          "label": "cart",
+          "description": "packages/cart/package.json · Vitest",
+          "picked": false
+        },
+        { "kind": "project", "project": "project:/w/web/jobs", "label": "jobs", "description": "jobs · Python", "picked": false }
+      ]
+    },
+    {
+      "name": "a folder is headed again when its projects are not together",
+      "rules": "posix",
+      "projects": [
+        {
+          "key": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "/w/api/Api.Tests",
+          "definingFile": "/w/api/Api.Tests/Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "/w/api"
+        },
+        {
+          "key": "project:/w/web/package.json",
+          "adapter": "jest",
+          "dir": "/w/web",
+          "definingFile": "/w/web/package.json",
+          "name": "web-app",
+          "workspaceFolder": "/w/web"
+        },
+        {
+          "key": "project:/w/api/src/Core.Tests/Core.Tests.csproj",
+          "adapter": "dotnet-mtp",
+          "dir": "/w/api/src/Core.Tests",
+          "definingFile": "/w/api/src/Core.Tests/Core.Tests.csproj",
+          "name": "Core.Tests",
+          "workspaceFolder": "/w/api"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "/w/api" }, { "name": "Web (front)", "fsPath": "/w/web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:/w/web/package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        },
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:/w/api/src/Core.Tests/Core.Tests.csproj",
+          "label": "Core.Tests",
+          "description": "src/Core.Tests/Core.Tests.csproj · .NET",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "the projects run last time are picked, one that is gone is ignored",
+      "rules": "posix",
+      "projects": [
+        {
+          "key": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "/w/api/Api.Tests",
+          "definingFile": "/w/api/Api.Tests/Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "/w/api"
+        },
+        {
+          "key": "project:/w/api/src/Core.Tests/Core.Tests.csproj",
+          "adapter": "dotnet-mtp",
+          "dir": "/w/api/src/Core.Tests",
+          "definingFile": "/w/api/src/Core.Tests/Core.Tests.csproj",
+          "name": "Core.Tests",
+          "workspaceFolder": "/w/api"
+        },
+        {
+          "key": "project:/w/web/package.json",
+          "adapter": "jest",
+          "dir": "/w/web",
+          "definingFile": "/w/web/package.json",
+          "name": "web-app",
+          "workspaceFolder": "/w/web"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "/w/api" }, { "name": "Web (front)", "fsPath": "/w/web" }],
+      "remembered": ["project:/w/api/src/Core.Tests/Core.Tests.csproj", "project:/w/gone", "project:/w/web/package.json"],
+      "expected": [
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        {
+          "kind": "project",
+          "project": "project:/w/api/src/Core.Tests/Core.Tests.csproj",
+          "label": "Core.Tests",
+          "description": "src/Core.Tests/Core.Tests.csproj · .NET",
+          "picked": true
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:/w/web/package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": true
+        }
+      ]
+    },
+    {
+      "name": "a folder that is not open is headed by its own name",
+      "rules": "posix",
+      "projects": [
+        {
+          "key": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "/w/api/Api.Tests",
+          "definingFile": "/w/api/Api.Tests/Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "/w/api"
+        },
+        {
+          "key": "project:/w/web/package.json",
+          "adapter": "jest",
+          "dir": "/w/web",
+          "definingFile": "/w/web/package.json",
+          "name": "web-app",
+          "workspaceFolder": "/w/web"
+        }
+      ],
+      "folders": [{ "name": "Web (front)", "fsPath": "/w/web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:/w/api/Api.Tests/Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:/w/web/package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "a project without a workspace folder",
+      "rules": "posix",
+      "projects": [
+        { "key": "project:/w/loose/tools", "adapter": "custom", "dir": "/w/loose/tools", "name": "tools" },
+        {
+          "key": "project:/w/web/package.json",
+          "adapter": "jest",
+          "dir": "/w/web",
+          "definingFile": "/w/web/package.json",
+          "name": "web-app",
+          "workspaceFolder": "/w/web"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "/w/api" }, { "name": "Web (front)", "fsPath": "/w/web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "tools" },
+        { "kind": "project", "project": "project:/w/loose/tools", "label": "tools", "description": "Custom command", "picked": false },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:/w/web/package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "the folder itself, dotnet-vstest",
+      "rules": "posix",
+      "projects": [{ "key": "project:/w/x", "adapter": "dotnet-vstest", "dir": "/w/x", "name": "x", "workspaceFolder": "/w/x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:/w/x", "label": "x", "description": ".NET", "picked": false }]
+    },
+    {
+      "name": "the folder itself, dotnet-mtp",
+      "rules": "posix",
+      "projects": [{ "key": "project:/w/x", "adapter": "dotnet-mtp", "dir": "/w/x", "name": "x", "workspaceFolder": "/w/x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:/w/x", "label": "x", "description": ".NET", "picked": false }]
+    },
+    {
+      "name": "the folder itself, jest",
+      "rules": "posix",
+      "projects": [{ "key": "project:/w/x", "adapter": "jest", "dir": "/w/x", "name": "x", "workspaceFolder": "/w/x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:/w/x", "label": "x", "description": "Jest", "picked": false }]
+    },
+    {
+      "name": "the folder itself, vitest",
+      "rules": "posix",
+      "projects": [{ "key": "project:/w/x", "adapter": "vitest", "dir": "/w/x", "name": "x", "workspaceFolder": "/w/x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:/w/x", "label": "x", "description": "Vitest", "picked": false }]
+    },
+    {
+      "name": "the folder itself, node-generic",
+      "rules": "posix",
+      "projects": [{ "key": "project:/w/x", "adapter": "node-generic", "dir": "/w/x", "name": "x", "workspaceFolder": "/w/x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:/w/x", "label": "x", "description": "Node", "picked": false }]
+    },
+    {
+      "name": "the folder itself, python",
+      "rules": "posix",
+      "projects": [{ "key": "project:/w/x", "adapter": "python", "dir": "/w/x", "name": "x", "workspaceFolder": "/w/x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:/w/x", "label": "x", "description": "Python", "picked": false }]
+    },
+    {
+      "name": "the folder itself, custom",
+      "rules": "posix",
+      "projects": [{ "key": "project:/w/x", "adapter": "custom", "dir": "/w/x", "name": "x", "workspaceFolder": "/w/x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:/w/x", "label": "x", "description": "Custom command", "picked": false }]
+    },
+    {
+      "name": "no project",
+      "rules": "posix",
+      "projects": [],
+      "folders": [{ "name": "api", "fsPath": "/w/api" }, { "name": "Web (front)", "fsPath": "/w/web" }],
+      "remembered": ["project:/w/api/Api.Tests/Api.Tests.csproj"],
+      "expected": []
+    },
+    {
+      "name": "one folder: no heading (windows)",
+      "rules": "windows",
+      "projects": [
+        {
+          "key": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "C:\\w\\api\\Api.Tests",
+          "definingFile": "C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "C:\\w\\api"
+        },
+        {
+          "key": "project:C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "adapter": "dotnet-mtp",
+          "dir": "C:\\w\\api\\src\\Core.Tests",
+          "definingFile": "C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "name": "Core.Tests",
+          "workspaceFolder": "C:\\w\\api"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "C:\\w\\api" }],
+      "remembered": [],
+      "expected": [
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "label": "Core.Tests",
+          "description": "src/Core.Tests/Core.Tests.csproj · .NET",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "several folders: each heads its projects (windows)",
+      "rules": "windows",
+      "projects": [
+        {
+          "key": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "C:\\w\\api\\Api.Tests",
+          "definingFile": "C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "C:\\w\\api"
+        },
+        {
+          "key": "project:C:\\w\\web\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\w\\web",
+          "definingFile": "C:\\w\\web\\package.json",
+          "name": "web-app",
+          "workspaceFolder": "C:\\w\\web"
+        },
+        {
+          "key": "project:C:\\w\\web\\packages\\cart\\package.json",
+          "adapter": "vitest",
+          "dir": "C:\\w\\web\\packages\\cart",
+          "definingFile": "C:\\w\\web\\packages\\cart\\package.json",
+          "name": "cart",
+          "workspaceFolder": "C:\\w\\web"
+        },
+        {
+          "key": "project:C:\\w\\web\\jobs",
+          "adapter": "python",
+          "dir": "C:\\w\\web\\jobs",
+          "name": "jobs",
+          "workspaceFolder": "C:\\w\\web"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "C:\\w\\api" }, { "name": "Web (front)", "fsPath": "C:\\w\\web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\web\\package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\web\\packages\\cart\\package.json",
+          "label": "cart",
+          "description": "packages/cart/package.json · Vitest",
+          "picked": false
+        },
+        { "kind": "project", "project": "project:C:\\w\\web\\jobs", "label": "jobs", "description": "jobs · Python", "picked": false }
+      ]
+    },
+    {
+      "name": "a folder is headed again when its projects are not together (windows)",
+      "rules": "windows",
+      "projects": [
+        {
+          "key": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "C:\\w\\api\\Api.Tests",
+          "definingFile": "C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "C:\\w\\api"
+        },
+        {
+          "key": "project:C:\\w\\web\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\w\\web",
+          "definingFile": "C:\\w\\web\\package.json",
+          "name": "web-app",
+          "workspaceFolder": "C:\\w\\web"
+        },
+        {
+          "key": "project:C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "adapter": "dotnet-mtp",
+          "dir": "C:\\w\\api\\src\\Core.Tests",
+          "definingFile": "C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "name": "Core.Tests",
+          "workspaceFolder": "C:\\w\\api"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "C:\\w\\api" }, { "name": "Web (front)", "fsPath": "C:\\w\\web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\web\\package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        },
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "label": "Core.Tests",
+          "description": "src/Core.Tests/Core.Tests.csproj · .NET",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "the projects run last time are picked, one that is gone is ignored (windows)",
+      "rules": "windows",
+      "projects": [
+        {
+          "key": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "C:\\w\\api\\Api.Tests",
+          "definingFile": "C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "C:\\w\\api"
+        },
+        {
+          "key": "project:C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "adapter": "dotnet-mtp",
+          "dir": "C:\\w\\api\\src\\Core.Tests",
+          "definingFile": "C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "name": "Core.Tests",
+          "workspaceFolder": "C:\\w\\api"
+        },
+        {
+          "key": "project:C:\\w\\web\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\w\\web",
+          "definingFile": "C:\\w\\web\\package.json",
+          "name": "web-app",
+          "workspaceFolder": "C:\\w\\web"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "C:\\w\\api" }, { "name": "Web (front)", "fsPath": "C:\\w\\web" }],
+      "remembered": ["project:C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj", "project:C:\\w\\gone", "project:C:\\w\\web\\package.json"],
+      "expected": [
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\api\\src\\Core.Tests\\Core.Tests.csproj",
+          "label": "Core.Tests",
+          "description": "src/Core.Tests/Core.Tests.csproj · .NET",
+          "picked": true
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\web\\package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": true
+        }
+      ]
+    },
+    {
+      "name": "a folder that is not open is headed by its own name (windows)",
+      "rules": "windows",
+      "projects": [
+        {
+          "key": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "adapter": "dotnet-vstest",
+          "dir": "C:\\w\\api\\Api.Tests",
+          "definingFile": "C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "name": "Api.Tests",
+          "workspaceFolder": "C:\\w\\api"
+        },
+        {
+          "key": "project:C:\\w\\web\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\w\\web",
+          "definingFile": "C:\\w\\web\\package.json",
+          "name": "web-app",
+          "workspaceFolder": "C:\\w\\web"
+        }
+      ],
+      "folders": [{ "name": "Web (front)", "fsPath": "C:\\w\\web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "api" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
+          "label": "Api.Tests",
+          "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\web\\package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "a project without a workspace folder (windows)",
+      "rules": "windows",
+      "projects": [
+        { "key": "project:C:\\w\\loose\\tools", "adapter": "custom", "dir": "C:\\w\\loose\\tools", "name": "tools" },
+        {
+          "key": "project:C:\\w\\web\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\w\\web",
+          "definingFile": "C:\\w\\web\\package.json",
+          "name": "web-app",
+          "workspaceFolder": "C:\\w\\web"
+        }
+      ],
+      "folders": [{ "name": "api", "fsPath": "C:\\w\\api" }, { "name": "Web (front)", "fsPath": "C:\\w\\web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "tools" },
+        { "kind": "project", "project": "project:C:\\w\\loose\\tools", "label": "tools", "description": "Custom command", "picked": false },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\web\\package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "the folder itself, dotnet-vstest (windows)",
+      "rules": "windows",
+      "projects": [
+        { "key": "project:C:\\w\\x", "adapter": "dotnet-vstest", "dir": "C:\\w\\x", "name": "x", "workspaceFolder": "C:\\w\\x" }
+      ],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:C:\\w\\x", "label": "x", "description": ".NET", "picked": false }]
+    },
+    {
+      "name": "the folder itself, dotnet-mtp (windows)",
+      "rules": "windows",
+      "projects": [{ "key": "project:C:\\w\\x", "adapter": "dotnet-mtp", "dir": "C:\\w\\x", "name": "x", "workspaceFolder": "C:\\w\\x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:C:\\w\\x", "label": "x", "description": ".NET", "picked": false }]
+    },
+    {
+      "name": "the folder itself, jest (windows)",
+      "rules": "windows",
+      "projects": [{ "key": "project:C:\\w\\x", "adapter": "jest", "dir": "C:\\w\\x", "name": "x", "workspaceFolder": "C:\\w\\x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:C:\\w\\x", "label": "x", "description": "Jest", "picked": false }]
+    },
+    {
+      "name": "the folder itself, vitest (windows)",
+      "rules": "windows",
+      "projects": [{ "key": "project:C:\\w\\x", "adapter": "vitest", "dir": "C:\\w\\x", "name": "x", "workspaceFolder": "C:\\w\\x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:C:\\w\\x", "label": "x", "description": "Vitest", "picked": false }]
+    },
+    {
+      "name": "the folder itself, node-generic (windows)",
+      "rules": "windows",
+      "projects": [{ "key": "project:C:\\w\\x", "adapter": "node-generic", "dir": "C:\\w\\x", "name": "x", "workspaceFolder": "C:\\w\\x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:C:\\w\\x", "label": "x", "description": "Node", "picked": false }]
+    },
+    {
+      "name": "the folder itself, python (windows)",
+      "rules": "windows",
+      "projects": [{ "key": "project:C:\\w\\x", "adapter": "python", "dir": "C:\\w\\x", "name": "x", "workspaceFolder": "C:\\w\\x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:C:\\w\\x", "label": "x", "description": "Python", "picked": false }]
+    },
+    {
+      "name": "the folder itself, custom (windows)",
+      "rules": "windows",
+      "projects": [{ "key": "project:C:\\w\\x", "adapter": "custom", "dir": "C:\\w\\x", "name": "x", "workspaceFolder": "C:\\w\\x" }],
+      "folders": [],
+      "remembered": [],
+      "expected": [{ "kind": "project", "project": "project:C:\\w\\x", "label": "x", "description": "Custom command", "picked": false }]
+    },
+    {
+      "name": "no project (windows)",
+      "rules": "windows",
+      "projects": [],
+      "folders": [{ "name": "api", "fsPath": "C:\\w\\api" }, { "name": "Web (front)", "fsPath": "C:\\w\\web" }],
+      "remembered": ["project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj"],
+      "expected": []
+    }
+  ],
+  "titles": [
+    { "name": "sequential", "expected": "Run Coverage: one project at a time (lighter on CPU and memory)" },
+    { "name": "parallel", "expected": "Run Coverage: projects in parallel (faster, uses more CPU and memory)" }
+  ]
+}

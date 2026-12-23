@@ -1,0 +1,4088 @@
+{
+  "about": "Reports (`report` is a file of the repository, `text` the text itself, `json` a value whose JSON is the text), where they are read (`contexts`) and the model they give.",
+  "contexts": {
+    "dotnet": {
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": [
+        "/w/src/Calc.cs",
+        "/w/py/pkg/mod.py",
+        "/w/src/math.js",
+        "/w/Lib/Greeter.cs",
+        "/w/Lib.Tests/GreeterTests.cs",
+        "/elsewhere/Shared.cs"
+      ]
+    },
+    "dotnet on Windows": {
+      "rules": "windows",
+      "reportDir": "C:\\w\\TestResults\\x",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\Calc.cs", "C:\\w\\Lib\\Greeter.cs"]
+    },
+    "native coverlet": { "reportDir": "/w/out", "roots": ["/w"], "exists": ["/w/App/Service.cs", "/w/App/Service2.cs"] },
+    "native mscoverage": {
+      "reportDir": "/w/out",
+      "roots": ["/w"],
+      "exists": ["/w/App/Service.cs", "/w/App/Service2.cs", "/w/M.Tests/T.cs"]
+    },
+    "node": { "reportDir": "/w/coverage", "roots": ["/w"], "exists": ["/w/src/a.ts", "/w/src/b.ts", "/w/src/a.js", "/w/src/b.js"] },
+    "only b": { "reportDir": "/w/coverage", "roots": ["/w"], "exists": ["/w/src/b.ts", "/w/src/b.js"] },
+    "two projects": {
+      "reportDir": "/tmp/run-1",
+      "roots": ["/w/node-mocha", "/w/node-nyc"],
+      "exists": ["/w/node-mocha/src/calc.js", "/w/node-nyc/src/calc.js", "/w/node-nyc/src/only.js"]
+    },
+    "native jest": { "reportDir": "/w/out", "roots": ["/w"], "exists": ["/w/src/m.js", "/w/src/unused.js"] },
+    "native node": { "reportDir": "/w/out", "roots": ["/w"], "exists": ["/w/src/m.js", "/w/src/m.test.js", "/w/src/unused.js"] }
+  },
+  "cobertura": [
+    {
+      "name": "coverage.py",
+      "context": "dotnet",
+      "report": "test/fixtures/reports/cobertura-coveragepy.xml",
+      "expected": {
+        "signature": "pkg",
+        "dropped": 0,
+        "totals": { "statements": [3, 4], "branches": [1, 2], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/py/pkg/mod.py",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 1], [3, 0, 0, 0, 1], [4, 0, 0, 0, 0]],
+            "branches": [[3, 0, 0, 1], [3, 0, 1, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [3, 4], "branches": [1, 2], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "coverlet",
+      "context": "dotnet",
+      "report": "test/fixtures/reports/cobertura-coverlet.xml",
+      "expected": {
+        "signature": "Calc",
+        "dropped": 0,
+        "totals": { "statements": [2, 4], "branches": [0, 2], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[5, 0, 0, 0, 2], [6, 0, 0, 0, 2], [10, 0, 0, 0, 0], [11, 0, 0, 0, 0]],
+            "branches": [[10, 0, 0, 0], [10, 0, 1, 0]],
+            "declarations": [[5, 0, 0, 0, 2, 0], [10, 0, 0, 0, 0, 1]],
+            "names": ["Add", "Divide"],
+            "summary": { "statements": [2, 4], "branches": [0, 2], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Istanbul's Cobertura",
+      "context": "dotnet",
+      "report": "test/fixtures/reports/cobertura-istanbul.xml",
+      "expected": {
+        "signature": "src",
+        "dropped": 0,
+        "totals": { "statements": [2, 3], "branches": [1, 2], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/math.js",
+            "statements": [[2, 0, 0, 0, 3], [3, 0, 0, 0, 3], [5, 0, 0, 0, 0]],
+            "branches": [[3, 0, 0, 1], [3, 0, 1, 0]],
+            "declarations": [[4, 0, 0, 0, 0, 0], [1, 0, 0, 0, 3, 1]],
+            "names": ["(anonymous_1)", "add"],
+            "summary": { "statements": [2, 3], "branches": [1, 2], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Microsoft's collector",
+      "context": "dotnet",
+      "report": "test/fixtures/reports/cobertura-mscoverage.xml",
+      "expected": {
+        "signature": "Lib|Lib.Tests",
+        "dropped": 0,
+        "totals": { "statements": [3, 3], "branches": [2, 2], "declarations": [2, 2] },
+        "files": [
+          {
+            "path": "/w/Lib.Tests/GreeterTests.cs",
+            "statements": [[12, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [[12, 0, 0, 0, 1, 0]],
+            "names": ["Maps"],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [1, 1] }
+          },
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[7, 0, 0, 0, 4], [8, 0, 0, 0, 4]],
+            "branches": [[7, 0, 0, 1], [7, 0, 1, 1]],
+            "declarations": [[7, 0, 0, 0, 4, 0]],
+            "names": ["Map<T>"],
+            "summary": { "statements": [2, 2], "branches": [2, 2], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "coverlet, async methods, iterators, lambdas and a generated file",
+      "context": "native coverlet",
+      "report": "test/fixtures/native/coverlet.cobertura.xml",
+      "expected": {
+        "signature": "App",
+        "dropped": 1,
+        "totals": { "statements": [128, 223], "branches": [39, 84], "declarations": [20, 28] },
+        "files": [
+          {
+            "path": "/w/App/Service.cs",
+            "statements": [
+              [9, 0, 0, 0, 8], [10, 0, 0, 0, 0], [12, 0, 0, 0, 1], [15, 0, 0, 0, 1], [16, 0, 0, 0, 1], [17, 0, 0, 0, 15], [18, 0, 0, 0, 1],
+              [19, 0, 0, 0, 1], [20, 0, 0, 0, 1], [23, 0, 0, 0, 1], [24, 0, 0, 0, 10], [25, 0, 0, 0, 6], [26, 0, 0, 0, 1],
+              [28, 0, 0, 0, 14], [30, 0, 0, 0, 0], [33, 0, 0, 0, 2], [34, 0, 0, 0, 2], [36, 0, 0, 0, 0], [37, 0, 0, 0, 1], [38, 0, 0, 0, 0],
+              [39, 0, 0, 0, 1], [41, 0, 0, 0, 2], [42, 0, 0, 0, 5], [44, 0, 0, 0, 2]
+            ],
+            "branches": [
+              [0, 0, 0, 1], [0, 0, 1, 0], [17, 0, 0, 1], [17, 0, 1, 1], [17, 0, 2, 1], [17, 0, 3, 1], [18, 0, 0, 1], [18, 0, 1, 1],
+              [18, 0, 2, 1], [18, 0, 3, 0], [18, 0, 4, 0], [18, 0, 5, 0], [24, 0, 0, 1], [24, 0, 1, 1], [25, 0, 0, 1], [25, 0, 1, 1],
+              [28, 0, 0, 1], [28, 0, 1, 0], [30, 0, 0, 0], [30, 0, 1, 0], [30, 0, 2, 0], [30, 0, 3, 0], [34, 0, 0, 1], [34, 0, 1, 1],
+              [34, 0, 2, 0], [34, 0, 3, 0], [39, 0, 0, 1], [39, 0, 1, 0]
+            ],
+            "declarations": [
+              [33, 0, 0, 0, 2, 0], [28, 0, 0, 0, 14, 1], [12, 0, 0, 0, 1, 2], [15, 0, 0, 0, 1, 3], [23, 0, 0, 0, 1, 3], [30, 0, 0, 0, 0, 4],
+              [10, 0, 0, 0, 0, 5], [9, 0, 0, 0, 8, 6], [44, 0, 0, 0, 2, 6], [42, 0, 0, 0, 5, 7]
+            ],
+            "names": ["Kind", "Lambdas", "Match", "MoveNext", "Unused", "get_Age", "get_Name", "get_V"],
+            "summary": { "statements": [20, 24], "branches": [16, 28], "declarations": [8, 10] }
+          },
+          {
+            "path": "/w/App/Service2.cs",
+            "statements": [[4, 0, 0, 0, 3], [5, 0, 0, 0, 0]],
+            "branches": [[4, 0, 0, 1], [4, 0, 1, 0]],
+            "declarations": [[5, 0, 0, 0, 0, 0], [4, 0, 0, 0, 3, 1]],
+            "names": ["Never", "Plus"],
+            "summary": { "statements": [1, 2], "branches": [1, 2], "declarations": [1, 2] }
+          },
+          {
+            "path": "/w/App/System.Text.RegularExpressions.Generator/System.Text.RegularExpressions.Generator.RegexGenerator/RegexGenerator.g.cs",
+            "statements": [
+              [25, 0, 0, 0, 1], [46, 0, 0, 0, 1], [49, 0, 0, 0, 1], [50, 0, 0, 0, 1], [51, 0, 0, 0, 1], [52, 0, 0, 0, 1], [53, 0, 0, 0, 1],
+              [54, 0, 0, 0, 1], [55, 0, 0, 0, 1], [56, 0, 0, 0, 1], [57, 0, 0, 0, 1], [63, 0, 0, 0, 1], [71, 0, 0, 0, 1], [73, 0, 0, 0, 1],
+              [74, 0, 0, 0, 0], [75, 0, 0, 0, 0], [76, 0, 0, 0, 0], [77, 0, 0, 0, 1], [83, 0, 0, 0, 1], [84, 0, 0, 0, 1], [87, 0, 0, 0, 1],
+              [88, 0, 0, 0, 1], [90, 0, 0, 0, 1], [91, 0, 0, 0, 1], [92, 0, 0, 0, 1], [94, 0, 0, 0, 0], [97, 0, 0, 0, 0], [98, 0, 0, 0, 0],
+              [99, 0, 0, 0, 1], [105, 0, 0, 0, 1], [106, 0, 0, 0, 1], [107, 0, 0, 0, 1], [108, 0, 0, 0, 1], [109, 0, 0, 0, 2],
+              [110, 0, 0, 0, 2], [111, 0, 0, 0, 1], [112, 0, 0, 0, 1], [113, 0, 0, 0, 1], [116, 0, 0, 0, 1], [117, 0, 0, 0, 0],
+              [118, 0, 0, 0, 0], [119, 0, 0, 0, 0], [124, 0, 0, 0, 1], [126, 0, 0, 0, 1], [127, 0, 0, 0, 1], [128, 0, 0, 0, 0],
+              [129, 0, 0, 0, 0], [130, 0, 0, 0, 0], [132, 0, 0, 0, 1], [133, 0, 0, 0, 0], [134, 0, 0, 0, 0], [135, 0, 0, 0, 0],
+              [138, 0, 0, 0, 1], [139, 0, 0, 0, 1], [141, 0, 0, 0, 1], [142, 0, 0, 0, 1], [143, 0, 0, 0, 1], [145, 0, 0, 0, 0],
+              [146, 0, 0, 0, 0], [148, 0, 0, 0, 0], [149, 0, 0, 0, 0], [150, 0, 0, 0, 0], [151, 0, 0, 0, 0], [153, 0, 0, 0, 0],
+              [154, 0, 0, 0, 0], [155, 0, 0, 0, 0], [156, 0, 0, 0, 0], [158, 0, 0, 0, 0], [159, 0, 0, 0, 0], [161, 0, 0, 0, 1],
+              [162, 0, 0, 0, 1], [167, 0, 0, 0, 1], [169, 0, 0, 0, 1], [170, 0, 0, 0, 1], [172, 0, 0, 0, 1], [176, 0, 0, 0, 1],
+              [180, 0, 0, 0, 1], [182, 0, 0, 0, 1], [183, 0, 0, 0, 3], [184, 0, 0, 0, 2], [185, 0, 0, 0, 2], [186, 0, 0, 0, 2],
+              [188, 0, 0, 0, 1], [189, 0, 0, 0, 0], [190, 0, 0, 0, 0], [193, 0, 0, 0, 1], [194, 0, 0, 0, 1], [196, 0, 0, 0, 1],
+              [197, 0, 0, 0, 1], [198, 0, 0, 0, 1], [200, 0, 0, 0, 0], [201, 0, 0, 0, 0], [202, 0, 0, 0, 0], [204, 0, 0, 0, 0],
+              [205, 0, 0, 0, 0], [206, 0, 0, 0, 0], [207, 0, 0, 0, 0], [209, 0, 0, 0, 0], [210, 0, 0, 0, 0], [211, 0, 0, 0, 0],
+              [213, 0, 0, 0, 0], [214, 0, 0, 0, 0], [216, 0, 0, 0, 1], [217, 0, 0, 0, 1], [220, 0, 0, 0, 1], [222, 0, 0, 0, 1],
+              [223, 0, 0, 0, 1], [225, 0, 0, 0, 0], [226, 0, 0, 0, 0], [227, 0, 0, 0, 0], [229, 0, 0, 0, 2], [234, 0, 0, 0, 1],
+              [235, 0, 0, 0, 0], [236, 0, 0, 0, 0], [238, 0, 0, 0, 1], [241, 0, 0, 0, 0], [242, 0, 0, 0, 0], [243, 0, 0, 0, 0],
+              [245, 0, 0, 0, 0], [247, 0, 0, 0, 0], [248, 0, 0, 0, 0], [249, 0, 0, 0, 0], [250, 0, 0, 0, 0], [252, 0, 0, 0, 0],
+              [253, 0, 0, 0, 0], [254, 0, 0, 0, 0], [255, 0, 0, 0, 0], [256, 0, 0, 0, 0], [258, 0, 0, 0, 0], [259, 0, 0, 0, 0],
+              [261, 0, 0, 0, 0], [263, 0, 0, 0, 0], [264, 0, 0, 0, 2], [268, 0, 0, 0, 1], [269, 0, 0, 0, 0], [270, 0, 0, 0, 0],
+              [274, 0, 0, 0, 1], [275, 0, 0, 0, 1], [276, 0, 0, 0, 1], [281, 0, 0, 0, 0], [282, 0, 0, 0, 0], [283, 0, 0, 0, 0],
+              [284, 0, 0, 0, 0], [285, 0, 0, 0, 0], [286, 0, 0, 0, 0], [287, 0, 0, 0, 1], [298, 0, 0, 0, 1], [301, 0, 0, 0, 1],
+              [306, 0, 0, 0, 0], [307, 0, 0, 0, 0], [308, 0, 0, 0, 0], [309, 0, 0, 0, 0], [314, 0, 0, 0, 1], [316, 0, 0, 0, 1],
+              [317, 0, 0, 0, 1], [318, 0, 0, 0, 1], [319, 0, 0, 0, 1], [320, 0, 0, 0, 1], [321, 0, 0, 0, 1], [322, 0, 0, 0, 1],
+              [326, 0, 0, 0, 0], [331, 0, 0, 0, 0], [332, 0, 0, 0, 0], [333, 0, 0, 0, 0], [334, 0, 0, 0, 0], [335, 0, 0, 0, 1],
+              [340, 0, 0, 0, 1], [342, 0, 0, 0, 1], [343, 0, 0, 0, 1], [344, 0, 0, 0, 1], [345, 0, 0, 0, 1], [346, 0, 0, 0, 1],
+              [347, 0, 0, 0, 1], [348, 0, 0, 0, 1], [349, 0, 0, 0, 1], [353, 0, 0, 0, 0], [358, 0, 0, 0, 0], [359, 0, 0, 0, 0],
+              [360, 0, 0, 0, 0], [361, 0, 0, 0, 0], [362, 0, 0, 0, 1], [367, 0, 0, 0, 1], [369, 0, 0, 0, 1], [370, 0, 0, 0, 1],
+              [371, 0, 0, 0, 1], [372, 0, 0, 0, 1], [373, 0, 0, 0, 1], [374, 0, 0, 0, 1], [375, 0, 0, 0, 1], [376, 0, 0, 0, 1],
+              [377, 0, 0, 0, 1], [381, 0, 0, 0, 0], [386, 0, 0, 0, 0], [387, 0, 0, 0, 0], [388, 0, 0, 0, 0], [389, 0, 0, 0, 0],
+              [390, 0, 0, 0, 1]
+            ],
+            "branches": [
+              [73, 0, 0, 1], [73, 0, 1, 1], [73, 0, 2, 0], [73, 0, 3, 0], [87, 0, 0, 1], [87, 0, 1, 0], [90, 0, 0, 1], [90, 0, 1, 0],
+              [116, 0, 0, 1], [116, 0, 1, 0], [127, 0, 0, 1], [127, 0, 1, 0], [132, 0, 0, 1], [132, 0, 1, 0], [148, 0, 0, 0],
+              [148, 0, 1, 0], [153, 0, 0, 0], [153, 0, 1, 0], [183, 0, 0, 1], [183, 0, 1, 1], [183, 0, 2, 1], [183, 0, 3, 1],
+              [183, 0, 4, 1], [183, 0, 5, 1], [188, 0, 0, 1], [188, 0, 1, 0], [204, 0, 0, 0], [204, 0, 1, 0], [209, 0, 0, 0],
+              [209, 0, 1, 0], [234, 0, 0, 1], [234, 0, 1, 0], [242, 0, 0, 0], [242, 0, 1, 0], [253, 0, 0, 0], [253, 0, 1, 0],
+              [258, 0, 0, 0], [258, 0, 1, 0], [268, 0, 0, 1], [268, 0, 1, 1], [268, 0, 2, 1], [268, 0, 3, 0], [268, 0, 4, 0],
+              [268, 0, 5, 0], [282, 0, 0, 0], [282, 0, 1, 0], [298, 0, 0, 1], [298, 0, 1, 0], [318, 0, 0, 1], [318, 0, 1, 0],
+              [344, 0, 0, 1], [344, 0, 1, 0], [371, 0, 0, 1], [371, 0, 1, 0]
+            ],
+            "declarations": [
+              [46, 0, 0, 0, 1, 0], [298, 0, 0, 0, 1, 0], [49, 0, 0, 0, 1, 1], [331, 0, 0, 0, 0, 2], [358, 0, 0, 0, 0, 3],
+              [386, 0, 0, 0, 0, 4], [281, 0, 0, 0, 0, 5], [63, 0, 0, 0, 1, 6], [25, 0, 0, 0, 1, 7], [71, 0, 0, 0, 1, 8],
+              [306, 0, 0, 0, 0, 9], [314, 0, 0, 0, 1, 10], [340, 0, 0, 0, 1, 10], [367, 0, 0, 0, 1, 10], [83, 0, 0, 0, 1, 11],
+              [105, 0, 0, 0, 1, 12]
+            ],
+            "names": [
+              ".cctor",
+              ".ctor",
+              "<StackPush>g__WithResize|3_0",
+              "<StackPush>g__WithResize|4_0",
+              "<StackPush>g__WithResize|5_0",
+              "<TryMatchAtCurrentPosition>g__UncaptureUntil|2_0",
+              "CreateInstance",
+              "Pattern",
+              "Scan",
+              "StackPop",
+              "StackPush",
+              "TryFindNextPossibleStartingPosition",
+              "TryMatchAtCurrentPosition"
+            ],
+            "summary": { "statements": [107, 197], "branches": [22, 54], "declarations": [11, 16] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Microsoft's collector, the same code",
+      "context": "native mscoverage",
+      "report": "test/fixtures/native/mscoverage.cobertura.xml",
+      "expected": {
+        "signature": "App|M.Tests",
+        "dropped": 1,
+        "totals": { "statements": [143, 244], "branches": [46, 92], "declarations": [35, 49] },
+        "files": [
+          {
+            "path": "/w/App/Service.cs",
+            "statements": [
+              [9, 0, 0, 0, 1], [9, 0, 0, 0, 0], [9, 0, 0, 0, 1], [10, 0, 0, 0, 0], [10, 0, 0, 0, 0], [12, 0, 0, 0, 1], [15, 0, 0, 0, 1],
+              [16, 0, 0, 0, 1], [17, 0, 0, 0, 1], [18, 0, 0, 0, 1], [19, 0, 0, 0, 1], [20, 0, 0, 0, 1], [23, 0, 0, 0, 1], [24, 0, 0, 0, 1],
+              [25, 0, 0, 0, 1], [26, 0, 0, 0, 1], [28, 0, 0, 0, 1], [28, 0, 0, 0, 1], [28, 0, 0, 0, 1], [28, 0, 0, 0, 1], [28, 0, 0, 0, 1],
+              [30, 0, 0, 0, 0], [33, 0, 0, 0, 1], [34, 0, 0, 0, 1], [36, 0, 0, 0, 0], [37, 0, 0, 0, 1], [38, 0, 0, 0, 0], [39, 0, 0, 0, 1],
+              [41, 0, 0, 0, 1], [42, 0, 0, 0, 1], [42, 0, 0, 0, 1], [42, 0, 0, 0, 1], [44, 0, 0, 0, 1], [44, 0, 0, 0, 1], [44, 0, 0, 0, 0],
+              [44, 0, 0, 0, 0], [44, 0, 0, 0, 0], [44, 0, 0, 0, 0]
+            ],
+            "branches": [
+              [17, 0, 0, 1], [17, 0, 1, 1], [17, 0, 2, 1], [17, 0, 3, 1], [18, 0, 0, 1], [18, 0, 1, 1], [18, 0, 2, 0], [18, 0, 3, 0],
+              [18, 0, 4, 0], [18, 0, 5, 0], [24, 0, 0, 1], [24, 0, 1, 1], [25, 0, 0, 1], [25, 0, 1, 1], [28, 0, 0, 1], [28, 0, 0, 1],
+              [28, 0, 1, 1], [28, 0, 1, 0], [28, 0, 2, 1], [28, 0, 3, 1], [28, 0, 4, 1], [28, 0, 5, 1], [28, 0, 6, 1], [28, 0, 7, 1],
+              [30, 0, 0, 0], [30, 0, 1, 0], [30, 0, 2, 0], [30, 0, 3, 0], [34, 0, 0, 1], [34, 0, 1, 1], [34, 0, 2, 0], [34, 0, 3, 0],
+              [39, 0, 0, 1], [39, 0, 1, 0], [42, 0, 0, 1], [42, 0, 1, 0]
+            ],
+            "declarations": [
+              [9, 0, 0, 0, 1, 0], [44, 0, 0, 0, 1, 0], [44, 0, 0, 0, 0, 0], [28, 0, 0, 0, 1, 1], [28, 0, 0, 0, 1, 2], [28, 0, 0, 0, 1, 3],
+              [28, 0, 0, 0, 1, 4], [33, 0, 0, 0, 1, 5], [28, 0, 0, 0, 1, 6], [12, 0, 0, 0, 1, 7], [15, 0, 0, 0, 1, 8], [23, 0, 0, 0, 1, 8],
+              [30, 0, 0, 0, 0, 9], [10, 0, 0, 0, 0, 10], [44, 0, 0, 0, 0, 10], [42, 0, 0, 0, 1, 11], [9, 0, 0, 0, 1, 12],
+              [44, 0, 0, 0, 1, 12], [42, 0, 0, 0, 1, 13], [10, 0, 0, 0, 0, 14], [44, 0, 0, 0, 0, 14], [9, 0, 0, 0, 0, 15],
+              [44, 0, 0, 0, 0, 15], [42, 0, 0, 0, 1, 16]
+            ],
+            "names": [
+              ".ctor",
+              "<Lambdas>b__12_0",
+              "<Lambdas>b__12_1",
+              "<Lambdas>b__12_2",
+              "<Lambdas>b__12_3",
+              "Kind",
+              "Lambdas",
+              "Match",
+              "MoveNext",
+              "Unused",
+              "get_Age",
+              "get_Has",
+              "get_Name",
+              "get_V",
+              "set_Age",
+              "set_Name",
+              "set_V"
+            ],
+            "summary": { "statements": [28, 38], "branches": [23, 36], "declarations": [16, 24] }
+          },
+          {
+            "path": "/w/App/Service2.cs",
+            "statements": [[4, 0, 0, 0, 1], [5, 0, 0, 0, 0]],
+            "branches": [[4, 0, 0, 1], [4, 0, 1, 0]],
+            "declarations": [[5, 0, 0, 0, 0, 0], [4, 0, 0, 0, 1, 1]],
+            "names": ["Never", "Plus"],
+            "summary": { "statements": [1, 2], "branches": [1, 2], "declarations": [1, 2] }
+          },
+          {
+            "path": "/w/App/System.Text.RegularExpressions.Generator/System.Text.RegularExpressions.Generator.RegexGenerator/RegexGenerator.g.cs",
+            "statements": [
+              [25, 0, 0, 0, 1], [46, 0, 0, 0, 1], [49, 0, 0, 0, 1], [50, 0, 0, 0, 1], [51, 0, 0, 0, 1], [52, 0, 0, 0, 1], [53, 0, 0, 0, 1],
+              [54, 0, 0, 0, 1], [55, 0, 0, 0, 1], [56, 0, 0, 0, 1], [57, 0, 0, 0, 1], [63, 0, 0, 0, 1], [71, 0, 0, 0, 1], [73, 0, 0, 0, 1],
+              [74, 0, 0, 0, 0], [75, 0, 0, 0, 0], [76, 0, 0, 0, 0], [77, 0, 0, 0, 1], [83, 0, 0, 0, 1], [84, 0, 0, 0, 1], [87, 0, 0, 0, 1],
+              [88, 0, 0, 0, 1], [90, 0, 0, 0, 1], [91, 0, 0, 0, 1], [92, 0, 0, 0, 1], [94, 0, 0, 0, 0], [97, 0, 0, 0, 0], [98, 0, 0, 0, 0],
+              [99, 0, 0, 0, 1], [105, 0, 0, 0, 1], [106, 0, 0, 0, 1], [107, 0, 0, 0, 1], [108, 0, 0, 0, 1], [109, 0, 0, 0, 1],
+              [110, 0, 0, 0, 1], [111, 0, 0, 0, 1], [112, 0, 0, 0, 1], [113, 0, 0, 0, 1], [116, 0, 0, 0, 1], [117, 0, 0, 0, 0],
+              [118, 0, 0, 0, 0], [119, 0, 0, 0, 0], [124, 0, 0, 0, 1], [126, 0, 0, 0, 1], [127, 0, 0, 0, 1], [128, 0, 0, 0, 0],
+              [129, 0, 0, 0, 0], [130, 0, 0, 0, 0], [132, 0, 0, 0, 1], [133, 0, 0, 0, 0], [134, 0, 0, 0, 0], [135, 0, 0, 0, 0],
+              [138, 0, 0, 0, 1], [139, 0, 0, 0, 1], [141, 0, 0, 0, 1], [142, 0, 0, 0, 1], [143, 0, 0, 0, 1], [145, 0, 0, 0, 0],
+              [146, 0, 0, 0, 0], [148, 0, 0, 0, 0], [149, 0, 0, 0, 0], [150, 0, 0, 0, 0], [151, 0, 0, 0, 0], [153, 0, 0, 0, 0],
+              [154, 0, 0, 0, 0], [155, 0, 0, 0, 0], [156, 0, 0, 0, 0], [158, 0, 0, 0, 0], [159, 0, 0, 0, 0], [161, 0, 0, 0, 1],
+              [162, 0, 0, 0, 1], [167, 0, 0, 0, 1], [169, 0, 0, 0, 1], [170, 0, 0, 0, 1], [172, 0, 0, 0, 1], [176, 0, 0, 0, 1],
+              [180, 0, 0, 0, 1], [182, 0, 0, 0, 1], [183, 0, 0, 0, 1], [184, 0, 0, 0, 1], [185, 0, 0, 0, 1], [186, 0, 0, 0, 1],
+              [188, 0, 0, 0, 1], [189, 0, 0, 0, 0], [190, 0, 0, 0, 0], [193, 0, 0, 0, 1], [194, 0, 0, 0, 1], [196, 0, 0, 0, 1],
+              [197, 0, 0, 0, 1], [198, 0, 0, 0, 1], [200, 0, 0, 0, 0], [201, 0, 0, 0, 0], [202, 0, 0, 0, 0], [204, 0, 0, 0, 0],
+              [205, 0, 0, 0, 0], [206, 0, 0, 0, 0], [207, 0, 0, 0, 0], [209, 0, 0, 0, 0], [210, 0, 0, 0, 0], [211, 0, 0, 0, 0],
+              [213, 0, 0, 0, 0], [214, 0, 0, 0, 0], [216, 0, 0, 0, 1], [217, 0, 0, 0, 1], [220, 0, 0, 0, 1], [222, 0, 0, 0, 1],
+              [223, 0, 0, 0, 1], [225, 0, 0, 0, 0], [226, 0, 0, 0, 0], [227, 0, 0, 0, 0], [229, 0, 0, 0, 1], [234, 0, 0, 0, 1],
+              [235, 0, 0, 0, 0], [236, 0, 0, 0, 0], [238, 0, 0, 0, 1], [241, 0, 0, 0, 0], [242, 0, 0, 0, 0], [243, 0, 0, 0, 0],
+              [245, 0, 0, 0, 0], [247, 0, 0, 0, 0], [248, 0, 0, 0, 0], [249, 0, 0, 0, 0], [250, 0, 0, 0, 0], [252, 0, 0, 0, 0],
+              [253, 0, 0, 0, 0], [254, 0, 0, 0, 0], [255, 0, 0, 0, 0], [256, 0, 0, 0, 0], [258, 0, 0, 0, 0], [259, 0, 0, 0, 0],
+              [261, 0, 0, 0, 0], [263, 0, 0, 0, 0], [264, 0, 0, 0, 1], [268, 0, 0, 0, 1], [269, 0, 0, 0, 0], [270, 0, 0, 0, 0],
+              [274, 0, 0, 0, 1], [275, 0, 0, 0, 1], [276, 0, 0, 0, 1], [281, 0, 0, 0, 0], [282, 0, 0, 0, 0], [283, 0, 0, 0, 0],
+              [284, 0, 0, 0, 0], [285, 0, 0, 0, 0], [286, 0, 0, 0, 0], [287, 0, 0, 0, 1], [298, 0, 0, 0, 1], [301, 0, 0, 0, 1],
+              [306, 0, 0, 0, 0], [307, 0, 0, 0, 0], [308, 0, 0, 0, 0], [309, 0, 0, 0, 0], [314, 0, 0, 0, 1], [316, 0, 0, 0, 1],
+              [317, 0, 0, 0, 1], [318, 0, 0, 0, 1], [319, 0, 0, 0, 1], [320, 0, 0, 0, 1], [321, 0, 0, 0, 1], [322, 0, 0, 0, 1],
+              [326, 0, 0, 0, 0], [331, 0, 0, 0, 0], [332, 0, 0, 0, 0], [333, 0, 0, 0, 0], [334, 0, 0, 0, 0], [335, 0, 0, 0, 1],
+              [340, 0, 0, 0, 1], [342, 0, 0, 0, 1], [343, 0, 0, 0, 1], [344, 0, 0, 0, 1], [345, 0, 0, 0, 1], [346, 0, 0, 0, 1],
+              [347, 0, 0, 0, 1], [348, 0, 0, 0, 1], [349, 0, 0, 0, 1], [353, 0, 0, 0, 0], [358, 0, 0, 0, 0], [359, 0, 0, 0, 0],
+              [360, 0, 0, 0, 0], [361, 0, 0, 0, 0], [362, 0, 0, 0, 1], [367, 0, 0, 0, 1], [369, 0, 0, 0, 1], [370, 0, 0, 0, 1],
+              [371, 0, 0, 0, 1], [372, 0, 0, 0, 1], [373, 0, 0, 0, 1], [374, 0, 0, 0, 1], [375, 0, 0, 0, 1], [376, 0, 0, 0, 1],
+              [377, 0, 0, 0, 1], [381, 0, 0, 0, 0], [386, 0, 0, 0, 0], [387, 0, 0, 0, 0], [388, 0, 0, 0, 0], [389, 0, 0, 0, 0],
+              [390, 0, 0, 0, 1]
+            ],
+            "branches": [
+              [73, 0, 0, 1], [73, 0, 1, 1], [73, 0, 2, 0], [73, 0, 3, 0], [87, 0, 0, 1], [87, 0, 1, 0], [90, 0, 0, 1], [90, 0, 1, 0],
+              [116, 0, 0, 1], [116, 0, 1, 0], [127, 0, 0, 1], [127, 0, 1, 0], [132, 0, 0, 1], [132, 0, 1, 0], [148, 0, 0, 0],
+              [148, 0, 1, 0], [153, 0, 0, 0], [153, 0, 1, 0], [183, 0, 0, 1], [183, 0, 1, 1], [183, 0, 2, 1], [183, 0, 3, 1],
+              [183, 0, 4, 1], [183, 0, 5, 1], [188, 0, 0, 1], [188, 0, 1, 0], [204, 0, 0, 0], [204, 0, 1, 0], [209, 0, 0, 0],
+              [209, 0, 1, 0], [234, 0, 0, 1], [234, 0, 1, 0], [242, 0, 0, 0], [242, 0, 1, 0], [253, 0, 0, 0], [253, 0, 1, 0],
+              [258, 0, 0, 0], [258, 0, 1, 0], [268, 0, 0, 1], [268, 0, 1, 1], [268, 0, 2, 1], [268, 0, 3, 0], [268, 0, 4, 0],
+              [268, 0, 5, 0], [282, 0, 0, 0], [282, 0, 1, 0], [298, 0, 0, 1], [298, 0, 1, 0], [318, 0, 0, 1], [318, 0, 1, 0],
+              [344, 0, 0, 1], [344, 0, 1, 0], [371, 0, 0, 1], [371, 0, 1, 0]
+            ],
+            "declarations": [
+              [46, 0, 0, 0, 1, 0], [298, 0, 0, 0, 1, 0], [49, 0, 0, 0, 1, 1], [331, 0, 0, 0, 0, 2], [358, 0, 0, 0, 0, 3],
+              [386, 0, 0, 0, 0, 4], [281, 0, 0, 0, 0, 5], [63, 0, 0, 0, 1, 6], [25, 0, 0, 0, 1, 7], [71, 0, 0, 0, 1, 8],
+              [306, 0, 0, 0, 0, 9], [314, 0, 0, 0, 1, 10], [340, 0, 0, 0, 1, 10], [367, 0, 0, 0, 1, 10], [83, 0, 0, 0, 1, 11],
+              [105, 0, 0, 0, 1, 12]
+            ],
+            "names": [
+              ".cctor",
+              ".ctor",
+              "<StackPush>g__WithResize|3_0",
+              "<StackPush>g__WithResize|4_0",
+              "<StackPush>g__WithResize|5_0",
+              "<TryMatchAtCurrentPosition>g__UncaptureUntil|2_0",
+              "CreateInstance",
+              "Pattern",
+              "Scan",
+              "StackPop",
+              "StackPush",
+              "TryFindNextPossibleStartingPosition",
+              "TryMatchAtCurrentPosition"
+            ],
+            "summary": { "statements": [107, 197], "branches": [22, 54], "declarations": [11, 16] }
+          },
+          {
+            "path": "/w/M.Tests/T.cs",
+            "statements": [
+              [3, 0, 0, 0, 1], [4, 0, 0, 0, 1], [5, 0, 0, 0, 1], [6, 0, 0, 0, 1], [7, 0, 0, 0, 1], [8, 0, 0, 0, 1], [9, 0, 0, 0, 1]
+            ],
+            "branches": [],
+            "declarations": [
+              [4, 0, 0, 0, 1, 0], [8, 0, 0, 0, 1, 1], [7, 0, 0, 0, 1, 2], [5, 0, 0, 0, 1, 3], [6, 0, 0, 0, 1, 4], [3, 0, 0, 0, 1, 5],
+              [9, 0, 0, 0, 1, 6]
+            ],
+            "names": ["Ev", "I", "K", "La", "Ma", "MoveNext", "P"],
+            "summary": { "statements": [7, 7], "branches": [0, 0], "declarations": [7, 7] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a branch line keeps its arms",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"3\" hits=\"5\" branch=\"True\" condition-coverage=\"50% (1/2)\"/><line number=\"4\" hits=\"0\" branch=\"True\" condition-coverage=\"0% (0/3)\"/><line number=\"5\" hits=\"1\" branch=\"true\" condition-coverage=\"100% (2/2)\"/><line number=\"6\" hits=\"1\" branch=\"TRUE\" condition-coverage=\"50% (1/2)\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [3, 4], "branches": [4, 9], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[3, 0, 0, 0, 5], [4, 0, 0, 0, 0], [5, 0, 0, 0, 1], [6, 0, 0, 0, 1]],
+            "branches": [
+              [3, 0, 0, 1], [3, 0, 1, 0], [4, 0, 0, 0], [4, 0, 1, 0], [4, 0, 2, 0], [5, 0, 0, 1], [5, 0, 1, 1], [6, 0, 0, 1], [6, 0, 1, 0]
+            ],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [3, 4], "branches": [4, 9], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "conditions that say nothing, or too much",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"150% (3/2)\"/><line number=\"2\" hits=\"1\" branch=\"True\" condition-coverage=\"0% (1/0)\"/><line number=\"3\" hits=\"1\" branch=\"True\" condition-coverage=\"50%\"/><line number=\"4\" hits=\"1\" branch=\"True\" condition-coverage=\"50% ( 1 / 2 )\"/><line number=\"5\" hits=\"1\" branch=\"True\" condition-coverage=\"(a/2)\"/><line number=\"6\" hits=\"1\" branch=\"True\" condition-coverage=\"(-1/2)\"/><line number=\"7\" hits=\"1\" branch=\"True\" condition-coverage=\"\"/><line number=\"8\" hits=\"1\" branch=\"true\"/><line number=\"9\" hits=\"1\" branch=\"false\" condition-coverage=\"50% (1/2)\"/><line number=\"10\" hits=\"1\" branch=\"1\" condition-coverage=\"50% (1/2)\"/><line number=\"11\" hits=\"1\" condition-coverage=\"50% (1/2)\"/><line number=\"12\" hits=\"1\" branch=\"True\" condition-coverage=\"(1/2) (3/4)\"/><line number=\"13\" hits=\"1\" branch=\"True\" condition-coverage=\"(1/2\"/><line number=\"14\" hits=\"1\" branch=\"True\" condition-coverage=\"1/2)\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [14, 14], "branches": [4, 6], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [
+              [1, 0, 0, 0, 1], [2, 0, 0, 0, 1], [3, 0, 0, 0, 1], [4, 0, 0, 0, 1], [5, 0, 0, 0, 1], [6, 0, 0, 0, 1], [7, 0, 0, 0, 1],
+              [8, 0, 0, 0, 1], [9, 0, 0, 0, 1], [10, 0, 0, 0, 1], [11, 0, 0, 0, 1], [12, 0, 0, 0, 1], [13, 0, 0, 0, 1], [14, 0, 0, 0, 1]
+            ],
+            "branches": [[1, 0, 0, 1], [1, 0, 1, 1], [4, 0, 0, 1], [4, 0, 1, 0], [12, 0, 0, 1], [12, 0, 1, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [14, 14], "branches": [4, 6], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "one file in two classes",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"0\"/></lines></class><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"2\" hits=\"3\"/><line number=\"7\" hits=\"0\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 4], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 0], [2, 0, 0, 0, 3], [7, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [2, 4], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "one file under two spellings",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"/w/src/Calc.cs\"><lines><line number=\"1\" hits=\"2\"/></lines></class><class name=\"C\" filename=\"src/../src/Calc.cs\"><lines><line number=\"2\" hits=\"0\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 3], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1], [1, 0, 0, 0, 2], [2, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [2, 3], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the signature is the packages, once each, by code unit order",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package><package name=\"Zeta\"><classes/></package><package name=\"Alpha\"><classes/></package><package name=\"Zeta\"><classes/></package><package name=\"alpha\"><classes/></package><package name=\"Água\"><classes/></package><package name=\"B\"><classes/></package></packages></coverage>",
+      "expected": {
+        "signature": "Alpha|B|P|Zeta|alpha|Água",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a package without a name",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lines of the class and of its methods: the class counts",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"Add\" signature=\"()\"><lines><line number=\"1\" hits=\"1\"/></lines></method><method name=\"Sub\" signature=\"()\"><lines><line number=\"2\" hits=\"0\"/></lines></method></methods><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"0\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 2], "branches": [0, 0], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 1, 0], [2, 0, 0, 0, 0, 1]],
+            "names": ["Add", "Sub"],
+            "summary": { "statements": [1, 2], "branches": [0, 0], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the methods count when the total of the report is theirs",
+      "context": "dotnet",
+      "text": "<coverage lines-valid=\"3\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"&lt;A&gt;b__0\" signature=\"()\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"50% (1/2)\"/></lines></method><method name=\"&lt;A&gt;b__1\" signature=\"()\"><lines><line number=\"1\" hits=\"0\"/></lines></method><method name=\"A\" signature=\"()\"><lines><line number=\"1\" hits=\"1\"/></lines></method></methods><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 3], "branches": [1, 2], "declarations": [2, 3] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1], [1, 0, 0, 0, 0], [1, 0, 0, 0, 1]],
+            "branches": [[1, 0, 0, 1], [1, 0, 1, 0]],
+            "declarations": [[1, 0, 0, 0, 1, 0], [1, 0, 0, 0, 0, 1], [1, 0, 0, 0, 1, 2]],
+            "names": ["<A>b__0", "<A>b__1", "A"],
+            "summary": { "statements": [2, 3], "branches": [1, 2], "declarations": [2, 3] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the class counts when both totals are the report's",
+      "context": "dotnet",
+      "text": "<coverage lines-valid=\"2\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"A\" signature=\"()\"><lines><line number=\"1\" hits=\"0\"/><line number=\"3\" hits=\"0\"/></lines></method></methods><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 1] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 0, 0]],
+            "names": ["A"],
+            "summary": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the class counts when neither total is the report's",
+      "context": "dotnet",
+      "text": "<coverage lines-valid=\"7\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"A\" signature=\"()\"><lines><line number=\"1\" hits=\"0\"/><line number=\"3\" hits=\"0\"/></lines></method></methods><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 1] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 0, 0]],
+            "names": ["A"],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "methods: the first line, the hits of the lowest line that ran",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"Down\" signature=\"()\"><lines><line number=\"9\" hits=\"4\"/><line number=\"7\" hits=\"0\"/><line number=\"8\" hits=\"2\"/></lines></method><method name=\"Up\" signature=\"()\"><lines><line number=\"3\" hits=\"0\"/><line number=\"4\" hits=\"5\"/><line number=\"5\" hits=\"6\"/></lines></method><method name=\"Never\" signature=\"()\"><lines><line number=\"20\" hits=\"0\"/></lines></method><method name=\"Twice\" signature=\"()\"><lines><line number=\"11\" hits=\"1\"/></lines></method><method name=\"Twice\" signature=\"()\"><lines><line number=\"12\" hits=\"0\"/></lines></method><method name=\"Same\" signature=\"()\"><lines><line number=\"13\" hits=\"1\"/></lines></method><method name=\"Same\" signature=\"()\"><lines><line number=\"13\" hits=\"2\"/></lines></method><method name=\"Empty\" signature=\"()\"><lines></lines></method><method name=\"Nowhere\" signature=\"()\"><lines><line number=\"0\" hits=\"1\"/></lines></method><method name=\".ctor\" signature=\"()\"><lines><line number=\"1\" hits=\"1\"/></lines></method><method name=\"Ran later\" signature=\"()\"><lines><line number=\"31\" hits=\"0\"/><line number=\"30\" hits=\"0\"/><line number=\"32\" hits=\"7\"/></lines></method></methods><lines></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [7, 9] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [],
+            "branches": [],
+            "declarations": [
+              [1, 0, 0, 0, 1, 0], [7, 0, 0, 0, 4, 1], [20, 0, 0, 0, 0, 2], [30, 0, 0, 0, 7, 3], [13, 0, 0, 0, 1, 4], [13, 0, 0, 0, 2, 4],
+              [11, 0, 0, 0, 1, 5], [12, 0, 0, 0, 0, 5], [3, 0, 0, 0, 5, 6]
+            ],
+            "names": [".ctor", "Down", "Never", "Ran later", "Same", "Twice", "Up"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [7, 9] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a method without a name",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method signature=\"()\"><lines><line number=\"1\" hits=\"1\"/></lines></method></methods><lines></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 1, 0]],
+            "names": [""],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "line numbers that are odd",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"12abc\" hits=\"1\"/><line number=\" 8\" hits=\"1\"/><line number=\"+7\" hits=\"1\"/><line number=\"1.9\" hits=\"1\"/><line number=\"0\" hits=\"1\"/><line number=\"-3\" hits=\"1\"/><line number=\"\" hits=\"1\"/><line number=\"x\" hits=\"1\"/><line hits=\"1\"/><line number=\"00011\" hits=\"1\"/><line number=\"99999999999999999999\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [6, 6], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1], [7, 0, 0, 0, 1], [8, 0, 0, 0, 1], [11, 0, 0, 0, 1], [12, 0, 0, 0, 1], [4294967295, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [6, 6], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "hits that are odd",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"\"/><line number=\"2\"/><line number=\"3\" hits=\"x\"/><line number=\"4\" hits=\"-5\"/><line number=\"5\" hits=\"99999999999999\"/><line number=\"6\" hits=\"4294967295\"/><line number=\"7\" hits=\"4294967296\"/><line number=\"8\" hits=\" 5 \"/><line number=\"9\" hits=\"2.9\"/><line number=\"10\" hits=\"0.5\"/><line number=\"11\" hits=\"99999999999999999999999\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [6, 11], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [
+              [1, 0, 0, 0, 0], [2, 0, 0, 0, 0], [3, 0, 0, 0, 0], [4, 0, 0, 0, 0], [5, 0, 0, 0, 4294967295], [6, 0, 0, 0, 4294967295],
+              [7, 0, 0, 0, 4294967295], [8, 0, 0, 0, 5], [9, 0, 0, 0, 2], [10, 0, 0, 0, 0], [11, 0, 0, 0, 4294967295]
+            ],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [6, 11], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lines that are not where lines are",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><line number=\"1\" hits=\"1\"/><lines><line number=\"2\" hits=\"1\"/><group><line number=\"3\" hits=\"1\"/></group></lines><other><lines><line number=\"4\" hits=\"1\"/></lines></other></class><lines><line number=\"5\" hits=\"1\"/></lines></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a class without a file name, or with an empty one",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"\"><lines><line number=\"2\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"3\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[3, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the first source that has the file",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/nowhere</source><source>/w</source><source>/elsewhere</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a source is trimmed, relative to the report, and may be empty",
+      "context": "dotnet",
+      "text": [
+        "<coverage><sources><source></source><source> ",
+        " </source><source>",
+        "  ../../src",
+        " </source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a source in CDATA, with entities",
+      "context": "dotnet",
+      "text": "<coverage><sources><source><![CDATA[/]]>w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a file that is missing keeps its place in the totals",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"gone/A.cs\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"0\"/></lines></class><class name=\"C\" filename=\"gone/A.cs\"><lines><line number=\"3\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"/abs/B.cs\"><lines><line number=\"1\" hits=\"0\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 2,
+        "totals": { "statements": [3, 5], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/abs/B.cs",
+            "statements": [[1, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/gone/A.cs",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 0], [3, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [2, 3], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "no file exists",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"gone/A.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"gone/B.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 2,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "files come out by code unit order",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/b.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/B.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/á.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/a/b.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/a-b.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/ab.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/_.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/i.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"src/I.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 9,
+        "totals": { "statements": [10, 10], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/B.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/I.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/_.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/a-b.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/a/b.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/ab.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/b.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/i.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/á.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an absolute path outside the roots",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"/elsewhere/Shared.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/elsewhere/Shared.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a deterministic build",
+      "context": "dotnet",
+      "text": "<coverage><sources></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"/_/src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"/_1/Lib/Greeter.cs\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Windows separators and drive",
+      "context": "dotnet on Windows",
+      "text": "<coverage><sources><source>c:\\w\\</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src\\Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"c:\\w\\Lib\\Greeter.cs\"><lines><line number=\"2\" hits=\"0\"/></lines></class><class name=\"C\" filename=\"gone\\A.cs\"><lines><line number=\"3\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 1,
+        "totals": { "statements": [2, 3], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "C:\\w\\Lib\\Greeter.cs",
+            "statements": [[2, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "C:\\w\\gone\\A.cs",
+            "statements": [[3, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "C:\\w\\src\\Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Windows, a deterministic build",
+      "context": "dotnet on Windows",
+      "text": "<coverage><sources></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"/_/src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"\\_2\\Lib\\Greeter.cs\"><lines><line number=\"2\" hits=\"0\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "C:\\w\\Lib\\Greeter.cs",
+            "statements": [[2, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "C:\\w\\src\\Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "names with entities",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"A&amp;B\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"Map&lt;T&gt;(&quot;a&quot;, &apos;b&apos;) &amp;&#233;&#x1F600;\" signature=\"()\"><lines><line number=\"1\" hits=\"1\"/></lines></method></methods><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "A&B",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 1, 0]],
+            "names": ["Map<T>(\"a\", 'b') &é😀"],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a prolog, a document type, comments and a byte order mark",
+      "context": "dotnet",
+      "text": [
+        "\ufeff<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<!-- <coverage> -->",
+        "<!DOCTYPE coverage SYSTEM \"http://cobertura.sourceforge.net/xml/coverage-04.dtd\" [",
+        "  <!ELEMENT coverage (sources?,packages)> <!-- ]> -->",
+        "]>",
+        "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><!-- <line number=\"1\" hits=\"1\"/> --><line number=\"2\" hits=\"1\"/><?x y?></lines></class></classes></package></packages></coverage>",
+        "<!-- end -->",
+        ""
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "attributes in single quotes and over several lines",
+      "context": "dotnet",
+      "text": [
+        "<coverage",
+        "  lines-valid = '1'",
+        "><packages><package name='P'><classes><class name='C'",
+        "\tfilename='/w/src/Calc.cs' ><lines ><line number='1' hits='2' /></lines ></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 2]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, told by the rates of the classes",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"3\" branches-valid=\"5\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.5\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"Lib/Greeter.cs\" branch-rate=\"0.6666\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [3, 5], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [[0, 0, 0, 1], [0, 0, 1, 1], [0, 0, 2, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [2, 3], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [[0, 0, 0, 1], [0, 0, 1, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [1, 2], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, when the totals do not match the rates",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"9\" branches-valid=\"11\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.5\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"Lib/Greeter.cs\" branch-rate=\"0.6666\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, when the totals say nothing",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"\" branches-valid=\"\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.5\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"Lib/Greeter.cs\" branch-rate=\"0.6666\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, more covered than counted",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"6\" branches-valid=\"5\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.5\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"Lib/Greeter.cs\" branch-rate=\"0.6666\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, one class",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"3\" branches-valid=\"5\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.6\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"50% (1/2)\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [3, 5], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [[0, 0, 0, 1], [0, 0, 1, 1], [0, 0, 2, 0], [1, 0, 0, 1], [1, 0, 1, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [3, 5], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, one class whose rate says otherwise",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"3\" branches-valid=\"5\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.9\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"50% (1/2)\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [1, 2], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [[1, 0, 0, 1], [1, 0, 1, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [1, 2], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, a class whose rate matches its lines is left alone",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"2\" branches-valid=\"5\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.5\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"50% (1/2)\"/></lines></class><class name=\"C\" filename=\"Lib/Greeter.cs\" branch-rate=\"0.3333\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [2, 5], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [[0, 0, 0, 1], [0, 0, 1, 0], [0, 0, 2, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [1, 3], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [[1, 0, 0, 1], [1, 0, 1, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [1, 2], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "no class",
+      "context": "dotnet",
+      "text": "<coverage lines-valid=\"0\"><packages/></coverage>",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "an empty root",
+      "context": "dotnet",
+      "text": "<coverage/>",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "another root",
+      "context": "dotnet",
+      "text": "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>",
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not a Cobertura report: the root element is <Project>" } }
+    },
+    {
+      "name": "another root, with a report inside",
+      "context": "dotnet",
+      "text": "<report><coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage></report>",
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not a Cobertura report: the root element is <report>" } }
+    },
+    {
+      "name": "broken 1",
+      "context": "dotnet",
+      "text": "<coverage",
+      "expected": { "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "opening tag" } }
+    },
+    {
+      "name": "broken 2",
+      "context": "dotnet",
+      "text": "<coverage>",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "<coverage> is not closed" }
+      }
+    },
+    {
+      "name": "broken 3",
+      "context": "dotnet",
+      "text": "<coverage lines-valid=\"1",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated XML: ${detail}",
+          "detail": "attribute value in <coverage>"
+        }
+      }
+    },
+    {
+      "name": "broken 4",
+      "context": "dotnet",
+      "text": "<coverage lines-valid",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "attribute in <coverage>" }
+      }
+    },
+    {
+      "name": "broken 5",
+      "context": "dotnet",
+      "text": "<coverage lines-valid=1>",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated XML: ${detail}",
+          "detail": "attribute value in <coverage>"
+        }
+      }
+    },
+    {
+      "name": "broken 6",
+      "context": "dotnet",
+      "text": "<coverage><!-- c",
+      "expected": { "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "comment" } }
+    },
+    {
+      "name": "broken 7",
+      "context": "dotnet",
+      "text": "<coverage><![CDATA[x",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "CDATA section" }
+      }
+    },
+    {
+      "name": "broken 8",
+      "context": "dotnet",
+      "text": "<coverage></packages>",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed ${detail}", "detail": "XML: </packages> does not close <coverage>" }
+      }
+    },
+    {
+      "name": "broken 9",
+      "context": "dotnet",
+      "text": "<coverage><sources></coverage>",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed ${detail}", "detail": "XML: </coverage> does not close <sources>" }
+      }
+    },
+    {
+      "name": "broken 10",
+      "context": "dotnet",
+      "text": "<?xml version=\"1.0\"?>",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "no root element" }
+      }
+    },
+    {
+      "name": "broken 11",
+      "context": "dotnet",
+      "text": "<?xml version=\"1.0\"",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "processing instruction" }
+      }
+    },
+    {
+      "name": "broken 12",
+      "context": "dotnet",
+      "text": "<!DOCTYPE coverage [ <!ENTITY a \"b\"> ",
+      "expected": { "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "declaration" } }
+    },
+    {
+      "name": "broken 13",
+      "context": "dotnet",
+      "text": "",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "no root element" }
+      }
+    },
+    {
+      "name": "cut in the middle of a class",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"0\"/></lin",
+      "expected": { "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "closing tag" } }
+    }
+  ],
+  "istanbul": [
+    {
+      "name": "coverage-final.json",
+      "context": "node",
+      "report": "test/fixtures/reports/coverage-final.json",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [3, 4], "branches": [1, 2], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [[1, 0, 1, 24, 3], [3, 2, 3, 14, 2], [4, 2, 6, 3, 2]],
+            "branches": [[4, 2, 0, 2], [4, 2, 1, 0]],
+            "declarations": [[9, 6, 9, 4294967295, 0, 0], [2, 0, 7, 1, 2, 1]],
+            "names": ["(anonymous_1)", "add"],
+            "summary": { "statements": [3, 3], "branches": [1, 2], "declarations": [1, 2] }
+          },
+          {
+            "path": "/w/src/b.ts",
+            "statements": [[1, 0, 1, 4294967295, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a file that is missing keeps its place in the totals",
+      "context": "only b",
+      "report": "test/fixtures/reports/coverage-final.json",
+      "expected": {
+        "signature": "",
+        "dropped": 1,
+        "totals": { "statements": [3, 4], "branches": [1, 2], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [[1, 0, 1, 24, 3], [3, 2, 3, 14, 2], [4, 2, 6, 3, 2]],
+            "branches": [[4, 2, 0, 2], [4, 2, 1, 0]],
+            "declarations": [[9, 6, 9, 4294967295, 0, 0], [2, 0, 7, 1, 2, 1]],
+            "names": ["(anonymous_1)", "add"],
+            "summary": { "statements": [3, 3], "branches": [1, 2], "declarations": [1, 2] }
+          },
+          {
+            "path": "/w/src/b.ts",
+            "statements": [[1, 0, 1, 4294967295, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Jest, async functions, generators and several functions on a line",
+      "context": "native jest",
+      "report": "test/fixtures/native/jest-final.json",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [19, 28], "branches": [10, 19], "declarations": [11, 16] },
+        "files": [
+          {
+            "path": "/w/src/m.js",
+            "statements": [
+              [1, 22, 1, 44, 1], [1, 67, 1, 131, 1], [1, 90, 1, 95, 2], [1, 109, 1, 129, 2], [3, 12, 3, 38, 1], [3, 23, 3, 24, 1],
+              [3, 35, 3, 36, 0], [3, 54, 3, 81, 1], [3, 61, 3, 62, 0], [3, 70, 3, 71, 1], [3, 79, 3, 80, 0], [6, 2, 10, 3, 2],
+              [7, 12, 7, 23, 0], [8, 24, 8, 33, 1], [8, 30, 8, 33, 1], [8, 35, 8, 46, 1], [9, 13, 9, 35, 1], [14, 23, 14, 34, 1],
+              [15, 12, 15, 26, 1], [17, 4, 17, 68, 1], [17, 38, 17, 47, 1], [17, 57, 17, 66, 0], [20, 4, 20, 62, 0], [20, 10, 20, 33, 0],
+              [20, 48, 20, 60, 0], [25, 0, 25, 52, 1]
+            ],
+            "branches": [
+              [1, 29, 0, 1], [1, 29, 1, 0], [1, 37, 0, 0], [1, 37, 1, 0], [1, 109, 0, 2], [1, 109, 1, 0], [6, 2, 0, 0], [6, 2, 1, 1],
+              [6, 2, 2, 1], [9, 20, 0, 1], [9, 20, 1, 1], [14, 14, 0, 1], [17, 4, 0, 1], [17, 4, 1, 0], [17, 8, 0, 1], [17, 8, 1, 1],
+              [17, 8, 2, 0]
+            ],
+            "declarations": [
+              [8, 30, 8, 33, 1, 0], [14, 21, 14, 36, 1, 1], [15, 10, 15, 28, 1, 2], [16, 13, 18, 3, 1, 3], [19, 10, 21, 3, 0, 4],
+              [1, 90, 1, 95, 2, 5], [1, 109, 1, 129, 2, 6], [3, 23, 3, 24, 1, 7], [3, 35, 3, 36, 0, 8], [3, 61, 3, 62, 0, 9],
+              [3, 70, 3, 71, 1, 10], [3, 79, 3, 80, 0, 11], [1, 20, 1, 46, 1, 12], [1, 65, 1, 133, 1, 13], [5, 15, 11, 1, 2, 14]
+            ],
+            "names": [
+              "(anonymous_10)",
+              "(anonymous_11)",
+              "(anonymous_12)",
+              "(anonymous_13)",
+              "(anonymous_14)",
+              "(anonymous_2)",
+              "(anonymous_3)",
+              "(anonymous_4)",
+              "(anonymous_5)",
+              "(anonymous_6)",
+              "(anonymous_7)",
+              "(anonymous_8)",
+              "pick",
+              "pick2",
+              "sw"
+            ],
+            "summary": { "statements": [18, 26], "branches": [10, 17], "declarations": [11, 15] }
+          },
+          {
+            "path": "/w/src/unused.js",
+            "statements": [[2, 2, 2, 19, 0], [4, 0, 4, 26, 1]],
+            "branches": [[2, 9, 0, 0], [2, 9, 1, 0]],
+            "declarations": [[1, 17, 3, 1, 0, 0]],
+            "names": ["nope"],
+            "summary": { "statements": [1, 2], "branches": [0, 2], "declarations": [0, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branch entries at one position keep their arms apart",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": {},
+          "fnMap": {},
+          "branchMap": {
+            "0": {
+              "loc": { "start": { "line": 3, "column": 4 }, "end": { "line": 3, "column": 18 } },
+              "type": "cond-expr",
+              "locations": [
+                { "start": { "line": 3, "column": 4 }, "end": { "line": 3, "column": 18 } },
+                { "start": { "line": 3, "column": 4 }, "end": { "line": 3, "column": 18 } }
+              ]
+            },
+            "1": {
+              "loc": { "start": { "line": 3, "column": 4 }, "end": { "line": 3, "column": 18 } },
+              "type": "binary-expr",
+              "locations": [
+                { "start": { "line": 3, "column": 4 }, "end": { "line": 3, "column": 18 } },
+                { "start": { "line": 3, "column": 4 }, "end": { "line": 3, "column": 18 } }
+              ]
+            },
+            "2": { "loc": { "start": { "line": 3, "column": 5 }, "end": { "line": 3, "column": 6 } }, "locations": [] }
+          },
+          "s": {},
+          "f": {},
+          "b": { "0": [1, 0], "1": [0, 1], "2": [7] }
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [3, 5], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [[3, 4, 0, 1], [3, 4, 1, 0], [3, 4, 2, 0], [3, 4, 3, 1], [3, 5, 0, 7]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [3, 5], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "entries are taken in ascending order when their keys are whole numbers",
+      "context": "node",
+      "text": "{\"/w/src/a.ts\":{\"statementMap\":{},\"s\":{\"b\":3,\"10\":10,\"2\":2,\"a\":1},\"branchMap\":{},\"b\":{\"10\":[10],\"9\":[9,90],\"x\":[5],\"1\":[1]},\"fnMap\":{\"10\":{\"name\":\"f\"},\"2\":{\"name\":\"f\"}},\"f\":{\"10\":10,\"2\":2}}}",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [4, 4], "branches": [5, 5], "declarations": [2, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [[0, 0, 0, 0, 2], [0, 0, 0, 0, 10], [0, 0, 0, 0, 3], [0, 0, 0, 0, 1]],
+            "branches": [[0, 0, 0, 1], [0, 0, 1, 9], [0, 0, 2, 90], [0, 0, 3, 10], [0, 0, 4, 5]],
+            "declarations": [[0, 0, 0, 0, 2, 0], [0, 0, 0, 0, 10, 0]],
+            "names": ["f"],
+            "summary": { "statements": [4, 4], "branches": [5, 5], "declarations": [2, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the key is the path when the entry has none",
+      "context": "node",
+      "json": {
+        "src/a.ts": {
+          "statementMap": { "0": { "start": { "line": 2, "column": 0 }, "end": { "line": 2, "column": 5 } } },
+          "s": { "0": 1 }
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [[2, 0, 2, 5, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the key is the path when the entry's is empty or no text",
+      "context": "node",
+      "json": { "src/a.ts": { "path": "", "statementMap": {} }, "src/b.ts": { "path": 5, "statementMap": {} } },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/b.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "two entries of one file are joined",
+      "context": "node",
+      "json": {
+        "one": {
+          "path": "src/a.ts",
+          "statementMap": {
+            "0": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } },
+            "1": { "start": { "line": 2, "column": 0 }, "end": { "line": 2, "column": 5 } }
+          },
+          "s": { "0": 1, "1": 0 }
+        },
+        "two": {
+          "path": "/w/src/a.ts",
+          "statementMap": {
+            "0": { "start": { "line": 2, "column": 0 }, "end": { "line": 2, "column": 5 } },
+            "1": { "start": { "line": 3, "column": 0 }, "end": { "line": 3, "column": 5 } }
+          },
+          "s": { "0": 4, "1": 0 }
+        },
+        "three": {
+          "path": "src/a.ts",
+          "statementMap": { "0": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } } },
+          "s": { "0": 10 }
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [2, 3], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [[1, 0, 1, 5, 11], [2, 0, 2, 5, 4], [3, 0, 3, 5, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [2, 3], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "no file exists",
+      "context": "node",
+      "json": {
+        "/gone/a.ts": {
+          "path": "/gone/a.ts",
+          "statementMap": { "0": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } } },
+          "s": { "0": 1 }
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 1,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "esbuild's helper functions are counted but have no place, by name only",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": {},
+          "fnMap": {
+            "0": {
+              "name": "__export",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "1": {
+              "name": "__toCommonJS",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "2": {
+              "name": "__copyProps",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "3": {
+              "name": "__name",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "4": {
+              "name": "__defProp",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "5": {
+              "name": "__getOwnPropDesc",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "6": {
+              "name": "__getOwnPropNames",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "7": {
+              "name": "__hasOwnProp",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "8": {
+              "name": "get",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "9": {
+              "name": "add",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "10": {
+              "name": "__exportStar_like",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "11": {
+              "name": "__EXPORT",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            },
+            "12": {
+              "name": "__export",
+              "decl": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+              "loc": { "start": { "line": 7, "column": 0 }, "end": { "line": 9, "column": 1 } }
+            }
+          },
+          "branchMap": {},
+          "s": {},
+          "f": { "0": 0, "1": 1, "2": 2, "3": 0, "4": 1, "5": 2, "6": 0, "7": 1, "8": 2, "9": 0, "10": 1, "11": 2, "12": 0 },
+          "b": {}
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [8, 13] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [
+              [1, 0, 9, 1, 2, 0], [0, 0, 0, 0, 2, 1], [0, 0, 0, 0, 1, 2], [0, 0, 0, 0, 0, 3], [0, 0, 0, 0, 0, 3], [1, 0, 9, 1, 1, 4],
+              [0, 0, 0, 0, 2, 5], [0, 0, 0, 0, 0, 6], [0, 0, 0, 0, 1, 7], [0, 0, 0, 0, 0, 8], [0, 0, 0, 0, 1, 9], [1, 0, 9, 1, 0, 10],
+              [1, 0, 9, 1, 2, 11]
+            ],
+            "names": [
+              "__EXPORT",
+              "__copyProps",
+              "__defProp",
+              "__export",
+              "__exportStar_like",
+              "__getOwnPropDesc",
+              "__getOwnPropNames",
+              "__hasOwnProp",
+              "__name",
+              "__toCommonJS",
+              "add",
+              "get"
+            ],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [8, 13] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "functions of one name on a line are counted one by one",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": {},
+          "fnMap": {
+            "0": { "name": "f", "loc": { "start": { "line": 3, "column": 0 }, "end": { "line": 3, "column": 5 } } },
+            "1": { "name": "f", "loc": { "start": { "line": 3, "column": 10 }, "end": { "line": 3, "column": 15 } } }
+          },
+          "branchMap": {},
+          "s": {},
+          "f": { "0": 1, "1": 0 },
+          "b": {}
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [[3, 0, 3, 5, 1, 0], [3, 10, 3, 15, 0, 0]],
+            "names": ["f"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "functions without a name, a place or an entry",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": {},
+          "fnMap": {
+            "0": { "name": "", "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 2, "column": 1 } } },
+            "1": { "loc": { "start": { "line": 3, "column": 0 }, "end": { "line": 4, "column": 1 } } },
+            "2": { "name": "decl", "decl": { "start": { "line": 5, "column": 9 }, "end": { "line": 5, "column": 12 } } },
+            "3": { "name": "none" },
+            "5": { "name": 7, "loc": { "start": { "line": 6, "column": 0 }, "end": { "line": 6, "column": 1 } } }
+          },
+          "branchMap": {},
+          "s": {},
+          "f": { "0": 1, "1": 2, "2": 3, "3": 4, "4": 5, "5": 6 },
+          "b": {}
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [6, 6] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [
+              [1, 0, 2, 1, 1, 0], [3, 0, 4, 1, 2, 1], [0, 0, 0, 0, 5, 2], [6, 0, 6, 1, 6, 3], [5, 9, 5, 12, 3, 4], [0, 0, 0, 0, 4, 5]
+            ],
+            "names": ["(anonymous_0)", "(anonymous_1)", "(anonymous_4)", "(anonymous_5)", "decl", "none"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [6, 6] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a branch is placed at its location, else at its first arm, else at its line",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": {},
+          "fnMap": {},
+          "branchMap": {
+            "0": {
+              "loc": { "start": { "line": 1, "column": 2 }, "end": { "line": 1, "column": 9 } },
+              "locations": [{ "start": { "line": 5, "column": 5 }, "end": { "line": 5, "column": 6 } }],
+              "line": 9
+            },
+            "1": {
+              "loc": { "start": {} },
+              "locations": [{ "start": { "line": 2, "column": 3 }, "end": { "line": 2, "column": 4 } }],
+              "line": 9
+            },
+            "2": { "locations": [{ "start": {} }], "line": 3 },
+            "3": { "line": 0 },
+            "4": {}
+          },
+          "s": {},
+          "f": {},
+          "b": { "0": [1, 0], "1": [1, 0], "2": [0, 0], "3": [1], "4": [1, 1], "5": [2] }
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [6, 10], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [
+              [0, 0, 0, 1], [0, 0, 1, 1], [0, 0, 2, 1], [0, 0, 3, 2], [1, 2, 0, 1], [1, 2, 1, 0], [2, 3, 0, 1], [2, 3, 1, 0], [3, 0, 0, 0],
+              [3, 0, 1, 0]
+            ],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [6, 10], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "counters that are not lists, and an entry without counters",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": { "0": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } } },
+          "fnMap": {},
+          "branchMap": {
+            "0": { "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } } },
+            "1": { "loc": { "start": { "line": 2, "column": 0 }, "end": { "line": 2, "column": 1 } } }
+          },
+          "s": {},
+          "f": {},
+          "b": { "0": 1, "1": [], "2": null }
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "places that are odd",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": {
+            "0": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": null } },
+            "1": { "start": { "line": 2.9, "column": 1.9 }, "end": { "line": 3.9, "column": 4.9 } },
+            "2": { "start": { "line": "4", "column": 0 }, "end": { "line": 4, "column": 1 } },
+            "3": { "start": { "line": 0, "column": 0 }, "end": { "line": 1, "column": 1 } },
+            "4": { "start": { "line": 5, "column": -1 }, "end": { "line": 5, "column": -1 } },
+            "5": { "start": { "line": 6, "column": 5 }, "end": { "line": 2, "column": 3 } },
+            "6": { "start": { "line": 7, "column": 99999999999 }, "end": { "line": 7, "column": 99999999999 } },
+            "7": { "start": { "line": 8, "column": 0 }, "end": { "line": 8, "column": 4294967295 } },
+            "8": { "start": { "line": 9, "column": 0 }, "end": { "line": 9, "column": 4294967294 } },
+            "9": { "start": { "line": null, "column": null }, "end": { "line": null, "column": null } },
+            "10": { "start": { "line": 10 } },
+            "11": [],
+            "12": "x"
+          },
+          "fnMap": {},
+          "branchMap": {},
+          "s": { "0": 1, "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 10, "10": 11, "11": 12, "12": 13, "13": 14 },
+          "f": {},
+          "b": {}
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [14, 14], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [
+              [0, 0, 0, 0, 3], [0, 0, 0, 0, 4], [0, 0, 0, 0, 10], [0, 0, 0, 0, 12], [0, 0, 0, 0, 13], [0, 0, 0, 0, 14],
+              [1, 0, 1, 4294967295, 1], [2, 1, 3, 4, 2], [5, 0, 5, 4294967295, 5], [6, 5, 6, 3, 6], [7, 4294967295, 7, 4294967295, 7],
+              [8, 0, 8, 4294967295, 8], [9, 0, 9, 4294967294, 9], [10, 0, 10, 4294967295, 11]
+            ],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [14, 14], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "counts that are odd",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": {
+            "0": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 1 } },
+            "1": { "start": { "line": 2, "column": 0 }, "end": { "line": 2, "column": 1 } },
+            "2": { "start": { "line": 3, "column": 0 }, "end": { "line": 3, "column": 1 } },
+            "3": { "start": { "line": 4, "column": 0 }, "end": { "line": 4, "column": 1 } },
+            "4": { "start": { "line": 5, "column": 0 }, "end": { "line": 5, "column": 1 } },
+            "5": { "start": { "line": 6, "column": 0 }, "end": { "line": 6, "column": 1 } },
+            "6": { "start": { "line": 7, "column": 0 }, "end": { "line": 7, "column": 1 } },
+            "7": { "start": { "line": 8, "column": 0 }, "end": { "line": 8, "column": 1 } },
+            "8": { "start": { "line": 9, "column": 0 }, "end": { "line": 9, "column": 1 } },
+            "9": { "start": { "line": 10, "column": 0 }, "end": { "line": 10, "column": 1 } }
+          },
+          "fnMap": {},
+          "branchMap": {},
+          "s": {
+            "0": null,
+            "1": "3",
+            "2": -1,
+            "3": 99999999999,
+            "4": 2.9,
+            "5": true,
+            "6": 4294967295,
+            "7": 0,
+            "8": 100000000000000000000,
+            "9": 1e+21
+          },
+          "f": {},
+          "b": {}
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [5, 10], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [
+              [1, 0, 1, 1, 0], [2, 0, 2, 1, 0], [3, 0, 3, 1, 0], [4, 0, 4, 1, 4294967295], [5, 0, 5, 1, 2], [6, 0, 6, 1, 0],
+              [7, 0, 7, 1, 4294967295], [8, 0, 8, 1, 0], [9, 0, 9, 1, 4294967295], [10, 0, 10, 1, 4294967295]
+            ],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [5, 10], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "names that read as dates",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "2020-01-01T00:00:00Z",
+          "statementMap": {},
+          "fnMap": {
+            "0": { "name": "2020-01-01T00:00:00Z", "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 2, "column": 1 } } },
+            "1": { "name": "/Date(1)/", "loc": { "start": { "line": 3, "column": 0 }, "end": { "line": 4, "column": 1 } } }
+          },
+          "branchMap": {},
+          "s": {},
+          "f": { "0": 1, "1": 0 },
+          "b": {}
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 1,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "a key given twice: the last value, in the first place",
+      "context": "node",
+      "text": "{\"/w/src/b.ts\":{\"statementMap\":{}},\"/w/src/a.ts\":{\"statementMap\":{}},\"/w/src/b.ts\":{\"statementMap\":{\"0\":{\"start\":{\"line\":1,\"column\":0},\"end\":{\"line\":1,\"column\":3}}},\"s\":{\"0\":1}}}",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/b.ts",
+            "statements": [[1, 0, 1, 3, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "sections that are not objects",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": { "path": "/w/src/a.ts", "statementMap": {}, "s": [1, 2], "f": "x", "fnMap": null, "b": 5, "branchMap": [] }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a byte order mark",
+      "context": "node",
+      "text": "\ufeff{\"src/a.ts\":{\"statementMap\":{\"0\":{\"start\":{\"line\":1,\"column\":0},\"end\":{\"line\":1,\"column\":3}}},\"s\":{\"0\":1}}}",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [[1, 0, 1, 3, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an empty report",
+      "context": "node",
+      "json": {},
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "a list",
+      "context": "node",
+      "json": [1, 2],
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not an Istanbul report: the top level is not an object" } }
+    },
+    {
+      "name": "a text",
+      "context": "node",
+      "json": "coverage",
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not an Istanbul report: the top level is not an object" } }
+    },
+    {
+      "name": "null",
+      "context": "node",
+      "json": null,
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not an Istanbul report: the top level is not an object" } }
+    },
+    {
+      "name": "a package.json",
+      "context": "node",
+      "json": { "name": "pkg", "version": "1.0.0" },
+      "expected": {
+        "error": {
+          "type": "NotCoverageReportError",
+          "message": "Not an Istanbul report: entry \"name\" is not a file entry with a statementMap"
+        }
+      }
+    },
+    {
+      "name": "a coverage summary",
+      "context": "node",
+      "json": { "total": { "lines": { "pct": 50 } } },
+      "expected": {
+        "error": {
+          "type": "NotCoverageReportError",
+          "message": "Not an Istanbul report: entry \"total\" is not a file entry with a statementMap"
+        }
+      }
+    },
+    {
+      "name": "an entry whose statementMap is a list",
+      "context": "node",
+      "json": { "/w/src/a.ts": { "path": "/w/src/a.ts", "statementMap": [] } },
+      "expected": {
+        "error": {
+          "type": "NotCoverageReportError",
+          "message": "Not an Istanbul report: entry \"/w/src/a.ts\" is not a file entry with a statementMap"
+        }
+      }
+    },
+    {
+      "name": "cut short",
+      "context": "node",
+      "text": "{\"/w/a.ts\":{\"path\":",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Unexpected end of JSON input"
+        }
+      }
+    },
+    {
+      "name": "a comma too many",
+      "context": "node",
+      "text": "{\"/w/src/a.ts\":{\"path\":\"/w/src/a.ts\",\"statementMap\":{},}}",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Expected double-quoted property name in JSON at position 55 (line 1 column 56)"
+        }
+      }
+    },
+    {
+      "name": "a comment",
+      "context": "node",
+      "text": "{} // done",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)"
+        }
+      }
+    },
+    {
+      "name": "single quotes",
+      "context": "node",
+      "text": "{'/w/src/a.ts':{'statementMap':{}}}",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+        }
+      }
+    },
+    {
+      "name": "a name without quotes",
+      "context": "node",
+      "text": "{a:{\"statementMap\":{}}}",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+        }
+      }
+    },
+    {
+      "name": "a line end inside a text",
+      "context": "node",
+      "text": ["{\"/w/src/", "a.ts\":{\"statementMap\":{}}}"],
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Bad control character in string literal in JSON at position 9 (line 1 column 10)"
+        }
+      }
+    },
+    {
+      "name": "a number with a zero in front",
+      "context": "node",
+      "text": "{\"/w/src/a.ts\":{\"statementMap\":{},\"s\":{\"0\":01}}}",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Unexpected number in JSON at position 44 (line 1 column 45)"
+        }
+      }
+    },
+    {
+      "name": "a number JSON does not have",
+      "context": "node",
+      "text": "{\"/w/src/a.ts\":{\"statementMap\":{},\"s\":{\"0\":NaN}}}",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Unexpected token 'N', ...\",\"s\":{\"0\":NaN}}}\" is not valid JSON"
+        }
+      }
+    },
+    {
+      "name": "something after the end",
+      "context": "node",
+      "text": "{}{}",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Unexpected non-whitespace character after JSON at position 2 (line 1 column 3)"
+        }
+      }
+    },
+    {
+      "name": "nothing",
+      "context": "node",
+      "text": "",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Unexpected end of JSON input"
+        }
+      }
+    }
+  ],
+  "lcov": [
+    {
+      "name": "Node's test runner",
+      "context": "native node",
+      "report": "test/fixtures/native/node-test.info",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [25, 30], "branches": [17, 22], "declarations": [12, 17] },
+        "files": [
+          {
+            "path": "/w/src/m.js",
+            "statements": [
+              [1, 0, 0, 0, 1], [2, 0, 0, 0, 1], [3, 0, 0, 0, 1], [4, 0, 0, 0, 1], [5, 0, 0, 0, 2], [6, 0, 0, 0, 2], [7, 0, 0, 0, 2],
+              [8, 0, 0, 0, 2], [9, 0, 0, 0, 2], [10, 0, 0, 0, 2], [11, 0, 0, 0, 2], [12, 0, 0, 0, 1], [13, 0, 0, 0, 1], [14, 0, 0, 0, 1],
+              [15, 0, 0, 0, 1], [16, 0, 0, 0, 1], [17, 0, 0, 0, 1], [18, 0, 0, 0, 1], [19, 0, 0, 0, 1], [20, 0, 0, 0, 0], [21, 0, 0, 0, 0],
+              [22, 0, 0, 0, 1], [23, 0, 0, 0, 1], [24, 0, 0, 0, 1], [25, 0, 0, 0, 1]
+            ],
+            "branches": [
+              [1, 0, 0, 1], [1, 0, 1, 1], [1, 0, 2, 0], [1, 0, 3, 1], [1, 0, 4, 2], [1, 0, 5, 2], [1, 0, 6, 0], [3, 0, 0, 1], [3, 0, 1, 1],
+              [5, 0, 0, 2], [7, 0, 0, 0], [8, 0, 0, 1], [8, 0, 1, 1], [9, 0, 0, 1], [14, 0, 0, 1], [15, 0, 0, 1], [16, 0, 0, 1],
+              [17, 0, 0, 0], [17, 0, 1, 0]
+            ],
+            "declarations": [
+              [14, 0, 0, 0, 1, 0], [3, 0, 0, 0, 1, 1], [1, 0, 0, 0, 2, 2], [1, 0, 0, 0, 2, 3], [3, 0, 0, 0, 0, 4], [8, 0, 0, 0, 1, 5],
+              [15, 0, 0, 0, 1, 6], [19, 0, 0, 0, 0, 7], [3, 0, 0, 0, 0, 8], [3, 0, 0, 0, 1, 8], [3, 0, 0, 0, 0, 8], [1, 0, 0, 0, 1, 9],
+              [1, 0, 0, 0, 1, 10], [5, 0, 0, 0, 2, 11], [16, 0, 0, 0, 1, 12]
+            ],
+            "names": ["C", "a", "anonymous_2", "anonymous_3", "b", "f", "get v", "never", "other", "pick", "pick2", "sw", "w"],
+            "summary": { "statements": [23, 25], "branches": [14, 19], "declarations": [11, 15] }
+          },
+          {
+            "path": "/w/src/m.test.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [[1, 0, 0, 1], [1, 0, 1, 1]],
+            "declarations": [[1, 0, 0, 0, 1, 0]],
+            "names": ["anonymous_0"],
+            "summary": { "statements": [1, 1], "branches": [2, 2], "declarations": [1, 1] }
+          },
+          {
+            "path": "/w/src/unused.js",
+            "statements": [[1, 0, 0, 0, 0], [2, 0, 0, 0, 0], [3, 0, 0, 0, 0], [4, 0, 0, 0, 1]],
+            "branches": [[1, 0, 0, 1]],
+            "declarations": [[1, 0, 0, 0, 0, 0]],
+            "names": ["nope"],
+            "summary": { "statements": [1, 4], "branches": [1, 1], "declarations": [0, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lines, branches and functions",
+      "context": "node",
+      "text": [
+        "TN:",
+        "SF:src/a.js",
+        "FN:1,add",
+        "FN:5,9,divide",
+        "FNDA:2,add",
+        "FNDA:0,divide",
+        "DA:2,2",
+        "DA:6,0",
+        "BRDA:6,0,0,-",
+        "BRDA:6,0,1,3",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 2], "branches": [1, 2], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[2, 0, 0, 0, 2], [6, 0, 0, 0, 0]],
+            "branches": [[6, 0, 0, 0], [6, 0, 1, 3]],
+            "declarations": [[1, 0, 0, 0, 2, 0], [5, 0, 9, 4294967295, 0, 1]],
+            "names": ["add", "divide"],
+            "summary": { "statements": [1, 2], "branches": [1, 2], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Windows line ends",
+      "context": "node",
+      "text": [
+        "TN:\r",
+        "SF:src/a.js\r",
+        "FN:1,add\r",
+        "FN:5,9,divide\r",
+        "FNDA:2,add\r",
+        "FNDA:0,divide\r",
+        "DA:2,2\r",
+        "DA:6,0\r",
+        "BRDA:6,0,0,-\r",
+        "BRDA:6,0,1,3\r",
+        "end_of_record\r",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 2], "branches": [1, 2], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[2, 0, 0, 0, 2], [6, 0, 0, 0, 0]],
+            "branches": [[6, 0, 0, 0], [6, 0, 1, 3]],
+            "declarations": [[1, 0, 0, 0, 2, 0], [5, 0, 9, 4294967295, 0, 1]],
+            "names": ["add", "divide"],
+            "summary": { "statements": [1, 2], "branches": [1, 2], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a byte order mark",
+      "context": "node",
+      "text": [
+        "\ufeffSF:src/a.js",
+        "FN:1,add",
+        "FN:5,9,divide",
+        "FNDA:2,add",
+        "FNDA:0,divide",
+        "DA:2,2",
+        "DA:6,0",
+        "BRDA:6,0,0,-",
+        "BRDA:6,0,1,3",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 2], "branches": [1, 2], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[2, 0, 0, 0, 2], [6, 0, 0, 0, 0]],
+            "branches": [[6, 0, 0, 0], [6, 0, 1, 3]],
+            "declarations": [[1, 0, 0, 0, 2, 0], [5, 0, 9, 4294967295, 0, 1]],
+            "names": ["add", "divide"],
+            "summary": { "statements": [1, 2], "branches": [1, 2], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "names with commas",
+      "context": "node",
+      "text": [
+        "SF:src/a.js",
+        "FN:1,a(b,c)",
+        "FN:3,4,d(e,f)",
+        "FNDA:5,a(b,c)",
+        "FNDA:1,d(e,f)",
+        "FN:7,8",
+        "FNDA:2,8",
+        "FN:9,10,",
+        "FNDA:1,10,",
+        "FN:11,1x,y",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [4, 5] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[9, 0, 0, 0, 1, 0], [11, 0, 0, 0, 0, 1], [7, 0, 0, 0, 2, 2], [1, 0, 0, 0, 5, 3], [3, 0, 4, 4294967295, 1, 4]],
+            "names": ["10,", "1x,y", "8", "a(b,c)", "d(e,f)"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [4, 5] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "two records of one file are joined",
+      "context": "node",
+      "text": [
+        "SF:src/a.js",
+        "DA:1,1",
+        "DA:2,0",
+        "BRDA:1,0,0,1",
+        "FN:1,f",
+        "FNDA:1,f",
+        "end_of_record",
+        "SF:src/a.js",
+        "DA:2,3",
+        "DA:4,0",
+        "BRDA:1,0,0,2",
+        "FN:1,f",
+        "FNDA:2,f",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [2, 3], "branches": [1, 1], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 3], [4, 0, 0, 0, 0]],
+            "branches": [[1, 0, 0, 3]],
+            "declarations": [[1, 0, 0, 0, 3, 0]],
+            "names": ["f"],
+            "summary": { "statements": [2, 3], "branches": [1, 1], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "several blocks on one line keep their arms apart",
+      "context": "node",
+      "text": ["SF:src/a.js", "BRDA:5,0,0,1", "BRDA:5,0,1,0", "BRDA:5,1,0,-", "BRDA:5,1,1,4", "BRDA:6,2,0,1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [3, 5], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [[5, 0, 0, 1], [5, 0, 1, 0], [5, 0, 2, 0], [5, 0, 3, 4], [6, 0, 0, 1]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [3, 5], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the function tags of lcov 2.2",
+      "context": "node",
+      "text": [
+        "SF:src/a.js",
+        "FNL:0,3,8",
+        "FNA:0,4,add",
+        "FNL:1,10",
+        "FNA:1,0,map(a,b)",
+        "FNA:0,1,add_alias",
+        "FNA:2,1,no_line",
+        "FNL:3,20",
+        "FNL:,5",
+        "FNA:4,1",
+        "FNL:5,0",
+        "FNA:6,2,late",
+        "FNL:6,30,29",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [2, 3] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[3, 0, 8, 4294967295, 5, 0], [30, 0, 0, 0, 2, 1], [10, 0, 0, 0, 0, 2]],
+            "names": ["add", "late", "map(a,b)"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [2, 3] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches that are expressions",
+      "context": "node",
+      "text": [
+        "SF:src/a.js",
+        "BRDA:7,e0,(a,b) == 1,4",
+        "BRDA:7,e0,(a,b) != 1,-",
+        "BRDA:8,0,1",
+        "BRDA:9",
+        "BRDA:0,0,0,1",
+        "BRDA:10,0,0,x",
+        "BRDA:11,0,0,",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [1, 4], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [[7, 0, 0, 4], [7, 0, 1, 0], [10, 0, 0, 0], [11, 0, 0, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [1, 4], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "of two functions of one name the first counts",
+      "context": "node",
+      "text": ["SF:src/a.js", "FN:1,f", "FN:5,f", "FNDA:3,f", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 3, 0]],
+            "names": ["f"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "of two functions of one name each counts when the record counts both",
+      "context": "node",
+      "text": ["SF:src/a.js", "FN:1,f", "FN:5,f", "FNDA:3,f", "FNDA:0,f", "FNF:2", "FNH:1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 3, 0], [5, 0, 0, 0, 0, 0]],
+            "names": ["f"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the first of two functions of one name, with the hits of both, when the record counts one",
+      "context": "node",
+      "text": ["SF:src/a.js", "FN:1,f", "FN:5,f", "FNDA:3,f", "FNDA:4,f", "FNF:1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 7, 0]],
+            "names": ["f"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "each function of a name counts, with fewer hits than functions",
+      "context": "node",
+      "text": ["SF:src/a.js", "FN:1,f", "FN:5,f", "FN:6,g", "FNDA:3,f", "FNF:3", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 3] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 3, 0], [5, 0, 0, 0, 0, 0], [6, 0, 0, 0, 0, 1]],
+            "names": ["f", "g"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 3] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "more hits than functions of a name are summed on the first",
+      "context": "node",
+      "text": ["SF:src/a.js", "FN:1,f", "FN:5,f", "FNDA:3,f", "FNDA:4,f", "FNDA:5,f", "FNF:2", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 12, 0]],
+            "names": ["f"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the hits before the function",
+      "context": "node",
+      "text": ["SF:src/a.js", "FNDA:3,f", "FN:1,f", "FNF:1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 1] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 0, 0]],
+            "names": ["f"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "hits of a function that is not there",
+      "context": "node",
+      "text": ["SF:src/a.js", "FNDA:3,f", "DA:1,1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a line given twice, with a checksum, and odd ones",
+      "context": "node",
+      "text": [
+        "SF:src/a.js",
+        "DA:1,1",
+        "DA:1,2",
+        "DA:2,1,8gB2vnZ7Vl0",
+        "DA:abc",
+        "DA:0,1",
+        "DA:3",
+        "DA:4,-1",
+        "DA:5,x",
+        "DA:6,99999999999",
+        "DA: 7, 2",
+        "DA:8,1.9",
+        "DA:-9,1",
+        "DA:99999999999999999999,1",
+        "DA:7,99999999999999999999999",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [6, 9], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [
+              [1, 0, 0, 0, 3], [2, 0, 0, 0, 1], [3, 0, 0, 0, 0], [4, 0, 0, 0, 0], [5, 0, 0, 0, 0], [6, 0, 0, 0, 4294967295],
+              [7, 0, 0, 0, 4294967295], [8, 0, 0, 0, 1], [4294967295, 0, 0, 0, 1]
+            ],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [6, 9], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lines come out by number whatever their order",
+      "context": "node",
+      "text": ["SF:src/a.js", "DA:10,1", "DA:9,0", "DA:100,1", "DA:2,1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [3, 4], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[2, 0, 0, 0, 1], [9, 0, 0, 0, 0], [10, 0, 0, 0, 1], [100, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [3, 4], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a last record without its end",
+      "context": "node",
+      "text": ["SF:src/b.js", "FN:1,f", "FNDA:1,f", "DA:1,7"],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/b.js",
+            "statements": [[1, 0, 0, 0, 7]],
+            "branches": [],
+            "declarations": [[1, 0, 0, 0, 1, 0]],
+            "names": ["f"],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a record ended by the next file",
+      "context": "node",
+      "text": ["SF:src/b.js", "DA:1,7", "SF:src/a.js", "DA:1,0", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[1, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/b.js",
+            "statements": [[1, 0, 0, 0, 7]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lines outside a record",
+      "context": "node",
+      "text": ["DA:1,1", "TN:x", "end_of_record", "FN:1,f", "SF:src/a.js", "DA:2,1", "end_of_record", "DA:3,1", "hello", "", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "tags that are not known, or not quite",
+      "context": "node",
+      "text": [
+        "SF:src/a.js",
+        "VER:1",
+        "LF:9",
+        "LH:9",
+        "da:1,1",
+        " DA:2,1",
+        "DA :3,1",
+        "DA:4,1 ",
+        "BRF:2",
+        "comment",
+        ":",
+        "FN:5,f ",
+        "FNDA:1,f ",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[4, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [[5, 0, 0, 0, 1, 0]],
+            "names": ["f "],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [1, 1] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "files that are missing",
+      "context": "node",
+      "text": [
+        "SF:src/a.js",
+        "DA:1,1",
+        "end_of_record",
+        "SF:gone.js",
+        "DA:1,1",
+        "end_of_record",
+        "SF:gone.js",
+        "DA:2,0",
+        "end_of_record",
+        "SF:gone2.js",
+        "DA:1,1",
+        "end_of_record",
+        ""
+      ],
+      "expected": {
+        "signature": "",
+        "dropped": 2,
+        "totals": { "statements": [3, 4], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/gone.js",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 2], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/gone2.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "no file exists",
+      "context": "node",
+      "text": ["SF:gone.js", "DA:1,1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 1,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "the roots in their order",
+      "context": "two projects",
+      "text": ["SF:src/calc.js", "DA:1,1", "end_of_record", "SF:src/only.js", "DA:1,1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/node-mocha/src/calc.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/node-nyc/src/only.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a file name with a colon, a comma and spaces",
+      "context": "node",
+      "text": ["SF:src/a.js", "DA:1,1", "end_of_record", "SF:webpack://app/./src/x, y.js", "DA:1,1", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 1,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/webpack:/app/src/x, y.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an empty record",
+      "context": "node",
+      "text": ["SF:src/a.js", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "nothing",
+      "context": "node",
+      "text": "",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    }
+  ],
+  "load": [
+    {
+      "name": "LCOV",
+      "file": "coverage/lcov.info",
+      "text": ["TN:", "SF:src/a.js", "DA:1,3", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 3]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "LCOV, a byte order mark",
+      "file": "coverage/lcov.info",
+      "encoding": "utf-8-bom",
+      "text": ["TN:", "SF:src/a.js", "DA:1,3", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 3]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "LCOV, UTF-16",
+      "file": "coverage/lcov.info",
+      "encoding": "utf-16le",
+      "text": ["TN:", "SF:src/a.js", "DA:1,3", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 3]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cobertura, a byte order mark",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "encoding": "utf-8-bom",
+      "text": [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<coverage><sources><source>.</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/a.js\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cobertura, UTF-16 little endian",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "encoding": "utf-16le",
+      "text": [
+        "<?xml version=\"1.0\" encoding=\"utf-16\"?>",
+        "<coverage><sources><source>.</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/a.js\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cobertura, UTF-16 big endian",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "encoding": "utf-16be",
+      "text": [
+        "<?xml version=\"1.0\" encoding=\"utf-16\"?>",
+        "<coverage><sources><source>.</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/a.js\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cobertura that says it is UTF-16 and is not",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": [
+        "<?xml version=\"1.0\" encoding=\"utf-16\"?>",
+        "<coverage><sources><source>.</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/a.js\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Istanbul",
+      "file": "coverage/coverage-final.json",
+      "text": "{\"src/a.js\":{\"statementMap\":{\"0\":{\"start\":{\"line\":1,\"column\":0},\"end\":{\"line\":1,\"column\":3}}},\"s\":{\"0\":1}}}",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 1, 3, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Istanbul, UTF-16",
+      "file": "coverage/coverage-final.json",
+      "encoding": "utf-16le",
+      "text": "{\"src/a.js\":{\"statementMap\":{\"0\":{\"start\":{\"line\":1,\"column\":0},\"end\":{\"line\":1,\"column\":3}}},\"s\":{\"0\":1}}}",
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 1, 3, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a coverage.py data file",
+      "file": ".coverage",
+      "text": "SQLite format 3\u0000",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "A coverage.py data file must be converted to XML before it is loaded" }
+      }
+    },
+    {
+      "name": "a name that is no report",
+      "file": "notes.txt",
+      "text": ["TN:", "SF:src/a.js", "DA:1,3", "end_of_record", ""],
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not a known coverage report name: ${root}/notes.txt" } }
+    },
+    {
+      "name": "a report that is gone",
+      "file": "coverage/lcov.info",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "The report disappeared before it was read: ${root}/coverage/lcov.info" }
+      }
+    },
+    {
+      "name": "empty JSON",
+      "file": "coverage/coverage-final.json",
+      "text": "",
+      "expected": { "error": { "type": "ReportParseError", "message": "The report is empty: ${root}/coverage/coverage-final.json" } }
+    },
+    {
+      "name": "blank JSON",
+      "file": "coverage/coverage-final.json",
+      "text": [" \r", "\t"],
+      "expected": { "error": { "type": "ReportParseError", "message": "The report is empty: ${root}/coverage/coverage-final.json" } }
+    },
+    {
+      "name": "JSON cut short",
+      "file": "coverage/coverage-final.json",
+      "text": "{\"src/a.js\":{\"statementMap\":{\"0\":{\"start",
+      "expected": {
+        "error": {
+          "type": "ReportParseError",
+          "message": "Malformed or truncated JSON: ${detail}",
+          "detail": "Unterminated string in JSON at position 40 (line 1 column 41)"
+        }
+      }
+    },
+    {
+      "name": "a coverage summary",
+      "file": "coverage/coverage-summary.json",
+      "text": "{\"total\":{\"lines\":{\"total\":1,\"covered\":1,\"skipped\":0,\"pct\":100}}}",
+      "expected": {
+        "error": {
+          "type": "NotCoverageReportError",
+          "message": "Not an Istanbul report: entry \"total\" is not a file entry with a statementMap"
+        }
+      }
+    },
+    {
+      "name": "an entry without a statementMap",
+      "file": "coverage/coverage-final.json",
+      "text": "{\"src/a.js\":{\"path\":\"src/a.js\"}}",
+      "expected": {
+        "error": {
+          "type": "NotCoverageReportError",
+          "message": "Not an Istanbul report: entry \"src/a.js\" is not a file entry with a statementMap"
+        }
+      }
+    },
+    {
+      "name": "empty XML",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": "",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "The report is empty: ${root}/TestResults/x/coverage.cobertura.xml" }
+      }
+    },
+    {
+      "name": "only a byte order mark",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "encoding": "utf-8-bom",
+      "text": "",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "The report is empty: ${root}/TestResults/x/coverage.cobertura.xml" }
+      }
+    },
+    {
+      "name": "XML cut in the prolog",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": "<?xml version=\"1.0\"",
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated XML: the root element is incomplete" } }
+    },
+    {
+      "name": "XML cut in the name of the root",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": "<?xml version=\"1.0\"?><cover",
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated XML: the root element is incomplete" } }
+    },
+    {
+      "name": "XML cut in a comment",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": "<!-- a report",
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated XML: the root element is incomplete" } }
+    },
+    {
+      "name": "XML cut in the document type",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": "<!DOCTYPE coverage [ <!ELEMENT x (y)> ",
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated XML: the root element is incomplete" } }
+    },
+    {
+      "name": "XML cut after the document type",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": ["<!DOCTYPE coverage SYSTEM \"x.dtd\">", ""],
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated XML: the root element is incomplete" } }
+    },
+    {
+      "name": "XML cut inside the root",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": "<coverage><packages>",
+      "expected": {
+        "error": { "type": "ReportParseError", "message": "Malformed or truncated XML: ${detail}", "detail": "<packages> is not closed" }
+      }
+    },
+    {
+      "name": "another XML",
+      "file": "coverage.xml",
+      "text": ["<?xml version=\"1.0\"?>", "<!-- c -->", "<project name=\"x\"/>"],
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not a Cobertura report: the root element is <project>" } }
+    },
+    {
+      "name": "another XML, cut",
+      "file": "coverage.xml",
+      "text": "<project name=\"x\"",
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not a Cobertura report: the root element is <project>" } }
+    },
+    {
+      "name": "a root that starts like ours",
+      "file": "coverage.xml",
+      "text": "<coverages/>",
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not a Cobertura report: the root element is <coverages>" } }
+    },
+    {
+      "name": "not XML at all",
+      "file": "coverage.xml",
+      "text": "not xml at all",
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not a Cobertura report: not XML" } }
+    },
+    {
+      "name": "empty LCOV",
+      "file": "coverage/lcov.info",
+      "text": "",
+      "expected": { "error": { "type": "ReportParseError", "message": "The report is empty: ${root}/coverage/lcov.info" } }
+    },
+    {
+      "name": "blank LCOV",
+      "file": "coverage/lcov.info",
+      "text": [" ", "", ""],
+      "expected": { "error": { "type": "ReportParseError", "message": "The report is empty: ${root}/coverage/lcov.info" } }
+    },
+    {
+      "name": "LCOV cut in its record",
+      "file": "coverage/lcov.info",
+      "text": ["TN:", "SF:src/a.js", "DA:1,3", ""],
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated LCOV: the last record is incomplete" } }
+    },
+    {
+      "name": "LCOV cut in its second record",
+      "file": "coverage/lcov.info",
+      "text": ["TN:", "SF:src/a.js", "DA:1,3", "end_of_record", "SF:src/b.js", "DA:1"],
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated LCOV: the last record is incomplete" } }
+    },
+    {
+      "name": "LCOV without a file",
+      "file": "coverage/lcov.info",
+      "text": ["TN:", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "LCOV that starts with the end of a record",
+      "file": "coverage/lcov.info",
+      "text": ["end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "LCOV after blank lines",
+      "file": "coverage.lcov",
+      "text": ["", "", "  SF:src/a.js", "DA:1,1", "end_of_record"],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] },
+        "files": []
+      }
+    },
+    {
+      "name": "not LCOV",
+      "file": "coverage/lcov.info",
+      "text": ["hello world", "SF:src/a.js", ""],
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not an LCOV tracefile" } }
+    },
+    {
+      "name": "a tag in small letters",
+      "file": "coverage/lcov.info",
+      "text": ["sf:src/a.js", "end_of_record", ""],
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not an LCOV tracefile" } }
+    }
+  ],
+  "formatOf": [
+    { "name": "coverage/coverage-final.json", "expected": "istanbul" },
+    { "name": "out/custom.json", "expected": "istanbul" },
+    { "name": "coverage/lcov.info", "expected": "lcov" },
+    { "name": "coverage.lcov", "expected": "lcov" },
+    { "name": "TestResults/g/coverage.cobertura.xml", "expected": "cobertura" },
+    { "name": "coverage.xml", "expected": "cobertura" },
+    { "name": ".coverage", "expected": "coveragepy" },
+    { "name": "/w/py/.coverage", "expected": "coveragepy" },
+    { "name": "notes.txt", "expected": null },
+    { "name": "C:\\w\\Coverage\\LCOV.INFO", "expected": "lcov" },
+    { "name": "C:\\w\\.COVERAGE", "expected": "coveragepy" },
+    { "name": "/w/.coverage/notes.txt", "expected": null },
+    { "name": ".coverage.host.123", "expected": null },
+    { "name": "x.coverage", "expected": null },
+    { "name": "coverage", "expected": null },
+    { "name": "lcov.info.bak", "expected": null },
+    { "name": ".json", "expected": "istanbul" },
+    { "name": "x.XML", "expected": "cobertura" },
+    { "name": "a.json/", "expected": null },
+    { "name": "", "expected": null }
+  ],
+  "formatPriority": ["istanbul", "cobertura", "lcov", "coveragepy"],
+  "resolve": [
+    {
+      "name": "an absolute path",
+      "rules": "posix",
+      "raw": "/w/src/a.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/w/src/a.cs"
+    },
+    {
+      "name": "an absolute path that is not clean",
+      "rules": "posix",
+      "raw": "/w/src/../src//./a.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/w/src/a.cs"
+    },
+    {
+      "name": "relative to a source",
+      "rules": "posix",
+      "raw": "src/a.cs",
+      "sources": ["/w"],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/w/src/a.cs"
+    },
+    {
+      "name": "relative to the report",
+      "rules": "posix",
+      "raw": "a.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": "/w/TestResults/x/a.cs",
+      "expectedPath": "/w/a.cs"
+    },
+    {
+      "name": "relative to a root",
+      "rules": "posix",
+      "raw": "src/a.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/w/src/a.cs"
+    },
+    {
+      "name": "a deterministic path",
+      "rules": "posix",
+      "raw": "/_/src/a.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/_/src/a.cs"
+    },
+    {
+      "name": "spaces and accents",
+      "rules": "posix",
+      "raw": "meu código/a.cs",
+      "sources": ["/w"],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": "/w/meu código/a.cs",
+      "expectedPath": "/w/meu código/a.cs"
+    },
+    {
+      "name": "a relative path that goes up",
+      "rules": "posix",
+      "raw": "../x/a.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": "/w/TestResults/x/a.cs",
+      "expectedPath": "/x/a.cs"
+    },
+    {
+      "name": "names are compared exactly",
+      "rules": "posix",
+      "raw": "SRC/a.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": null,
+      "expectedPath": "/w/SRC/a.cs"
+    },
+    {
+      "name": "nowhere, relative",
+      "rules": "posix",
+      "raw": "src/missing.cs",
+      "sources": ["/w/sub", "/w"],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": null,
+      "expectedPath": "/w/sub/src/missing.cs"
+    },
+    {
+      "name": "nowhere, relative, without a source",
+      "rules": "posix",
+      "raw": "src/missing.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": null,
+      "expectedPath": "/w/src/missing.cs"
+    },
+    {
+      "name": "nowhere, absolute",
+      "rules": "posix",
+      "raw": "/elsewhere//missing.cs",
+      "sources": ["/w"],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": null,
+      "expectedPath": "/elsewhere/missing.cs"
+    },
+    {
+      "name": "nowhere, deterministic",
+      "rules": "posix",
+      "raw": "/_/missing.cs",
+      "sources": [],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/TestResults/x/a.cs", "/w/meu código/a.cs"],
+      "expected": null,
+      "expectedPath": "/_/missing.cs"
+    },
+    {
+      "name": "the sources in their order, before the report and the roots",
+      "rules": "posix",
+      "raw": "a.cs",
+      "sources": ["/missing", "/s"],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/s/a.cs", "/w/TestResults/x/a.cs", "/w/a.cs"],
+      "expected": "/s/a.cs",
+      "expectedPath": "/missing/a.cs"
+    },
+    {
+      "name": "a relative source is relative to the report",
+      "rules": "posix",
+      "raw": "a.cs",
+      "sources": ["../../s"],
+      "reportDir": "/w/TestResults/x",
+      "roots": ["/w"],
+      "exists": ["/w/s/a.cs", "/w/a.cs"],
+      "expected": "/w/s/a.cs",
+      "expectedPath": "/w/s/a.cs"
+    },
+    {
+      "name": "a deterministic source",
+      "rules": "posix",
+      "raw": "src/a.cs",
+      "sources": ["/_/proj/"],
+      "reportDir": "/r",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/lib/b.cs", "/w/proj/src/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/_/proj/src/a.cs"
+    },
+    {
+      "name": "a deterministic source that is only the prefix",
+      "rules": "posix",
+      "raw": "src/a.cs",
+      "sources": ["/_/"],
+      "reportDir": "/r",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/lib/b.cs", "/w/proj/src/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/_/src/a.cs"
+    },
+    {
+      "name": "a deterministic source without its last separator",
+      "rules": "posix",
+      "raw": "src/a.cs",
+      "sources": ["/_"],
+      "reportDir": "/r",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/lib/b.cs", "/w/proj/src/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/_/src/a.cs"
+    },
+    {
+      "name": "a numbered deterministic source",
+      "rules": "posix",
+      "raw": "lib/b.cs",
+      "sources": ["/_3/"],
+      "reportDir": "/r",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/lib/b.cs", "/w/proj/src/a.cs"],
+      "expected": "/w/lib/b.cs",
+      "expectedPath": "/_3/lib/b.cs"
+    },
+    {
+      "name": "a numbered deterministic path",
+      "rules": "posix",
+      "raw": "/_1/src/a.cs",
+      "sources": [],
+      "reportDir": "/r",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/lib/b.cs", "/w/proj/src/a.cs"],
+      "expected": "/w/src/a.cs",
+      "expectedPath": "/_1/src/a.cs"
+    },
+    {
+      "name": "a deterministic path with two digits",
+      "rules": "posix",
+      "raw": "/_12/lib/b.cs",
+      "sources": [],
+      "reportDir": "/r",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/lib/b.cs", "/w/proj/src/a.cs"],
+      "expected": "/w/lib/b.cs",
+      "expectedPath": "/_12/lib/b.cs"
+    },
+    {
+      "name": "almost a deterministic path",
+      "rules": "posix",
+      "raw": "/_x/src/a.cs",
+      "sources": [],
+      "reportDir": "/r",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/lib/b.cs", "/w/proj/src/a.cs"],
+      "expected": null,
+      "expectedPath": "/_x/src/a.cs"
+    },
+    {
+      "name": "almost a deterministic path, with a number",
+      "rules": "posix",
+      "raw": "/_1x/src/a.cs",
+      "sources": [],
+      "reportDir": "/r",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.cs", "/w/lib/b.cs", "/w/proj/src/a.cs"],
+      "expected": null,
+      "expectedPath": "/_1x/src/a.cs"
+    },
+    {
+      "name": "the root that holds the report, of two that have the file",
+      "rules": "posix",
+      "raw": "src/calc.js",
+      "sources": [],
+      "reportDir": "/b/coverage",
+      "roots": ["/a", "/b"],
+      "exists": ["/a/src/calc.js", "/b/src/calc.js"],
+      "expected": "/b/src/calc.js",
+      "expectedPath": "/a/src/calc.js"
+    },
+    {
+      "name": "the nearest directory above the report",
+      "rules": "posix",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "/w/packages/app/coverage",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.js", "/w/packages/app/src/a.js", "/w/packages/app/only-here.js", "/w/top.js"],
+      "expected": "/w/packages/app/src/a.js",
+      "expectedPath": "/w/src/a.js"
+    },
+    {
+      "name": "a file only the project has",
+      "rules": "posix",
+      "raw": "only-here.js",
+      "sources": [],
+      "reportDir": "/w/packages/app/coverage",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.js", "/w/packages/app/src/a.js", "/w/packages/app/only-here.js", "/w/top.js"],
+      "expected": "/w/packages/app/only-here.js",
+      "expectedPath": "/w/only-here.js"
+    },
+    {
+      "name": "a file only the root has",
+      "rules": "posix",
+      "raw": "top.js",
+      "sources": [],
+      "reportDir": "/w/packages/app/coverage",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.js", "/w/packages/app/src/a.js", "/w/packages/app/only-here.js", "/w/top.js"],
+      "expected": "/w/top.js",
+      "expectedPath": "/w/top.js"
+    },
+    {
+      "name": "the way up ends at the innermost root",
+      "rules": "posix",
+      "raw": "x.js",
+      "sources": [],
+      "reportDir": "/w/inner/coverage",
+      "roots": ["/other", "/w/inner", "/w"],
+      "exists": ["/w/x.js", "/other/x.js"],
+      "expected": "/other/x.js",
+      "expectedPath": "/other/x.js"
+    },
+    {
+      "name": "a report outside the roots: the roots in their order",
+      "rules": "posix",
+      "raw": "src/calc.js",
+      "sources": [],
+      "reportDir": "/tmp/run-1/coverage",
+      "roots": ["/b", "/a"],
+      "exists": ["/a/src/calc.js", "/b/src/calc.js"],
+      "expected": "/b/src/calc.js",
+      "expectedPath": "/b/src/calc.js"
+    },
+    {
+      "name": "a report outside the roots: the roots before what is above it",
+      "rules": "posix",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "/tmp/run-1/cov",
+      "roots": ["/w"],
+      "exists": ["/tmp/src/a.js", "/w/src/a.js", "/tmp/run-1/only-up.js"],
+      "expected": "/w/src/a.js",
+      "expectedPath": "/w/src/a.js"
+    },
+    {
+      "name": "a report outside the roots: what is above it, last",
+      "rules": "posix",
+      "raw": "only-up.js",
+      "sources": [],
+      "reportDir": "/tmp/run-1/cov",
+      "roots": ["/w"],
+      "exists": ["/tmp/src/a.js", "/w/src/a.js", "/tmp/run-1/only-up.js"],
+      "expected": "/tmp/run-1/only-up.js",
+      "expectedPath": "/w/only-up.js"
+    },
+    {
+      "name": "a report outside the roots: eight directories up",
+      "rules": "posix",
+      "raw": "y.js",
+      "sources": [],
+      "reportDir": "/1/2/3/4/5/6/7/8/9/10",
+      "roots": ["/a"],
+      "exists": ["/1/x.js", "/1/2/y.js", "/z.js"],
+      "expected": "/1/2/y.js",
+      "expectedPath": "/a/y.js"
+    },
+    {
+      "name": "a report outside the roots: not nine",
+      "rules": "posix",
+      "raw": "x.js",
+      "sources": [],
+      "reportDir": "/1/2/3/4/5/6/7/8/9/10",
+      "roots": ["/a"],
+      "exists": ["/1/x.js", "/1/2/y.js", "/z.js"],
+      "expected": null,
+      "expectedPath": "/a/x.js"
+    },
+    {
+      "name": "no root",
+      "rules": "posix",
+      "raw": "a.js",
+      "sources": [],
+      "reportDir": "/p/coverage",
+      "roots": [],
+      "exists": ["/p/a.js"],
+      "expected": "/p/a.js",
+      "expectedPath": "/p/coverage/a.js"
+    },
+    {
+      "name": "no root and nowhere",
+      "rules": "posix",
+      "raw": "b.js",
+      "sources": [],
+      "reportDir": "/p/coverage",
+      "roots": [],
+      "exists": ["/p/a.js"],
+      "expected": null,
+      "expectedPath": "/p/coverage/b.js"
+    },
+    {
+      "name": "a deterministic path is tried upwards before the roots",
+      "rules": "posix",
+      "raw": "/_/src/a.cs",
+      "sources": [],
+      "reportDir": "/b/proj/TestResults/x",
+      "roots": ["/a", "/b"],
+      "exists": ["/a/src/a.cs", "/b/proj/src/a.cs"],
+      "expected": "/b/proj/src/a.cs",
+      "expectedPath": "/_/src/a.cs"
+    },
+    {
+      "name": "a root whose name starts like another",
+      "rules": "posix",
+      "raw": "a.js",
+      "sources": [],
+      "reportDir": "/w/app2/coverage",
+      "roots": ["/w/app", "/w/app2"],
+      "exists": ["/w/app/a.js", "/w/a.js"],
+      "expected": "/w/app/a.js",
+      "expectedPath": "/w/app/a.js"
+    },
+    {
+      "name": "Windows: backslashes and the case of the drive",
+      "rules": "windows",
+      "raw": "c:\\w\\src\\a.cs",
+      "sources": ["C:\\w"],
+      "reportDir": "C:\\w\\TestResults",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.cs", "C:\\w\\lib\\b.cs"],
+      "expected": "C:\\w\\src\\a.cs",
+      "expectedPath": "C:\\w\\src\\a.cs"
+    },
+    {
+      "name": "Windows: slashes, with a source",
+      "rules": "windows",
+      "raw": "src/a.cs",
+      "sources": ["c:\\w"],
+      "reportDir": "C:\\w\\TestResults",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.cs", "C:\\w\\lib\\b.cs"],
+      "expected": "C:\\w\\src\\a.cs",
+      "expectedPath": "C:\\w\\src\\a.cs"
+    },
+    {
+      "name": "Windows: a deterministic path",
+      "rules": "windows",
+      "raw": "/_/src/a.cs",
+      "sources": [],
+      "reportDir": "C:\\w\\TestResults",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.cs", "C:\\w\\lib\\b.cs"],
+      "expected": "C:\\w\\src\\a.cs",
+      "expectedPath": "\\_\\src\\a.cs"
+    },
+    {
+      "name": "Windows: a deterministic path with backslashes",
+      "rules": "windows",
+      "raw": "\\_2\\lib\\b.cs",
+      "sources": [],
+      "reportDir": "C:\\r",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.cs", "C:\\w\\lib\\b.cs"],
+      "expected": "C:\\w\\lib\\b.cs",
+      "expectedPath": "\\_2\\lib\\b.cs"
+    },
+    {
+      "name": "Windows: a deterministic source",
+      "rules": "windows",
+      "raw": "lib\\b.cs",
+      "sources": ["/_1/"],
+      "reportDir": "C:\\r",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.cs", "C:\\w\\lib\\b.cs"],
+      "expected": "C:\\w\\lib\\b.cs",
+      "expectedPath": "C:\\_1\\lib\\b.cs"
+    },
+    {
+      "name": "Windows: the root that holds the report",
+      "rules": "windows",
+      "raw": "src/calc.js",
+      "sources": [],
+      "reportDir": "d:\\b\\coverage",
+      "roots": ["C:\\a", "D:\\b"],
+      "exists": ["C:\\a\\src\\calc.js", "D:\\b\\src\\calc.js", "D:\\b\\pkg\\src\\calc.js"],
+      "expected": "D:\\b\\src\\calc.js",
+      "expectedPath": "C:\\a\\src\\calc.js"
+    },
+    {
+      "name": "Windows: the nearest directory above the report",
+      "rules": "windows",
+      "raw": "src\\calc.js",
+      "sources": [],
+      "reportDir": "D:\\b\\pkg\\coverage",
+      "roots": ["C:\\a", "D:\\b"],
+      "exists": ["C:\\a\\src\\calc.js", "D:\\b\\src\\calc.js", "D:\\b\\pkg\\src\\calc.js"],
+      "expected": "D:\\b\\pkg\\src\\calc.js",
+      "expectedPath": "C:\\a\\src\\calc.js"
+    },
+    {
+      "name": "Windows: nowhere, relative",
+      "rules": "windows",
+      "raw": "src/missing.cs",
+      "sources": [],
+      "reportDir": "C:\\w\\TestResults",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.cs", "C:\\w\\lib\\b.cs"],
+      "expected": null,
+      "expectedPath": "C:\\w\\src\\missing.cs"
+    },
+    {
+      "name": "Windows: nowhere, absolute",
+      "rules": "windows",
+      "raw": "d:/x/../missing.cs",
+      "sources": [],
+      "reportDir": "C:\\w\\TestResults",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.cs", "C:\\w\\lib\\b.cs"],
+      "expected": null,
+      "expectedPath": "D:\\missing.cs"
+    },
+    {
+      "name": "Windows: a share",
+      "rules": "windows",
+      "raw": "\\\\server\\share\\src\\a.cs",
+      "sources": [],
+      "reportDir": "C:\\w\\TestResults",
+      "roots": ["C:\\w"],
+      "exists": ["\\\\server\\share\\src\\a.cs"],
+      "expected": "\\\\server\\share\\src\\a.cs",
+      "expectedPath": "\\\\server\\share\\src\\a.cs"
+    }
+  ]
+}

@@ -1,0 +1,219 @@
+{
+  "about": "Pure functions, the same on every platform. quoteForCmd: `doubled` is with the second layer of carets. shellQuote: for `sh` and for cmd.exe. splitByCost: `items` in groups that fit in `limit` next to `base`.",
+  "quoteForCmd": [
+    { "name": "", "expected": "^\"^\"", "doubled": "^^^\"^^^\"", "cost": 9 },
+    { "name": "plain", "expected": "^\"plain^\"", "doubled": "^^^\"plain^^^\"", "cost": 14 },
+    { "name": "a b", "expected": "^\"a^ b^\"", "doubled": "^^^\"a^^^ b^^^\"", "cost": 15 },
+    { "name": "c\"d", "expected": "^\"c\\^\"d^\"", "doubled": "^^^\"c\\^^^\"d^^^\"", "cost": 16 },
+    { "name": "\"", "expected": "^\"\\^\"^\"", "doubled": "^^^\"\\^^^\"^^^\"", "cost": 14 },
+    { "name": "\"\"", "expected": "^\"\\^\"\\^\"^\"", "doubled": "^^^\"\\^^^\"\\^^^\"^^^\"", "cost": 19 },
+    { "name": "x\\", "expected": "^\"x\\\\^\"", "doubled": "^^^\"x\\\\^^^\"", "cost": 12 },
+    { "name": "x\\\\", "expected": "^\"x\\\\\\\\^\"", "doubled": "^^^\"x\\\\\\\\^^^\"", "cost": 14 },
+    { "name": "a\\\"b", "expected": "^\"a\\\\\\^\"b^\"", "doubled": "^^^\"a\\\\\\^^^\"b^^^\"", "cost": 18 },
+    { "name": "a\\\\\"b", "expected": "^\"a\\\\\\\\\\^\"b^\"", "doubled": "^^^\"a\\\\\\\\\\^^^\"b^^^\"", "cost": 20 },
+    { "name": "\\", "expected": "^\"\\\\^\"", "doubled": "^^^\"\\\\^^^\"", "cost": 11 },
+    { "name": "a\\b", "expected": "^\"a\\b^\"", "doubled": "^^^\"a\\b^^^\"", "cost": 12 },
+    {
+      "name": "C:\\Program Files\\x\\",
+      "expected": "^\"C:\\Program^ Files\\x\\\\^\"",
+      "doubled": "^^^\"C:\\Program^^^ Files\\x\\\\^^^\"",
+      "cost": 32
+    },
+    { "name": "a\\\n", "expected": "^\"a\\\n^\"", "doubled": "^^^\"a\\\n^^^\"", "cost": 12 },
+    { "name": "a&b", "expected": "^\"a^&b^\"", "doubled": "^^^\"a^^^&b^^^\"", "cost": 15 },
+    { "name": "a|b", "expected": "^\"a^|b^\"", "doubled": "^^^\"a^^^|b^^^\"", "cost": 15 },
+    { "name": "a<b>c", "expected": "^\"a^<b^>c^\"", "doubled": "^^^\"a^^^<b^^^>c^^^\"", "cost": 20 },
+    { "name": "a^b", "expected": "^\"a^^b^\"", "doubled": "^^^\"a^^^^b^^^\"", "cost": 15 },
+    { "name": "(a)", "expected": "^\"^(a^)^\"", "doubled": "^^^\"^^^(a^^^)^^^\"", "cost": 18 },
+    { "name": "a;b,c", "expected": "^\"a^;b^,c^\"", "doubled": "^^^\"a^^^;b^^^,c^^^\"", "cost": 20 },
+    { "name": "%PATH%", "expected": "^\"^%PATH^%^\"", "doubled": "^^^\"^^^%PATH^^^%^^^\"", "cost": 21 },
+    { "name": "a%b", "expected": "^\"a^%b^\"", "doubled": "^^^\"a^^^%b^^^\"", "cost": 15 },
+    { "name": "wow!", "expected": "^\"wow^!^\"", "doubled": "^^^\"wow^^^!^^^\"", "cost": 16 },
+    { "name": "`x`", "expected": "^\"^`x^`^\"", "doubled": "^^^\"^^^`x^^^`^^^\"", "cost": 18 },
+    { "name": "a*b?", "expected": "^\"a^*b^?^\"", "doubled": "^^^\"a^^^*b^^^?^^^\"", "cost": 19 },
+    { "name": "[slug]", "expected": "^\"^[slug^]^\"", "doubled": "^^^\"^^^[slug^^^]^^^\"", "cost": 21 },
+    { "name": "$HOME", "expected": "^\"$HOME^\"", "doubled": "^^^\"$HOME^^^\"", "cost": 14 },
+    { "name": "it's", "expected": "^\"it's^\"", "doubled": "^^^\"it's^^^\"", "cost": 13 },
+    { "name": "--reporter=json", "expected": "^\"--reporter=json^\"", "doubled": "^^^\"--reporter=json^^^\"", "cost": 24 },
+    {
+      "name": "-p:Include=\"[Calc]*\"",
+      "expected": "^\"-p:Include=\\^\"^[Calc^]^*\\^\"^\"",
+      "doubled": "^^^\"-p:Include=\\^^^\"^^^[Calc^^^]^^^*\\^^^\"^^^\"",
+      "cost": 46
+    },
+    { "name": "café.js", "expected": "^\"café.js^\"", "doubled": "^^^\"café.js^^^\"", "cost": 16 },
+    { "name": "内部", "expected": "^\"内部^\"", "doubled": "^^^\"内部^^^\"", "cost": 11 },
+    { "name": "a\tb", "expected": "^\"a\tb^\"", "doubled": "^^^\"a\tb^^^\"", "cost": 12 },
+    { "name": "a\nb", "expected": "^\"a\nb^\"", "doubled": "^^^\"a\nb^^^\"", "cost": 12 },
+    { "name": "a\n", "expected": "^\"a\n^\"", "doubled": "^^^\"a\n^^^\"", "cost": 11 },
+    { "name": "~/x", "expected": "^\"~/x^\"", "doubled": "^^^\"~/x^^^\"", "cost": 12 },
+    { "name": "a@b", "expected": "^\"a@b^\"", "doubled": "^^^\"a@b^^^\"", "cost": 12 },
+    { "name": "a%+=:,./-_b", "expected": "^\"a^%+=:^,./-_b^\"", "doubled": "^^^\"a^^^%+=:^^^,./-_b^^^\"", "cost": 26 },
+    {
+      "name": "src/[id]/page (1).test.ts",
+      "expected": "^\"src/^[id^]/page^ ^(1^).test.ts^\"",
+      "doubled": "^^^\"src/^^^[id^^^]/page^^^ ^^^(1^^^).test.ts^^^\"",
+      "cost": 49
+    }
+  ],
+  "cmdCommandLine": [
+    {
+      "name": "node_modules/.bin/jest.cmd --coverage a b",
+      "command": "node_modules/.bin/jest.cmd",
+      "args": ["--coverage", "a b"],
+      "expected": "node_modules\\.bin\\jest.cmd ^^^\"--coverage^^^\" ^^^\"a^^^ b^^^\""
+    },
+    {
+      "name": "node_modules\\.bin\\vitest.CMD a&b",
+      "command": "node_modules\\.bin\\vitest.CMD",
+      "args": ["a&b"],
+      "expected": "node_modules\\.bin\\vitest.CMD ^^^\"a^^^&b^^^\""
+    },
+    {
+      "name": "..\\node_modules\\.bin\\jest.cmd a\"b",
+      "command": "..\\node_modules\\.bin\\jest.cmd",
+      "args": ["a\"b"],
+      "expected": "..\\node_modules\\.bin\\jest.cmd ^^^\"a\\^^^\"b^^^\""
+    },
+    {
+      "name": "C:/w/node_modules/.bin/c8.cmd %A% ",
+      "command": "C:/w/node_modules/.bin/c8.cmd",
+      "args": ["%A%", ""],
+      "expected": "C:\\w\\node_modules\\.bin\\c8.cmd ^^^\"^^^%A^^^%^^^\" ^^^\"^^^\""
+    },
+    {
+      "name": "node_modules/.bin/sub/x.cmd a b",
+      "command": "node_modules/.bin/sub/x.cmd",
+      "args": ["a b"],
+      "expected": "node_modules\\.bin\\sub\\x.cmd ^\"a^ b^\""
+    },
+    {
+      "name": "node_modules/.bin/jest a b",
+      "command": "node_modules/.bin/jest",
+      "args": ["a b"],
+      "expected": "node_modules\\.bin\\jest ^\"a^ b^\""
+    },
+    {
+      "name": "C:/Program Files/nodejs/npm.cmd test",
+      "command": "C:/Program Files/nodejs/npm.cmd",
+      "args": ["test"],
+      "expected": "C:\\Program^ Files\\nodejs\\npm.cmd ^\"test^\""
+    },
+    {
+      "name": "C:\\Program Files (x86)\\t&t\\run.bat x y z",
+      "command": "C:\\Program Files (x86)\\t&t\\run.bat",
+      "args": ["x", "y z"],
+      "expected": "C:\\Program^ Files^ ^(x86^)\\t^&t\\run.bat ^\"x^\" ^\"y^ z^\""
+    },
+    { "name": "yarn jest x&y", "command": "yarn", "args": ["jest", "x&y"], "expected": "yarn ^\"jest^\" ^\"x^&y^\"" },
+    {
+      "name": "npm run test:unit -- --coverageDirectory=C:\\my tmp\\ --ci",
+      "command": "npm",
+      "args": ["run", "test:unit", "--", "--coverageDirectory=C:\\my tmp\\", "--ci"],
+      "expected": "npm ^\"run^\" ^\"test:unit^\" ^\"--^\" ^\"--coverageDirectory=C:\\my^ tmp\\\\^\" ^\"--ci^\""
+    },
+    {
+      "name": "npx --no-install jest ^a$",
+      "command": "npx",
+      "args": ["--no-install", "jest", "^a$"],
+      "expected": "npx ^\"--no-install^\" ^\"jest^\" ^\"^^a$^\""
+    },
+    { "name": "./jest.cmd", "command": "./jest.cmd", "args": [], "expected": ".\\jest.cmd" },
+    { "name": ".\\tools/run.bat x", "command": ".\\tools/run.bat", "args": ["x"], "expected": ".\\tools\\run.bat ^\"x^\"" },
+    {
+      "name": "./node_modules/.bin/jest.cmd",
+      "command": "./node_modules/.bin/jest.cmd",
+      "args": [],
+      "expected": ".\\node_modules\\.bin\\jest.cmd"
+    },
+    { "name": "../up.cmd", "command": "../up.cmd", "args": [], "expected": "..\\up.cmd" },
+    { "name": "./.tools.cmd", "command": "./.tools.cmd", "args": [], "expected": ".\\.tools.cmd" },
+    { "name": "./../up.cmd", "command": "./../up.cmd", "args": [], "expected": "..\\up.cmd" },
+    { "name": "./a/../b.cmd", "command": "./a/../b.cmd", "args": [], "expected": ".\\b.cmd" },
+    { "name": ".cmd", "command": ".cmd", "args": [], "expected": ".cmd" },
+    { "name": "a/../b.cmd", "command": "a/../b.cmd", "args": [], "expected": "b.cmd" },
+    { "name": "a//b/./c.cmd", "command": "a//b/./c.cmd", "args": [], "expected": "a\\b\\c.cmd" },
+    { "name": "C:/x/./y/../z.bat ", "command": "C:/x/./y/../z.bat", "args": [""], "expected": "C:\\x\\z.bat ^\"^\"" },
+    {
+      "name": "//server/share/a/../x.cmd 1",
+      "command": "//server/share/a/../x.cmd",
+      "args": ["1"],
+      "expected": "\\\\server\\share\\x.cmd ^\"1^\""
+    },
+    { "name": "tools/", "command": "tools/", "args": [], "expected": "tools\\" }
+  ],
+  "shellQuote": [
+    { "name": "", "expected": "''", "windows": "\"\"" },
+    { "name": "plain", "expected": "plain", "windows": "plain" },
+    { "name": "a b", "expected": "'a b'", "windows": "\"a b\"" },
+    { "name": "c\"d", "expected": "'c\"d'", "windows": "\"c\"\"d\"" },
+    { "name": "\"", "expected": "'\"'", "windows": "\"\"\"\"" },
+    { "name": "\"\"", "expected": "'\"\"'", "windows": "\"\"\"\"\"\"" },
+    { "name": "x\\", "expected": "'x\\'", "windows": "\"x\\\"" },
+    { "name": "x\\\\", "expected": "'x\\\\'", "windows": "\"x\\\\\"" },
+    { "name": "a\\\"b", "expected": "'a\\\"b'", "windows": "\"a\\\"\"b\"" },
+    { "name": "a\\\\\"b", "expected": "'a\\\\\"b'", "windows": "\"a\\\\\"\"b\"" },
+    { "name": "\\", "expected": "'\\'", "windows": "\"\\\"" },
+    { "name": "a\\b", "expected": "'a\\b'", "windows": "\"a\\b\"" },
+    { "name": "C:\\Program Files\\x\\", "expected": "'C:\\Program Files\\x\\'", "windows": "\"C:\\Program Files\\x\\\"" },
+    { "name": "a\\\n", "expected": "'a\\\n'", "windows": "\"a\\\n\"" },
+    { "name": "a&b", "expected": "'a&b'", "windows": "\"a&b\"" },
+    { "name": "a|b", "expected": "'a|b'", "windows": "\"a|b\"" },
+    { "name": "a<b>c", "expected": "'a<b>c'", "windows": "\"a<b>c\"" },
+    { "name": "a^b", "expected": "'a^b'", "windows": "\"a^b\"" },
+    { "name": "(a)", "expected": "'(a)'", "windows": "\"(a)\"" },
+    { "name": "a;b,c", "expected": "'a;b,c'", "windows": "\"a;b,c\"" },
+    { "name": "%PATH%", "expected": "%PATH%", "windows": "\"%PATH%\"" },
+    { "name": "a%b", "expected": "a%b", "windows": "\"a%b\"" },
+    { "name": "wow!", "expected": "'wow!'", "windows": "\"wow!\"" },
+    { "name": "`x`", "expected": "'`x`'", "windows": "\"`x`\"" },
+    { "name": "a*b?", "expected": "'a*b?'", "windows": "\"a*b?\"" },
+    { "name": "[slug]", "expected": "'[slug]'", "windows": "\"[slug]\"" },
+    { "name": "$HOME", "expected": "'$HOME'", "windows": "\"$HOME\"" },
+    { "name": "it's", "expected": "'it'\\''s'", "windows": "\"it's\"" },
+    { "name": "--reporter=json", "expected": "--reporter=json", "windows": "--reporter=json" },
+    { "name": "-p:Include=\"[Calc]*\"", "expected": "'-p:Include=\"[Calc]*\"'", "windows": "\"-p:Include=\"\"[Calc]*\"\"\"" },
+    { "name": "café.js", "expected": "'café.js'", "windows": "\"café.js\"" },
+    { "name": "内部", "expected": "'内部'", "windows": "\"内部\"" },
+    { "name": "a\tb", "expected": "'a\tb'", "windows": "\"a\tb\"" },
+    { "name": "a\nb", "expected": "'a\nb'", "windows": "\"a\nb\"" },
+    { "name": "a\n", "expected": "'a\n'", "windows": "\"a\n\"" },
+    { "name": "~/x", "expected": "'~/x'", "windows": "\"~/x\"" },
+    { "name": "a@b", "expected": "a@b", "windows": "a@b" },
+    { "name": "a%+=:,./-_b", "expected": "a%+=:,./-_b", "windows": "\"a%+=:,./-_b\"" },
+    { "name": "src/[id]/page (1).test.ts", "expected": "'src/[id]/page (1).test.ts'", "windows": "\"src/[id]/page (1).test.ts\"" }
+  ],
+  "splitByCost": [
+    { "name": "everything fits", "items": ["a.ts", "b.ts", "c.ts"], "base": 10, "limit": 100, "expected": [["a.ts", "b.ts", "c.ts"]] },
+    {
+      "name": "exactly at the limit",
+      "items": ["aaaa", "bbbb", "cccc"],
+      "base": 10,
+      "limit": 32,
+      "expected": [["aaaa"], ["bbbb"], ["cccc"]]
+    },
+    {
+      "name": "one over the limit",
+      "items": ["aaaa", "bbbb", "cccc"],
+      "base": 10,
+      "limit": 31,
+      "expected": [["aaaa"], ["bbbb"], ["cccc"]]
+    },
+    {
+      "name": "quoting counts",
+      "items": ["a b", "a&b", "(x)", "plain", "\"q\""],
+      "base": 0,
+      "limit": 40,
+      "expected": [["a b", "a&b"], ["(x)", "plain"], ["\"q\""]]
+    },
+    {
+      "name": "an item too long for the limit is alone",
+      "items": ["a", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "b", "c"],
+      "base": 5,
+      "limit": 40,
+      "expected": [["a"], ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"], ["b", "c"]]
+    },
+    { "name": "a base over the limit leaves one item in each", "items": ["a", "b"], "base": 50, "limit": 40, "expected": [["a"], ["b"]] },
+    { "name": "nothing", "items": [], "base": 5, "limit": 40, "expected": [] }
+  ]
+}
