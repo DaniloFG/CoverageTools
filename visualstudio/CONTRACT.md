@@ -317,7 +317,7 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 | File | | What it does |
 |---|---|---|
 | `Editor/CoverageFormats.cs` | names of the formats frozen | The three colours, in Fonts and Colors; users keep theirs under these names |
-| `Editor/LineMarks.cs` | free | The marks of one document, which move with what is typed and go away in a line that was changed |
+| `Editor/LineMarks.cs` | free | The marks of one document, which go where their lines go. A line that is deleted loses its mark; one that is edited keeps it, as in VS Code and as in a file newer than the run |
 | `Editor/CoverageMarginProvider.cs`, `Editor/CoverageMargin.cs` | free | The strip beside the lines, and its tooltip |
 | `Editor/CoverageBackground.cs` | free | The background of the lines, when the option asks for it |
 | `Editor/UncoveredLineNavigator.cs` | free | To the next and the previous line that is not covered |

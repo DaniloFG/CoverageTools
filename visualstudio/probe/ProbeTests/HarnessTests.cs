@@ -31,6 +31,23 @@ public sealed class HarnessTests(ProbeFixture fixture)
         Assert.True(app.Dte(dte => dte.Solution.IsOpen, TimeSpan.FromSeconds(30)));
     }
 
+    /// <summary>What opens by itself has done so in the first two minutes every time: the tip and the chat of Copilot, the news, the page for an account.</summary>
+    [Fact]
+    public void NothingOpensByItself() => app.Check(() =>
+    {
+        using var devenv = Process.GetProcessById(app.ProcessId);
+        while (DateTime.Now - devenv.StartTime < TimeSpan.FromMinutes(4))
+        {
+            Assert.True(app.Windows().Single(window => window.Handle == app.MainWindow).IsEnabled, "Something has blocked the main window.");
+            System.Threading.Thread.Sleep(500);
+        }
+
+        var open = app.Dte(dte => dte.Windows.Cast<EnvDTE.Window>().Where(window => window.Visible).Select(window => window.Caption).ToArray());
+        HarnessLog.Write($"    visible: {string.Join(", ", open)}");
+        Assert.DoesNotContain(open, caption => caption.Contains("Copilot") || caption.Contains("What's"));
+        app.Screenshot("after-four-minutes");
+    });
+
     [Fact]
     public void WhatIsOpenIsWrittenDown() => app.Check(() =>
     {
