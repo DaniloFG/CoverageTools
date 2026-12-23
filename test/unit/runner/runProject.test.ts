@@ -8,6 +8,7 @@ import { runProject, type RunDeps } from '../../../src/runner/runProject';
 import { DEFAULT_SETTINGS } from '../../../src/settings';
 import { CoverageStore } from '../../../src/store';
 import type { ParserClient } from '../../../src/worker/client';
+import { FileBuilder } from '../../../src/model';
 import { file, lines } from '../helpers';
 
 const NODE = process.execPath;
@@ -422,4 +423,17 @@ test('a partial plan with unionReports loads every report it wrote', async () =>
   const outcome = await runProject(project, partial(), deps(), live());
   expect(outcome.status).toBe('ok');
   expect(store.merged().map(e => e.path)).toEqual([srcA, srcB]);
+});
+
+test('a full plan with unionReports joins its reports and replaces the project with them, without another format', async () => {
+  store.replace(project.key, [new FileBuilder('/old.js').build()]);
+  const script = 'const fs = require("fs"); const [dir, a] = process.argv.slice(1);'
+    + 'for (const [n, hits] of [["1", [1, 0]], ["2", [0, 1]]]) { fs.mkdirSync(dir + "/" + n);'
+    + ' fs.writeFileSync(dir + "/" + n + "/coverage.cobertura.xml", `<coverage><packages><package name="P"><classes><class filename="${a}"><lines><line number="1" hits="${hits[0]}"/><line number="2" hits="${hits[1]}"/><line number="3" hits="0"/></lines></class></classes></package></packages></coverage>`); }'
+    + 'fs.writeFileSync(dir + "/lcov.info", "SF:" + a + "\\nDA:3,9\\nend_of_record\\n");';
+  planFor = ctx => ({
+    steps: [{ command: NODE, args: ['-e', script, ctx.tmpDir, srcA], cwd: root }], reportSearchDir: ctx.tmpDir, hint: '', unionReports: true,
+  });
+  expect((await runProject(project, { kind: 'full' }, deps(), live())).status).toBe('ok');
+  expect(store.merged().map(e => [e.path, e.summary.statements])).toEqual([[srcA, { covered: 2, total: 3 }]]);
 });

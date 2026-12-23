@@ -10,7 +10,7 @@ import { createRealDeps, linesOf, nodeFsReader, sampleDir, type RealDeps } from 
 const SAMPLES = ['node-mocha', 'node-mocha-ts', 'node-test', 'node-nyc'];
 
 /**
- * c8 reports one statement per source line. In calc.js `add` is lines 1-3 and `divide` lines 5-10.
+ * c8 and Node report one statement per source line. In calc.js `add` is lines 1-3 and `divide` lines 5-10.
  * In calc.ts the same, but line 5 (`export function divide…`) reads covered: V8's range for `divide`
  * starts after `export `, so the line is not wholly inside the uncovered range.
  */
@@ -49,12 +49,14 @@ function filesOf(sample: string): string[] {
 
 test.each(['node-mocha', 'node-mocha-ts', 'node-test'])('%s: full run covers add and not divide', async (sample) => {
   await runFull(sample);
-  expect(real.output.join('')).toContain(`> node ${real.deps.c8Bin} --reporter=json`);
+  const native = sample === 'node-test';
+  expect(real.output.join('')).toContain(native ? '> node --test --experimental-test-coverage ' : `> node ${real.deps.c8Bin} --reporter=json`);
   const { file, covered, uncovered } = EXPECTED[sample];
   const abs = path.join(sampleDir(sample), file);
-  // Exactly the source: node-mocha also runs src/calc.spec.js and spec/add.spec.js, which c8's own
-  // defaults would report as source.
-  expect(filesOf(sample)).toEqual([abs]);
+  // The files the tool itself reports: c8 counts spec files outside its default excludes, and Node (before 24) test files.
+  const files = filesOf(sample).map(p => path.relative(sampleDir(sample), p).split(path.sep).join('/'));
+  if (native) expect(files.filter(f => !f.startsWith('test/'))).toEqual([file]);
+  else expect(files).toEqual(sample === 'node-mocha' ? ['spec/add.spec.js', 'src/calc.js', 'src/calc.spec.js'] : [file]);
   const byLine = new Map(linesOf(real.store, abs));
   for (const line of covered) expect(byLine.get(line), `line ${line}`).toBeGreaterThan(0);
   for (const line of uncovered) expect(byLine.get(line), `line ${line}`).toBe(0);
@@ -68,18 +70,19 @@ test('node-mocha-ts reports the .ts source file, not transpiled output', async (
   expect(linesOf(real.store, ts).map(([line]) => line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
   // The real functions are found at their .ts positions. esbuild's CommonJS helpers (`__export`,
-  // `__toCommonJS`, ...) have no source mapping and c8 puts them at 1:0; the Istanbul parser drops them by
-  // name. What remains is a c8 limitation recorded in the design's section 6: the getters `__export`
-  // defines (`get`, and one per export) also land at 1:0 — the getter `add` merges with the real `add`
-  // (same name and line), the getter `divide` stays as an extra uncovered declaration — and so do the
+  // `__toCommonJS`, ...) have no source mapping and c8 puts them at 1:0; the Istanbul parser counts them, as c8
+  // does, but gives them no place (line 0). What remains is a c8 limitation recorded in the design's section 6: the getters `__export`
+  // defines (`get`, and one per export) also land at 1:0 — the getter `add` next to the real `add`,
+  // the getter `divide` stays as an extra uncovered declaration — and so do the
   // branches of the helpers.
   const entry = real.store.merged().find(e => e.path === ts);
   const file = unionFiles(entry?.parts ?? []);
   const declarations: Array<[string, number, number, number]> = [];
   for (let i = 0; i < file.declarations.length; i += 6) {
+    if (file.declarations[i] === 0) continue;
     declarations.push([file.names[file.declarations[i + 5]], file.declarations[i], file.declarations[i + 1], file.declarations[i + 4]]);
   }
-  expect(declarations).toEqual([['add', 1, 0, 2], ['divide', 1, 0, 0], ['divide', 5, 7, 0], ['get', 1, 0, 1]]);
+  expect(declarations).toEqual([['add', 1, 0, 1], ['add', 1, 7, 1], ['divide', 1, 0, 0], ['divide', 5, 7, 0], ['get', 1, 0, 1]]);
   // Branches as [line, col]: add's body at 1:7 and divide's at 5:16 are real; the 9 at 1:0 are the helpers'.
   const branches: string[] = [];
   for (let i = 0; i < file.branches.length; i += 4) branches.push(`${file.branches[i]}:${file.branches[i + 1]}`);

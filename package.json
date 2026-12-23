@@ -108,6 +108,9 @@
         }
       ]
     },
+    "configurationDefaults": {
+      "testing.displayedCoveragePercent": "statement"
+    },
     "configuration": {
       "title": "Coverage Tools",
       "properties": {

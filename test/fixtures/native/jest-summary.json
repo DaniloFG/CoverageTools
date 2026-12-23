@@ -1,0 +1,4 @@
+{"total": {"lines":{"total":13,"covered":10,"skipped":0,"pct":76.92},"statements":{"total":28,"covered":19,"skipped":0,"pct":67.85},"functions":{"total":16,"covered":11,"skipped":0,"pct":68.75},"branches":{"total":19,"covered":10,"skipped":0,"pct":52.63},"branchesTrue":{"total":0,"covered":0,"skipped":0,"pct":"Unknown"}}
+,"/w/src/m.js": {"lines":{"total":11,"covered":9,"skipped":0,"pct":81.81},"functions":{"total":15,"covered":11,"skipped":0,"pct":73.33},"statements":{"total":26,"covered":18,"skipped":0,"pct":69.23},"branches":{"total":17,"covered":10,"skipped":0,"pct":58.82}}
+,"/w/src/unused.js": {"lines":{"total":2,"covered":1,"skipped":0,"pct":50},"functions":{"total":1,"covered":0,"skipped":0,"pct":0},"statements":{"total":2,"covered":1,"skipped":0,"pct":50},"branches":{"total":2,"covered":0,"skipped":0,"pct":0}}
+}

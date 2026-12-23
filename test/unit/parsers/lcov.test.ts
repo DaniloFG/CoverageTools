@@ -94,9 +94,9 @@ test('a file with no end_of_record at the end still yields its record', () => {
   expect(decls(r.files[1])).toEqual([['f', 1, 1]]);
 });
 
-test('records for files that do not exist are dropped and counted', () => {
+test('a file that does not exist stays in the totals, and is counted in dropped', () => {
   const r = parseLcov('SF:src/gone.js\nDA:1,1\nend_of_record\nSF:src/gone.js\nDA:2,1\nend_of_record\n' + SAMPLE, ctx);
-  expect(r.files.map(f => f.path)).toEqual(['/w/src/a.js']);
+  expect(r.files.map(f => f.path)).toEqual(['/w/src/a.js', '/w/src/gone.js']);
   expect(r.dropped).toBe(1);
 });
 

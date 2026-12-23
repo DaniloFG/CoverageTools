@@ -1,15 +1,15 @@
 import { expect, test } from 'vitest';
 import { EOL, FileBuilder, summarize } from '../../src/model';
 
-test('builder sorts records, sums duplicates and summarizes', () => {
+test('builder sorts records, keeps equal ones apart and summarizes', () => {
   const b = new FileBuilder('/w/a.ts');
   b.addLine(3, 0); b.addLine(1, 2); b.addLine(1, 1);
   b.addBranch(1, 0, 0, 1); b.addBranch(1, 0, 1, 0);
   b.addDeclaration('f', 1, 0, 0, 0, 3);
   const f = b.build();
-  expect(Array.from(f.statements)).toEqual([1, 0, 0, 0, 3, 3, 0, 0, 0, 0]);
+  expect(Array.from(f.statements)).toEqual([1, 0, 0, 0, 2, 1, 0, 0, 0, 1, 3, 0, 0, 0, 0]);
   expect(summarize(f)).toEqual({
-    statements: { covered: 1, total: 2 }, branches: { covered: 1, total: 2 }, declarations: { covered: 1, total: 1 },
+    statements: { covered: 2, total: 3 }, branches: { covered: 1, total: 2 }, declarations: { covered: 1, total: 1 },
   });
 });
 
@@ -32,13 +32,13 @@ test('statements sort by start line, start col, end line, end col', () => {
   ]);
 });
 
-test('branches sort by line, col and arm and sum duplicates', () => {
+test('branches sort by line, col and arm, equal ones in the order added', () => {
   const b = new FileBuilder('/w/a.ts');
   b.addBranch(5, 0, 1, 1); b.addBranch(2, 3, 0, 0); b.addBranch(5, 0, 0, 2); b.addBranch(5, 0, 1, 4);
-  expect(Array.from(b.build().branches)).toEqual([2, 3, 0, 0, 5, 0, 0, 2, 5, 0, 1, 5]);
+  expect(Array.from(b.build().branches)).toEqual([2, 3, 0, 0, 5, 0, 0, 2, 5, 0, 1, 1, 5, 0, 1, 4]);
 });
 
-test('declarations sort by name then start line and sum duplicates', () => {
+test('declarations sort by name then start line, equal ones in the order added', () => {
   const b = new FileBuilder('/w/a.ts');
   b.addDeclaration('zeta', 1, 0, 2, 1, 1);
   b.addDeclaration('alpha', 9, 2, 10, 1, 0);
@@ -49,9 +49,10 @@ test('declarations sort by name then start line and sum duplicates', () => {
   expect(Array.from(f.declarations)).toEqual([
     3, 0, 4, 1, 2, 0,
     9, 2, 10, 1, 0, 0,
-    1, 0, 2, 1, 7, 1,
+    1, 0, 2, 1, 1, 1,
+    1, 0, 2, 1, 6, 1,
   ]);
-  expect(summarize(f).declarations).toEqual({ covered: 2, total: 3 });
+  expect(summarize(f).declarations).toEqual({ covered: 3, total: 4 });
 });
 
 test('an empty builder yields empty arrays and zero totals', () => {
@@ -63,15 +64,15 @@ test('an empty builder yields empty arrays and zero totals', () => {
   });
 });
 
-test('coordinates are truncated before storing, so 3 and 3.7 are one record', () => {
+test('coordinates are truncated before storing, so 3 and 3.7 are the same place', () => {
   const b = new FileBuilder('/w/a.ts');
   b.addLine(3, 1); b.addLine(3.7, 2);
   b.addBranch(2, 1.5, 0, 1); b.addBranch(2, 1, 0.2, 4);
   b.addDeclaration('f', 3.7, 0, 4, 1, 1); b.addDeclaration('f', 3, 0.9, 4, 1, 2);
   const f = b.build();
-  expect(Array.from(f.statements)).toEqual([3, 0, 0, 0, 3]);
-  expect(Array.from(f.branches)).toEqual([2, 1, 0, 5]);
-  expect(Array.from(f.declarations)).toEqual([3, 0, 4, 1, 3, 0]);
+  expect(Array.from(f.statements)).toEqual([3, 0, 0, 0, 1, 3, 0, 0, 0, 2]);
+  expect(Array.from(f.branches)).toEqual([2, 1, 0, 1, 2, 1, 0, 4]);
+  expect(Array.from(f.declarations)).toEqual([3, 0, 4, 1, 1, 0, 3, 0, 4, 1, 2, 0]);
 });
 
 test('non-finite or negative coordinates become 0 and keep the output sorted', () => {
@@ -80,7 +81,9 @@ test('non-finite or negative coordinates become 0 and keep the output sorted', (
   b.addStatement(1, NaN, 1, 0x1ffffffff, 6);
   b.addBranch(NaN, 0, 0, 1); b.addBranch(1, 0, 0, 1);
   expect(Array.from(b.build().statements)).toEqual([
-    0, 0, 0, 0, 11,
+    0, 0, 0, 0, 2,
+    0, 0, 0, 0, 4,
+    0, 0, 0, 0, 5,
     1, 0, 1, EOL, 6,
     2, 0, 0, 0, 3,
     5, 0, 0, 0, 1,

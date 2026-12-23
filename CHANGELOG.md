@@ -27,6 +27,22 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Done
 
+- Coverage counts are now exactly the ones your test tool reports, for .NET
+  and Node:
+  - .NET code made by source generators is no longer left out of the totals,
+    and lines shared by several methods or classes (lambdas, properties,
+    records) are counted as coverlet and Microsoft's collector count them.
+  - `node --test` runs with Node's own coverage instead of c8 (Node 20.11 or
+    later).
+  - Functions with the same name on one line are no longer counted as one.
+  - c8 uses its own defaults or the project's configuration instead of an
+    exclude list of the extension.
+  - A VSTest project with several target frameworks combines all its reports.
+- The Test Coverage view and the status bar show the statement (line)
+  percentage, which is the one the tools print, instead of VS Code's mix of
+  statements, branches and functions. Set `testing.displayedCoveragePercent`
+  to choose another.
+- The status bar tooltip shows the covered and total counts of each project.
 - `Run Coverage...` lists the test projects of the workspace and runs the
   ones you tick, so a workspace with many projects no longer has to run all
   of them. Nothing is ticked the first time; afterwards the projects run last

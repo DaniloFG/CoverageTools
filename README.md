@@ -53,8 +53,10 @@ TEST COVERAGE
 - **Stays out of your way.** Built to be very light: it does nothing at
   startup, nothing while idle, and reads reports off the main extension
   thread. See [Lightweight by design](#lightweight-by-design).
-- **Shows the same number as VS Code.** The status bar total is the
-  percentage the Test Coverage view shows for the root of its tree.
+- **Shows your tool's own numbers.** The covered and total counts are the ones
+  the test tool reports: `dotnet test` with coverlet or Microsoft's collector,
+  `node --test`, Jest, Vitest, c8. See
+  [The same numbers as your tools](#the-same-numbers-as-your-tools).
 - **Stays until you replace it.** Coverage remains displayed until a new
   coverage run updates it or VS Code restarts. Nothing is saved between
   sessions.
@@ -70,7 +72,8 @@ a `test` script, or a particular coverage package.
 | .NET (C#) | Microsoft.Testing.Platform test projects (MSTest, NUnit, xUnit v3, TUnit) | `dotnet run` of the test project with `--coverage` | Yes, by test class (xUnit v2 on the platform: whole project only) |
 | Node | Jest | the `test` script if it runs Jest, otherwise Jest directly, with coverage on | Yes |
 | Node | Vitest | the `test` script if it runs Vitest, otherwise Vitest directly, with coverage on | Yes |
-| Node | Anything else (Mocha, AVA, `node --test`, Jasmine, tap, …) | the `test` script wrapped in a bundled [c8](https://github.com/bcoe/c8) | No, whole project only |
+| Node | `node --test` | the `test` script with Node's own coverage on (`--experimental-test-coverage`); under the bundled c8 before Node 20.11 | No, whole project only |
+| Node | Anything else (Mocha, AVA, Jasmine, tap, …) | the `test` script wrapped in a bundled [c8](https://github.com/bcoe/c8) | No, whole project only |
 | Python | pytest or `unittest` | pytest-cov if installed, otherwise coverage.py | Yes |
 
 Single projects and monorepos both work without configuration. When test
@@ -166,9 +169,38 @@ project). `npm run screenshots` takes them again.
 
 A status bar item shows the accumulated total and whether a run is in
 progress. The total is computed exactly as the Test Coverage view computes the
-percentage of a row (statements, branches and functions together, or what
-`testing.displayedCoveragePercent` selects), with the same two decimals. Its
-tooltip lists the total of each project.
+percentage of a row, with the same two decimals. Its tooltip lists the total
+of each project with its counts (`128/223 statements/lines, 39/84 branches,
+20/28 functions`), to compare with what the tool printed.
+
+## The same numbers as your tools
+
+The counts come from the report of your own test tool, and nothing is added,
+merged or left out on the way. An end-to-end test runs each tool by hand and
+through the extension and requires equal counts.
+
+| Tool | The percentage shown is its | Also counted |
+|------|-----------------------------|--------------|
+| `dotnet test` with coverlet | Line | Branch, Method |
+| `dotnet test` or a test application with Microsoft's code coverage | Line | Branch, methods listed in the report |
+| `node --test` | line % | branch %, funcs % |
+| Jest, Vitest, c8, nyc (JSON report) | % Stmts | % Branch, % Funcs |
+| Any tool that writes LCOV | Lines | Branches, Functions |
+
+- **One metric, not a mix.** VS Code by default adds statements, branches and
+  functions into one percentage, which no tool prints. The extension changes
+  that default to the statement (line) percentage. If you set
+  `testing.displayedCoveragePercent` yourself, your value wins.
+- **Generated code counts** when the tool counts it (for example the code of a
+  .NET source generator). Such files are listed although they are not on disk,
+  so they cannot be opened. To leave them out, exclude them in the tool, and
+  both numbers change together.
+- **Rounding.** VS Code rounds to two decimals; coverlet and Istanbul cut
+  (57.399% reads 57.40% in VS Code and 57.39% in coverlet). The counts are equal.
+- **Several test projects over the same code** are combined, so a line counts
+  as covered when any of them ran it. Each project's own numbers are in the
+  tooltip of the status bar item. Cobertura reports say how many branches of a
+  line ran, not which, so the combined branch count can be lower than the real one.
 
 ## Sequential or parallel
 
@@ -312,11 +344,12 @@ against them:
 **Node**
 
 - **Node tools other than Jest and Vitest** run as a whole project only.
-- **TypeScript run through tsx or ts-node under c8** shows a few extra
+- **TypeScript run through tsx or ts-node under c8** counts a few extra
   functions and branches on line 1, and marks the `export function` line of a
   function that never ran as covered.
-- **c8's exclude list.** The exclude list the extension passes to c8 replaces
-  a project's own c8 or nyc `exclude` setting.
+- **What c8 leaves out** is c8's own choice: its defaults, or the project's c8
+  or nyc configuration. By default it counts spec files that are not in a
+  `test` or `__tests__` folder; exclude them in `.c8rc.json` if you do not want them.
 - **Very large selections on Windows.** Running a folder with a great many
   test files at once can exceed the Windows command-line length limit, because
   each selected test file is passed on the command line; run the whole project
@@ -335,7 +368,8 @@ against them:
   a test class in the global namespace also runs same-named classes in every
   namespace.
 - **Multi-targeted projects.** A VSTest project with several target
-  frameworks produces one report per framework, and only the newest is kept;
+  frameworks produces one report per framework, and a run from the extension
+  combines them; of a run made in the terminal only the newest is kept.
   Microsoft.Testing.Platform projects run their first target framework only.
 - **Conditional runner settings.** Runner switches (such as
   `UseMicrosoftTestingPlatformRunner`) set inside a conditional group of
@@ -360,6 +394,7 @@ against them:
 |---------|
 | Accumulated coverage in the native UI |
 | Status bar total, matching the native percentage |
+| Counts equal to those of the test tool |
 | Show Coverage and Clear Coverage |
 | Automatic detection of coverage reports (Cobertura, Istanbul JSON, LCOV, coverage.py data) |
 | Run Coverage... (choose the projects to run) |

@@ -23,7 +23,7 @@ export interface ParsedReport {
   files: FileCoverageData[];
   /** Identifies what the report covers (e.g. Cobertura package names); '' when the format has none. */
   signature: string;
-  /** Number of distinct files whose path could not be resolved to an existing file. */
+  /** Number of distinct files whose path could not be resolved to an existing file; they are in `files` unless none could. */
   dropped: number;
 }
 

@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { createRequire } from 'node:module';
-import { C8_EXCLUDES, c8BinPath, nodeGenericAdapter } from '../../../src/adapters/nodeGeneric';
+import { C8_YARN_EXCLUDES, c8BinPath, nodeGenericAdapter } from '../../../src/adapters/nodeGeneric';
+import { shellQuote } from '../../../src/adapters/nodeShared';
 import { matchesAny } from '../../../src/glob';
 import type { FsReader, PlanContext, Project } from '../../../src/adapters/types';
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/settings';
@@ -19,12 +20,13 @@ const SCHEMA_DEFAULTS = [
   `**/*{.,-}test.{${SCHEMA_EXTENSIONS}}`, '**/__tests__/**', '**/{ava,babel,nyc}.config.{js,cjs,mjs}',
   '**/jest.config.{js,cjs,mjs,ts}', '**/{karma,rollup,webpack}.config.js', '**/.{eslint,mocha}rc.{js,cjs}',
 ];
-/** Mocha's spec conventions and Yarn Berry's in-project package manager, which runs inside the wrapped process. */
-const EXTRA_EXCLUDES = [`**/*{.,-}spec.{${SCHEMA_EXTENSIONS}}`, 'spec{,s}/**', '.yarn/**', '.pnp.*'];
+/** Yarn Berry's in-project package manager, which runs inside the wrapped process. */
+const EXTRA_EXCLUDES = ['.yarn/**', '.pnp.*'];
 const C8_ARGS = [
   c8, '--reporter=json', `--reports-dir=${tmp}`, `--temp-directory=${path.join(tmp, 'v8')}`,
-  ...[...SCHEMA_DEFAULTS, ...EXTRA_EXCLUDES].map(g => `--exclude=${g}`),
 ];
+/** Only under Yarn: c8's own defaults apply otherwise, so that its numbers are those of `npx c8`. */
+const C8_YARN_ARGS = [...C8_ARGS, ...[...SCHEMA_DEFAULTS, ...EXTRA_EXCLUDES].map(g => `--exclude=${g}`)];
 const HINT = 'No coverage report was produced. Coverage for this project is collected with c8, which needs Node.js 18 or later.';
 const OWN_TOOL_HINT = 'The test script runs its own coverage tool but wrote no report the extension can read. Add an "lcov" or "json" reporter.';
 
@@ -32,10 +34,10 @@ function pkg(value: object): string {
   return JSON.stringify(value);
 }
 
-function ctx(fs: FsReader, settings: Partial<Settings> = {}): PlanContext {
+function ctx(fs: FsReader, settings: Partial<Settings> = {}, lcovReporter = 'undefined'): PlanContext {
   return {
     tmpDir: tmp, fs, settings: { ...DEFAULT_SETTINGS, ...settings }, c8Bin: c8,
-    probe: async () => ({ code: 0, stdout: '' }),
+    probe: async () => ({ code: 0, stdout: lcovReporter }),
   };
 }
 
@@ -90,7 +92,7 @@ test('full plan wraps the test command in the bundled c8 run by node', async () 
   });
   const yarn = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'eslint . && mocha' } }), [path.join(dir, 'yarn.lock')]: '' });
   expect((await nodeGenericAdapter.plan(yarn.project, { kind: 'full' }, ctx(yarn.fs, { nodeExtraArgs: ['--bail'] }))).steps).toEqual([
-    { command: 'node', args: [...C8_ARGS, 'yarn', 'run', 'test', '--bail'], cwd: dir },
+    { command: 'node', args: [...C8_YARN_ARGS, 'yarn', 'run', 'test', '--bail'], cwd: dir },
   ]);
   const npmExtra = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'mocha' } }) });
   expect((await nodeGenericAdapter.plan(npmExtra.project, { kind: 'full' }, ctx(npmExtra.fs, { nodeExtraArgs: ['--bail'] }))).steps[0].args)
@@ -122,7 +124,7 @@ test('a script that already calls nyc or c8 is run unwrapped and the report is s
 
 test('the lockfile search stops at project.meta.workspaceFolder', async () => {
   const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'mocha' } }), [path.resolve('/w/yarn.lock')]: '' });
-  expect((await nodeGenericAdapter.plan(project, { kind: 'full' }, ctx(fs))).steps[0].args[C8_ARGS.length]).toBe('yarn');
+  expect((await nodeGenericAdapter.plan(project, { kind: 'full' }, ctx(fs))).steps[0].args[C8_YARN_ARGS.length]).toBe('yarn');
   const bounded = { ...project, meta: { workspaceFolder: dir } };
   expect((await nodeGenericAdapter.plan(bounded, { kind: 'full' }, ctx(fs))).steps[0].args[C8_ARGS.length]).toBe('npm');
 });
@@ -130,16 +132,16 @@ test('the lockfile search stops at project.meta.workspaceFolder', async () => {
 test('the copied c8 default excludes match the installed @istanbuljs/schema', async () => {
   const require = createRequire(path.join(process.cwd(), 'node_modules', 'c8', 'package.json'));
   const installed: string[] = require('@istanbuljs/schema/default-exclude');
-  expect(C8_EXCLUDES).toEqual([...installed, ...EXTRA_EXCLUDES]);
+  expect(C8_YARN_EXCLUDES).toEqual([...installed, ...EXTRA_EXCLUDES]);
   expect(installed).toEqual(SCHEMA_DEFAULTS);
 });
 
-test('spec files and Yarn Berry files are excluded from c8 coverage', () => {
-  const excluded = (p: string) => matchesAny(p, C8_EXCLUDES);
-  for (const p of ['src/calc.spec.js', 'src/calc-spec.ts', 'spec/add.js', 'specs/a/b.js', '.yarn/releases/yarn-4.5.0.cjs', '.pnp.cjs', '.pnp.loader.mjs', 'test/a.js', 'src/a.test.js']) {
+test('Yarn Berry files are excluded from c8 coverage, and nothing c8 itself would count', () => {
+  const excluded = (p: string) => matchesAny(p, C8_YARN_EXCLUDES);
+  for (const p of ['.yarn/releases/yarn-4.5.0.cjs', '.pnp.cjs', '.pnp.loader.mjs', 'test/a.js', 'src/a.test.js']) {
     expect(excluded(p), p).toBe(true);
   }
-  for (const p of ['src/calc.js', 'src/spec.js', 'lib/inspector.js', 'src/yarn.js']) expect(excluded(p), p).toBe(false);
+  for (const p of ['src/calc.js', 'src/calc.spec.js', 'spec/add.js', 'src/spec.js', 'lib/inspector.js', 'src/yarn.js']) expect(excluded(p), p).toBe(false);
 });
 
 test('a watch-mode test script gets no steps and a hint', async () => {
@@ -175,4 +177,55 @@ test('tools that watch by default get their non-watch flag, or the watch hint wh
   const hint = (await run('karma start && node report.js')).hint;
   expect((await run('karma start && node report.js')).steps).toEqual([]);
   expect(hint).toContain('watch mode');
+});
+
+test('under Yarn, a project with its own c8 configuration keeps its excludes', async () => {
+  const lock = { [path.join(dir, 'yarn.lock')]: '' };
+  for (const files of [
+    { [pkgFile]: pkg({ scripts: { test: 'mocha' } }), [path.join(dir, '.c8rc.json')]: '{}' },
+    { [pkgFile]: pkg({ scripts: { test: 'mocha' }, c8: { exclude: ['x'] } }) },
+  ]) {
+    const { project, fs } = await projectOf({ ...files, ...lock });
+    expect((await nodeGenericAdapter.plan(project, { kind: 'full' }, ctx(fs))).steps[0].args).toEqual([...C8_ARGS, 'yarn', 'run', 'test']);
+  }
+});
+
+const LCOV = path.join(tmp, 'lcov.info');
+const NATIVE = `--experimental-test-coverage --test-reporter=lcov ${shellQuote(`--test-reporter-destination=${LCOV}`)}`;
+const DEFAULT_REPORTER = '--test-reporter=spec --test-reporter-destination=stdout';
+
+test.each([
+  ['node --test', `node --test ${NATIVE} ${DEFAULT_REPORTER}`],
+  ['node --test test/a.js', `node --test ${NATIVE} ${DEFAULT_REPORTER} test/a.js`],
+  ['cross-env A=1 node --import tsx --test "test/**/*.ts"', `cross-env A=1 node --import tsx --test ${NATIVE} ${DEFAULT_REPORTER} "test/**/*.ts"`],
+  ['tsc && node --test dist && echo ok', `tsc && node --test ${NATIVE} ${DEFAULT_REPORTER} dist && echo ok`],
+  ['node --test --test-reporter=dot', `node --test ${NATIVE} --test-reporter-destination=stdout --test-reporter=dot`],
+  ['node --test --test-reporter dot --test-reporter-destination out.txt', `node --test ${NATIVE} --test-reporter dot --test-reporter-destination out.txt`],
+])('node --test runs with the coverage of Node itself: %s', async (script, line) => {
+  const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test: script } }) });
+  const plan = await nodeGenericAdapter.plan(project, { kind: 'full' }, ctx(fs, {}, 'object'));
+  expect(plan.steps).toHaveLength(1);
+  expect(plan.steps[0]).toMatchObject({ command: line, args: [], cwd: dir, shell: true });
+  expect(plan.steps[0].env?.PATH?.startsWith(path.join(dir, 'node_modules', '.bin') + path.delimiter)).toBe(true);
+  expect(plan.reportSearchDir).toBe(tmp);
+});
+
+test('node --test keeps the pre and post scripts, a redirection with its env, and the extra arguments', async () => {
+  const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { pretest: 'tsc', test: 'A=1 npm run unit', unit: 'node --test', postunit: 'echo' } }) });
+  const { steps } = await nodeGenericAdapter.plan(project, { kind: 'full' }, ctx(fs, { nodeExtraArgs: ['a b.js'] }, 'function'));
+  expect(steps.map(s => (s.shell ? s.command : [s.command, ...s.args].join(' ')))).toEqual([
+    'npm run pretest', `node --test ${NATIVE} ${DEFAULT_REPORTER} ${shellQuote('a b.js')}`, 'npm run postunit',
+  ]);
+  expect(steps[1].env).toMatchObject({ A: '1' });
+});
+
+test('c8 still collects when Node cannot write LCOV or the line is not one plain node --test', async () => {
+  const command = async (test: string, reporter: string) => {
+    const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test, unit: 'node --test' } }) });
+    return (await nodeGenericAdapter.plan(project, { kind: 'full' }, ctx(fs, {}, reporter))).steps[0];
+  };
+  expect((await command('node --test', 'undefined')).args[0]).toBe(c8);
+  for (const test of ['node --test a && node --test b', 'node run.js --test', 'npm run unit -- --test-only', 'tsx --test', 'mocha']) {
+    expect((await command(test, 'object')).args[0], test).toBe(c8);
+  }
 });

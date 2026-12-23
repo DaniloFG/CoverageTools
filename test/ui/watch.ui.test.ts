@@ -47,6 +47,15 @@ test('a report written to the workspace is picked up without any command', async
   await rowShows('a.js', '100.00%');
 });
 
+test('the row shows the line percentage the tool prints, not a mix with branches and functions', async () => {
+  await start();
+  // 3 of 4 lines (75%); with the branches and the function added in, VS Code's own default would show 50%.
+  const report = 'TN:\nSF:a.js\nFN:1,f\nFNDA:0,f\nFNF:1\nFNH:0\nBRDA:1,0,0,1\nBRDA:1,0,1,0\nBRDA:2,1,0,0\nBRF:3\nBRH:1\n'
+    + 'DA:1,1\nDA:2,1\nDA:3,1\nDA:4,0\nLF:4\nLH:3\nend_of_record\n';
+  await writeLoaded(join(ws, 'one', 'coverage', 'lcov.info'), report);
+  await rowShows('a.js', '75.00%');
+});
+
 test('reports from two folders accumulate; rewriting one keeps the other', async () => {
   await start();
   await writeLoaded(join(ws, 'one', 'coverage', 'lcov.info'), A_FULL);

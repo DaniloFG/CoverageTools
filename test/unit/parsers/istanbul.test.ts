@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { EOL } from '../../../src/model';
+import { EOL, summarize } from '../../../src/model';
 import { parseIstanbul } from '../../../src/parsers/istanbul';
 import { NotCoverageReportError, ReportParseError, type ParseContext } from '../../../src/parsers/types';
 import { decls } from '../helpers';
@@ -56,9 +56,9 @@ test('a null end column becomes EOL', () => {
   expect(r.files[0].declarations[3]).toBe(EOL);
 });
 
-test('the path is resolved like any report path; missing files are dropped', () => {
+test('the path is resolved like any report path; a missing file stays in the totals', () => {
   const r = parseIstanbul(read('coverage-final.json'), ctxOf(['/w/src/b.ts']));
-  expect(r.files.map(f => f.path)).toEqual(['/w/src/b.ts']);
+  expect(r.files.map(f => f.path)).toEqual(['/w/src/a.ts', '/w/src/b.ts']);
   expect(r.dropped).toBe(1);
 });
 
@@ -87,7 +87,7 @@ test('signature is the empty string', () => {
   expect(parseIstanbul(read('coverage-final.json'), ctx).signature).toBe('');
 });
 
-test("esbuild's helper functions are dropped by name only, wherever they are", () => {
+test("esbuild's helper functions are counted, as c8 does, but have no place, by name only", () => {
   const fn = (name: string, line: number, col: number) => ({ name, decl: { start: { line, column: col }, end: { line, column: col + 1 } }, loc: { start: { line, column: col }, end: { line: line + 1, column: 1 } }, line });
   const helpers = ['__export', '__toCommonJS', '__copyProps', '__name', '__defProp', '__getOwnPropDesc', '__getOwnPropNames', '__hasOwnProp'];
   const names = [...helpers, 'get', 'divide', 'add', '__exportStar_like', 'real'];
@@ -95,6 +95,18 @@ test("esbuild's helper functions are dropped by name only, wherever they are", (
   const f = Object.fromEntries(names.map((_, i) => [String(i), 1]));
   const json = JSON.stringify({ '/w/src/a.ts': { path: '/w/src/a.ts', statementMap: {}, s: {}, fnMap, f, branchMap: {}, b: {} } });
   const file = parseIstanbul(json, ctx).files[0];
-  // A real function at 1:0 is kept, whatever its position; only the fixed helper names go.
-  expect(decls(file).map(([name]) => name).sort()).toEqual(['__exportStar_like', 'add', 'divide', 'get', 'real']);
+  expect(summarize(file).declarations.total).toBe(names.length);
+  // A real function at 1:0 keeps its place; only the fixed helper names lose it.
+  expect(decls(file).filter(([, line]) => line > 0).map(([name]) => name).sort()).toEqual(['__exportStar_like', 'add', 'divide', 'get', 'real']);
+});
+
+test('functions with the same name on one line are counted one by one; counters without a position too', () => {
+  const at = (column: number) => ({ start: { line: 3, column }, end: { line: 3, column: column + 5 } });
+  const json = JSON.stringify({ '/w/src/a.ts': {
+    path: '/w/src/a.ts', statementMap: { 0: { start: { line: null }, end: {} } }, s: { 0: 1 },
+    fnMap: { 0: { name: 'f', loc: at(0) }, 1: { name: 'f', loc: at(10) } }, f: { 0: 1, 1: 0 }, branchMap: { 0: {} }, b: { 0: [1, 0] },
+  } });
+  expect(summarize(parseIstanbul(json, ctx).files[0])).toEqual({
+    statements: { covered: 1, total: 1 }, branches: { covered: 1, total: 2 }, declarations: { covered: 1, total: 2 },
+  });
 });

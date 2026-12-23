@@ -25,7 +25,8 @@ function compareBranches(a: Uint32Array, i: number, b: Uint32Array, j: number): 
 
 /**
  * Linear merge of two record arrays sorted by their first `keyLen` fields, with the count right
- * after the key. Matching records are summed. `compare(a, i, b, j)` compares the keys at i and j.
+ * after the key. Matching records are summed; of records that share a key, the first of one side
+ * matches the first of the other, the second the second, and so on, and what is left over is kept. `compare(a, i, b, j)` compares the keys at i and j.
  */
 function mergeKeyed(
   a: Uint32Array, b: Uint32Array, keyLen: number,

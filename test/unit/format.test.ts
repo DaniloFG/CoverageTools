@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { coverageFraction, formatPercent, keyPath, projectLabel, type DisplayedPercent } from '../../src/format';
+import { countsText, coverageFraction, formatPercent, keyPath, projectLabel, type DisplayedPercent } from '../../src/format';
 import type { FileSummary } from '../../src/model';
 
 const summary = (statements: [number, number], branches: [number, number] = [0, 0], declarations: [number, number] = [0, 0]): FileSummary => ({
@@ -82,4 +83,14 @@ test('on Windows the folder is matched without regard to case and the label uses
   expect(projectLabel('c:\\work\\api\\Api.Tests\\Api.Tests.csproj', folders, path.win32)).toBe('api/Api.Tests/Api.Tests.csproj');
   expect(projectLabel('C:\\Work\\Api', folders, path.win32)).toBe('api');
   expect(projectLabel('D:\\Work\\Api\\x', folders, path.win32)).toBe('D:\\Work\\Api\\x');
+});
+
+test('countsText gives the counts to compare with the tool, without the kinds that have none', () => {
+  expect(countsText(summary([128, 223], [39, 84], [20, 28]))).toBe('128/223 statements/lines, 39/84 branches, 20/28 functions');
+  expect(countsText(summary([1, 2]))).toBe('1/2 statements/lines');
+});
+
+test('the extension makes VS Code show the statement (line) percentage, the number the tools print', () => {
+  const manifest = JSON.parse(readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'));
+  expect(manifest.contributes.configurationDefaults).toEqual({ 'testing.displayedCoveragePercent': 'statement' });
 });

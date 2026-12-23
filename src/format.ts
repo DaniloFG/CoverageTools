@@ -34,6 +34,15 @@ export function coverageFraction(s: FileSummary, mode: DisplayedPercent = 'total
 }
 
 /**
+ * The counts of a summary, to compare with what the test tool printed: covered/total statements (lines,
+ * for the tools that count lines), branches and functions. A kind with no records is left out.
+ */
+export function countsText(s: FileSummary): string {
+  const part = (c: Count, name: string): string[] => (c.total === 0 ? [] : [`${c.covered}/${c.total} ${name}`]);
+  return [...part(s.statements, 'statements/lines'), ...part(s.branches, 'branches'), ...part(s.declarations, 'functions')].join(', ');
+}
+
+/**
  * A fraction as VS Code writes it in the Test Coverage view: two decimals, and `99.99%` when a
  * value below full coverage would round to `100.00%`.
  */
