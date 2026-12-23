@@ -29,11 +29,21 @@ public sealed class MemoryReader : IFileReader
     /// <summary>The directories given to <see cref="Find"/>, in order.</summary>
     public ConcurrentQueue<string> Searched { get; } = new();
 
-    /// <summary>The files of a case: an object of relative paths, each with a text or a list of lines.</summary>
-    public static MemoryReader Of(JToken files, PathRules rules, string? root = null)
+    /// <summary>
+    /// The files of a golden case: an object of relative paths, each with its text, or the list of those that a <c>directory</c> of this repository has.
+    /// </summary>
+    public static MemoryReader OfCase(JToken @case, PathRules rules)
     {
-        var reader = new MemoryReader(rules, root);
-        foreach (var file in ((JObject)files).Properties()) reader.Write(file.Name, Golden.Text(file.Value));
+        var reader = new MemoryReader(rules);
+        if (@case["directory"] is { } directory)
+        {
+            var from = Path.Combine(Repository.Root, (string)directory!);
+            foreach (var file in Golden.Texts(@case["files"])) reader.Write(file, File.ReadAllText(Path.Combine(from, file)));
+        }
+        else
+        {
+            foreach (var file in ((JObject)@case["files"]!).Properties()) reader.Write(file.Name, Golden.Text(file.Value));
+        }
         return reader;
     }
 

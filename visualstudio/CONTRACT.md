@@ -70,7 +70,8 @@ The window and the editor turn a `CoverageSnapshot` into what they show with `Co
 
 - English: code, comments, commit messages and what the user reads. Where the VS Code extension has the text, it is that text, word for word.
 - A comment is for a constraint that the code does not show. Not what the next line does, not where the code came from, not which part wrote it.
-- C# 12, file-scoped namespaces, `_camelCase` private fields, lines of at most 140 characters. `if (…) return …;` on one line is fine.
+- C# 12, file-scoped namespaces, `_camelCase` private fields, lines of at most 160 characters. `if (…) return …;` on one line is fine.
+- A `using` and the plain name, never part of a namespace: `Adapters.PathKind` stops compiling when a test folder gets the name `Adapters`.
 - Immutable types, `IReadOnlyList<T>` and the like in signatures. `null` means that there is none.
 - **Engine**: `ConfigureAwait(false)` on every `await` (CA2007 is an error); a `CancellationToken` in what waits or runs for long; no `async void`, no `.Result`, no `.Wait()`. Catch an exception only where something can be done about it, by its type.
 - **Visual Studio layer**: the threading analyzers (VSTHRD) are on. `SwitchToMainThreadAsync` before a service is used. What nobody awaits goes in `JoinableTaskFactory.RunAsync` with a `catch` of its own that writes to the output, never in `FileAndForget`, which sends telemetry. In our namespaces `VisualStudio` and `Package` are ours: write `Microsoft.VisualStudio.…` in full.
@@ -104,9 +105,9 @@ What there is in `CoverageTools.Core.Tests/Support/`:
 
 | | |
 |---|---|
-| `Golden` | `Names`, `Case`, `RulesOf`, `Expected` and `Equal`, as above. `Portable` puts the names of the places (`${root}`) and `/` into results that are paths, `Named` only the names, for the command lines of plans; `Filled` does the reverse for inputs. `SettingsOf` makes the settings of a case, `ToCoverage` and `Of` turn coverage from and to the form of the files |
+| `Golden` | `Names`, `Case`, `RulesOf`, `Expected` and `Equal`, as above. `Portable` puts the names of the places (`${root}`) and `/` into results that are paths, `Named` only the names, for the command lines of plans; `Place` is the path that a name stands for. `SettingsOf` makes the settings of a case, `ToCoverage` and `Of` turn coverage from and to the form of the files |
 | `MemoryReader` | An `IFileReader` over files in memory, with the paths of either platform. `OfCase` has the files of a golden case. It counts what is read (`Read`) and searched (`Searched`) |
-| `PlanCases` | `CheckAsync(section, name)`: one case of `plans.json`, whole, against the adapter that is to plan it |
+| `PlanCases` | `CheckAsync(section, name)`: one case of `plans.json`, whole, against the adapter that is to plan it. `Names(section, adapters)`: the cases of a section, or of those of some adapters |
 | `ManualClock` | An `IClock` that the test moves; `Waiting` is the number of timers, 0 at rest |
 | `MainThread.Run` | Runs a test on a thread that is a main thread to its `JoinableTaskFactory` |
 | `FakeCoverageToolsService` | An `ICoverageToolsService` whose state the test sets; `Raise`, and what was asked of it in `Calls` |
@@ -274,7 +275,7 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 - **Golden**: `watcher.json`, all of it but `within`, which `Shared/` has. `sequences` runs a `ReportWatcher` with a `ManualClock`, and the runs in it go through the real `ProjectRunner`.
 - **Keys** of `.vscode/settings.json`, all with the prefix `coverageTools.`: `run.mode`, `run.maxParallel`, `watch.enabled`, `watch.globs`, `exclude`, `nestedProjects`, `dotnet.collector`, `dotnet.extraArgs`, `node.extraArgs`, `python.interpreter`, `python.extraArgs`, `commands`. The file is read in each root. A `DotnetOnly` root without one has the settings of the folder of the solution.
 - **The facade** says what `vscode/commands.ts` and `extension.ts` say, in `NoticeRaised` and `OutputWritten`: no projects, nothing to run here, a run that waits, what was loaded, what failed. Lines of a run are tagged with the name of its project in parallel mode. `LoggedRunAsync` and `Batch.Notices` have the rest.
-- **End to end**, on copies of `samples/` with the real tools (`node scripts/setup-samples.mjs` installs what they need), from `test/e2e/`: dotnetMtp 4, dotnetVstest 4, jest 3, nodeGeneric 3, parallel 3, parity 5, python 7, vitest 5. All of it is `Phase.Integration`.
+- **End to end**, on copies of `samples/` with the real tools, from `test/e2e/` (`npm ci` in the root of the repository brings `c8`, and `node scripts/setup-samples.mjs` what the samples need): dotnetMtp 4, dotnetVstest 4, jest 3, nodeGeneric 3, parallel 3, parity 5, python 7, vitest 5. All of it is `Phase.Integration`.
 - **Budgets**, from `test/perf/watch` and `test/perf/activation`: 50,000 events that matter to nobody take less than 100 ms, without touching the disk or starting a timer; at rest there is no timer.
 
 ### M7. Package
@@ -323,20 +324,21 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 | `Editor/UncoveredLineNavigator.cs` | free | To the next and the previous line that is not covered |
 
 - **Tests** in `Core.Tests/Logic/Editor/` and `VisualStudio.Tests/Editor/`. New files: in `Editor/` and `Logic/Editor/`.
-- `visualstudio/probe/ProbeExtension/ProbeMargin.cs` is a margin in the same place that has been seen in the real editor. A `FrameworkElement` has to create its automation peer (`OnCreateAutomationPeer`) to be found by `AutomationIds.Margin`.
+- `visualstudio/probe/ProbeExtension/ProbeMargin.cs` is a margin in the same place, and its test passes in Visual Studio 2022 and 2026. A `FrameworkElement` has to create its automation peer (`OnCreateAutomationPeer`) to be found by `AutomationIds.Margin`.
 - **Budget**: drawing touches only the lines in sight, and a key that is typed adds no work that grows with the file.
 
 ### M10. Delivery
 
 | What | Where |
 |---|---|
-| The extension's project | `src/CoverageTools.VisualStudio/CoverageTools.VisualStudio.csproj`; from the `Condition`s on, all that makes the `.vsix` |
-| Manifest, icon, licence, `c8` with what it needs | `src/CoverageTools.VisualStudio/source.extension.vsixmanifest` and next to it. `PackageFiles.C8Bin` says where `c8` is found |
+| The extension's project | `src/CoverageTools.VisualStudio/CoverageTools.VisualStudio.csproj`: what makes the `.vsix` is at its end, and only on Windows |
+| Manifest, icon, licence, `c8` with what it needs | `src/CoverageTools.VisualStudio/source.extension.vsixmanifest` and next to it. There is a first manifest, without which nothing builds on Windows: it has the identity, the versions and the assets. `PackageFiles.C8Bin` says where `c8` is found |
 | Tests in the real Visual Studio | `tests/CoverageTools.VisualStudio.IntegrationTests/`, with its `.csproj` and without `Harness/` |
 | Documents | `README.md` (the page on the Marketplace), `CHANGELOG.md` and `CONTRIBUTING.md`, in `visualstudio/` |
 | Workflows | `.github/workflows/visualstudio.yml`, the publishing one, and the job of the C# tests in `ci.yml` |
 
 - `scripts/check-vsix.mjs` and the other `scripts/visualstudio-*.mjs` say what the package, the version and the changelog must be like, and `.github/workflows/visualstudio.yml` how it is tested today, with the probe. The probe goes away when the extension takes its place there: that is yours too.
+- Visual Studio gives the location of the assembly of an extension in lower case (`visualstudio/probe/ProbeTests/ProbeTests.cs`): a test compares paths next to it without case.
 - What to test in Visual Studio: section 7 of the design, and what there is of it in `test/ui/` (run 12, watch 8, publish 5).
 - The scripts are finished: a change they need is reported, as any other.
 
@@ -344,6 +346,6 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 
 - **What an assembly of Visual Studio has.** The packages are in `~/.nuget/packages`, most with their XML documentation: `microsoft.visualstudio.*/17.0.32112.339/lib/net472`, those of the editor `microsoft.visualstudio.text.*/17.0.491`. ILSpy: `/tmp/claude-0/s/129348427146/scratchpad/contrato/tools/ilspycmd -t <Type> <dll>`.
 - **The `.vsct`**, with the compiler of the SDK, on Linux: `dotnet /tmp/claude-0/s/129348427146/scratchpad/contrato/vsct/Check/bin/Debug/net8.0/Check.dll <file.vsct>`.
-- **The manifest**: the schemas are in `~/.nuget/packages/microsoft.vssdk.buildtools/18.13.1091/tools/vssdk/schemas/`.
+- **The manifest**, against its schema: `xmllint --noout --nonet --schema ~/.nuget/packages/microsoft.vssdk.buildtools/18.13.1091/tools/vssdk/schemas/PackageManifestSchema.xsd <file>`.
 - **What works in the real Visual Studio**: `visualstudio/probe/`, a small extension with a command, a window, a margin and loose files, which runs in CI on 2022 and 2026.
 - learn.microsoft.com and marketplace.visualstudio.com cannot be reached from here.
