@@ -101,6 +101,8 @@ export class ReportWatcher {
   /** Created extension-less paths waiting for the quiet period to end, with their event. */
   private readonly createdDirs = new Map<string, FileEvent>();
   private scanTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The keys of the projects that share a group: a run of any of them may be what wrote its reports. */
+  private readonly sharedGroups = new Map<string, readonly string[]>();
   private readonly subscriptions: vscode.Disposable[];
   private disposed = false;
   /** Aborted on dispose: stops a running coverage.py conversion. */
@@ -112,7 +114,7 @@ export class ReportWatcher {
       retryMs: RETRY_MS,
       groupOf: path => this.groupOf(path),
       ingestsMany: group => group.startsWith('dir:'),
-      isSuppressed: group => deps.isSuppressed(group),
+      isSuppressed: group => (this.sharedGroups.get(group) ?? [group]).some(key => deps.isSuppressed(key)),
       ingest: (_group, path) => this.ingest(path),
       timers: { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) },
     });
@@ -245,7 +247,10 @@ export class ReportWatcher {
     const format = formatOf(path);
     const owners = ownersOf(path, this.deps.projects(), nodePath, format);
     if (owners.length === 0) return undefined;
-    return owners.length > 1 && format !== undefined ? `${owners[0].key}#${format}` : owners[0].key;
+    if (owners.length === 1 || format === undefined) return owners[0].key;
+    const shared = `${owners[0].key}#${format}`;
+    this.sharedGroups.set(shared, owners.map(owner => owner.key));
+    return shared;
   }
 
   /** coverage.py data: converted with the interpreter of the owning project, or of the file's directory. */

@@ -27,6 +27,10 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Done
 
+- VS Code no longer freezes when a C# test file has a string that begins with
+  `@$"`.
+- With a .NET and a Node or Python project in the same folder, a report that
+  a run of the extension writes there is no longer counted twice.
 - Coverage counts are now exactly the ones your test tool reports, for .NET
   and Node:
   - .NET code made by source generators is no longer left out of the totals,

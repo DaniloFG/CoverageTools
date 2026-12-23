@@ -207,7 +207,7 @@ function stripCode(source: string): string {
     } else if (c === '"' || ((c === '@' || c === '$') && /^[@$]*"/.test(source.slice(i, i + 4)))) {
       let j = i;
       let verbatim = false;
-      while (source[j] === '@' || source[j] === '$') verbatim ||= source[j++] === '@';
+      for (; source[j] === '@' || source[j] === '$'; j++) if (source[j] === '@') verbatim = true;
       let quotes = 0;
       while (source[j + quotes] === '"') quotes++;
       let stop: number;
