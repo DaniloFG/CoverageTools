@@ -27,6 +27,8 @@ internal sealed class AdapterBench(IAdapter adapter, PathRules? rules = null)
     /// <summary>What a command that only answers a question prints; null when there is no such command.</summary>
     public Func<string, string?> Answer { get; set; } = _ => null;
 
+    public int? ExitCode { get; set; } = 0;
+
     /// <summary>What was asked, in order.</summary>
     public List<CommandSpec> Asked { get; } = [];
 
@@ -56,7 +58,7 @@ internal sealed class AdapterBench(IAdapter adapter, PathRules? rules = null)
             {
                 Asked.Add(spec);
                 return Answer(spec.Command) is { } output
-                    ? Task.FromResult(new ProbeResult(0, output))
+                    ? Task.FromResult(new ProbeResult(ExitCode, output))
                     : Task.FromException<ProbeResult>(new ProcessStartException($"No such file: {spec.Command}"));
             },
         },

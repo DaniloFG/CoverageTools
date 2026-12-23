@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using CoverageTools.Core.Runner;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CoverageTools.Core.Adapters;
 
@@ -34,14 +36,26 @@ public sealed class PackageJson
     /// <summary>Null when there is no such file or it is not a JSON object.</summary>
     public static PackageJson? Read(string path, IFileReader files)
     {
-        if (files.ReadText(path) is not { } json || StrictJson.Members(json) is not { } members) return null;
-        var scripts = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (members.TryGetValue("scripts", out var written) && StrictJson.Members(written) is { } lines)
+        if (files.ReadText(path) is not { } json) return null;
+        JToken value;
+        try
         {
-            foreach (var script in lines)
-                if (StrictJson.Text(script.Value) is { } line) scripts.Add(script.Key, line);
+            value = StrictJson.Parse(json);
         }
-        return new PackageJson(members.TryGetValue("name", out var name) ? StrictJson.Text(name) : null, scripts, members.Keys);
+        catch (JsonReaderException)
+        {
+            return null;
+        }
+        if (value is not JObject package) return null;
+        var scripts = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (package["scripts"] is JObject lines)
+        {
+            foreach (var script in lines.Properties())
+                if (TextOf(script.Value) is { } line) scripts.Add(script.Name, line);
+        }
+        return new PackageJson(TextOf(package["name"]), scripts, package.Properties().Select(member => member.Name));
+
+        static string? TextOf(JToken? value) => value is { Type: JTokenType.String } ? (string?)value : null;
     }
 
     /// <summary>Whether it has something, whatever it is, under a key: the configuration of a tool.</summary>
@@ -361,11 +375,8 @@ public static class NodeShared
     /// </summary>
     internal static string? PathOfProject(string directory, string path, PathRules rules)
     {
-        var relative = rules.RelativePosix(directory, path);
-        return relative == ".." || relative.StartsWith("../", StringComparison.Ordinal) || rules.IsAbsolute(relative)
-            || relative.Split('/').Contains("node_modules")
-            ? null
-            : relative;
+        var relative = rules.RelativeWithin(directory, path)?.Replace(rules.Separator, '/');
+        return relative?.Split('/').Contains("node_modules") == false ? relative : null;
     }
 
     /// <summary>The test files of Jest, and most tools: those below <c>__tests__</c>, and <c>*.test.*</c> and <c>*.spec.*</c>.</summary>
