@@ -363,3 +363,92 @@ export function splitByCost(items: readonly string[], base: number, limit: numbe
 export function chunkDir(tmpDir: string, n: number, chunks: number): string {
   return chunks === 1 ? tmpDir : path.join(tmpDir, `part-${n}`);
 }
+
+/** Quotes one argument for the platform's shell (`sh`, or `cmd.exe` on Windows). */
+export function shellQuote(arg: string, windows = process.platform === 'win32'): string {
+  if (/^[\w@%+=:,./-]+$/.test(arg) && !(windows && arg.includes('%'))) return arg;
+  return windows ? `"${arg.replace(/"/g, '""')}"` : `'${arg.replace(/'/g, `'\\''`)}'`;
+}
+
+/** The script line that runs Node's own test runner; see `nodeTestLine`. */
+export interface NodeTestLine {
+  /** The script whose line it is: `test`, or the one it redirects to. */
+  scripts: string[];
+  /** The line with `flags` given to `node --test`. */
+  line: string;
+  env: Record<string, string>;
+}
+
+/** The commands of a script line with their position, split where `splitCommands` splits. */
+function commandSpans(line: string): Array<{ start: number; end: number }> {
+  const spans: Array<{ start: number; end: number }> = [];
+  let quote: string | undefined;
+  let start = 0;
+  for (let i = 0; i <= line.length; i++) {
+    const c = line[i];
+    if (quote !== undefined && c !== undefined) {
+      if (c === quote) quote = undefined;
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === undefined || ';|&<>'.includes(c)) {
+      spans.push({ start, end: i });
+      start = i + 1;
+    }
+  }
+  return spans;
+}
+
+/** Whether these words run `node … --test …`, with at most env assignments in front. */
+function isNodeTest(words: readonly string[]): boolean {
+  let i = 0;
+  while (words[i] !== undefined && (ENV_ASSIGNMENT.test(words[i]) || words[i] === 'env' || words[i] === 'cross-env')) i++;
+  if (words[i] === undefined || toolName(words[i]) !== 'node') return false;
+  for (i++; words[i]?.startsWith('-'); i++) {
+    if (words[i] === '--test') return true;
+    if (NODE_OPTIONS_WITH_VALUE.has(words[i])) i++;
+  }
+  return false;
+}
+
+/**
+ * The `test` script's line (or that of the script it redirects to, one level) with Node's coverage flags
+ * put right after its `--test`, where Node still reads options whatever follows (appended at the end,
+ * after a file name, they would go to the test file). `flags` gets the words of the command, to fit in with the
+ * reporters it already has; `extra` is appended to the command. Undefined unless exactly one command
+ * of the line runs `node --test`, and when the redirection passes arguments on.
+ */
+export function nodeTestLine(pkg: PackageJson, flags: (words: readonly string[]) => string, extra: readonly string[]): NodeTestLine | undefined {
+  const scripts = pkg.scripts ?? {};
+  const lineOf = (name: string): string | undefined => {
+    const line = Object.hasOwn(scripts, name) ? scripts[name] : undefined;
+    return typeof line === 'string' ? line : undefined;
+  };
+  let line = lineOf('test');
+  if (line === undefined) return undefined;
+  const names = ['test'];
+  let env: Record<string, string> = {};
+  const outer = parseLine(line, scripts);
+  if (outer?.kind === 'script') {
+    if (outer.args.length > 0) return undefined;
+    line = lineOf(outer.name);
+    if (line === undefined) return undefined;
+    names.push(outer.name);
+    env = outer.env;
+  }
+  const text = line;
+  const matches = commandSpans(text).flatMap(span => {
+    const words = tokenize(text.slice(span.start, span.end));
+    return words !== undefined && isNodeTest(words) ? [{ ...span, words }] : [];
+  });
+  if (matches.length !== 1) return undefined;
+  const { start, end, words } = matches[0];
+  const command = text.slice(start, end);
+  const at = /\s--test(?=\s|$)/.exec(command);
+  if (at === null) return undefined;
+  const cut = at.index + at[0].length;
+  const tail = [command.slice(cut).trimEnd(), ...extra.map(a => shellQuote(a))].filter(s => s !== '').join(' ');
+  const rest = text.slice(end);
+  return {
+    scripts: names, env,
+    line: `${text.slice(0, start)}${command.slice(0, cut)} ${flags(words)}${tail === '' || tail.startsWith(' ') ? '' : ' '}${tail}${rest === '' ? '' : ` ${rest}`}`,
+  };
+}

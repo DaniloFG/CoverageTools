@@ -38,8 +38,8 @@ export interface RunPlan {
    */
   reportSearchDir: string;
   /**
-   * The steps write one report each (a long selection split in several runs): a partial run loads
-   * and unions every report found instead of the best one.
+   * The run writes several reports (a long selection split in several runs, a project with several
+   * target frameworks): every report of the best format found is loaded and unioned, not only the best one.
    */
   unionReports?: boolean;
   /** Shown to the user when no report is found. */

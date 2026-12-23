@@ -115,3 +115,10 @@ export function resolveReportPath(
   }
   return undefined;
 }
+
+/** Where a report path that names no existing file would be: as it is, or under the first `<source>` or the nearest root. */
+export function expectedPath(raw: string, sources: readonly string[], ctx: ParseContext, pathImpl: PathImpl = ctx.path ?? nodePath): string {
+  if (pathImpl.isAbsolute(raw)) return normalize(raw, pathImpl);
+  const base = sources.length > 0 ? pathImpl.resolve(ctx.reportDir, sources[0]) : (ctx.roots[0] ?? ctx.reportDir);
+  return normalize(pathImpl.join(base, raw), pathImpl);
+}

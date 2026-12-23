@@ -1,7 +1,10 @@
 /**
  * Compact, platform-neutral coverage model. Lines are 1-based and columns 0-based.
  *
- * Records live in flat typed arrays sorted by their key, with duplicates summed:
+ * Records live in flat typed arrays sorted by their key. Records with equal keys are all kept, in the
+ * order the report has them: the tools count them one by one (several lambdas on one line, a line that
+ * belongs to several methods), and the totals must be the tools' own. A record at line 0 is one the
+ * report counts without saying where it is; it has no line detail.
  * - statements, stride 5: startLine, startCol, endLine, endCol, count
  *   (endLine === 0 means "whole line" coverage); key = (startLine, startCol, endLine, endCol)
  * - branches, stride 4: line, col, arm, count; key = (line, col, arm)
@@ -84,30 +87,14 @@ function compareRaw(raw: readonly number[], i: number, j: number, keyLen: number
   return 0;
 }
 
-/**
- * Emits records in `order`, summing the count (at `countOffset`) of records whose first
- * `keyLen` fields match the previous emitted record. The first record of a key keeps its other fields.
- */
-function emit(raw: readonly number[], order: Uint32Array, stride: number, keyLen: number, countOffset: number): Uint32Array {
+/** The records in `order`. */
+function emit(raw: readonly number[], order: Uint32Array, stride: number): Uint32Array {
   const out = new Uint32Array(raw.length);
-  let len = 0;
-  for (let r = 0; r < order.length; r++) {
+  for (let r = 0, len = 0; r < order.length; r++) {
     const src = order[r] * stride;
-    if (len > 0) {
-      const prev = len - stride;
-      let same = true;
-      for (let k = 0; k < keyLen; k++) {
-        if (out[prev + k] !== raw[src + k]) { same = false; break; }
-      }
-      if (same) {
-        out[prev + countOffset] = addCounts(out[prev + countOffset], raw[src + countOffset]);
-        continue;
-      }
-    }
-    for (let k = 0; k < stride; k++) out[len + k] = raw[src + k];
-    len += stride;
+    for (let k = 0; k < stride; k++) out[len++] = raw[src + k];
   }
-  return len === out.length ? out : out.slice(0, len);
+  return out;
 }
 
 export class FileBuilder {
@@ -140,10 +127,10 @@ export class FileBuilder {
     this.declarations.push(toCoord(startLine), toCoord(startCol), toCoord(endLine), toCoord(endCol), toCount(count), id);
   }
 
-  /** Sorts every kind of record by its key and sums duplicates. */
+  /** Sorts every kind of record by its key. */
   build(): FileCoverageData {
-    const statements = emit(this.statements, sortedOrder(this.statements, STATEMENT_STRIDE, 4), STATEMENT_STRIDE, 4, 4);
-    const branches = emit(this.branches, sortedOrder(this.branches, BRANCH_STRIDE, 3), BRANCH_STRIDE, 3, 3);
+    const statements = emit(this.statements, sortedOrder(this.statements, STATEMENT_STRIDE, 4), STATEMENT_STRIDE);
+    const branches = emit(this.branches, sortedOrder(this.branches, BRANCH_STRIDE, 3), BRANCH_STRIDE);
 
     // Rank names in code-unit order so that sorting by (nameIndex, startLine) sorts by (name, startLine).
     const names = [...this.nameIds.keys()].sort();
@@ -155,7 +142,7 @@ export class FileBuilder {
       keyed[i] = rankOfId[this.declarations[i + 5]];
       for (let k = 0; k < 5; k++) keyed[i + 1 + k] = this.declarations[i + k];
     }
-    const keyedOut = emit(keyed, sortedOrder(keyed, DECLARATION_STRIDE, 2), DECLARATION_STRIDE, 2, 5);
+    const keyedOut = emit(keyed, sortedOrder(keyed, DECLARATION_STRIDE, 2), DECLARATION_STRIDE);
     const declarations = new Uint32Array(keyedOut.length);
     for (let i = 0; i < keyedOut.length; i += DECLARATION_STRIDE) {
       for (let k = 0; k < 5; k++) declarations[i + k] = keyedOut[i + 1 + k];

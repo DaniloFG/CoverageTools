@@ -63,6 +63,7 @@ export const dotnetVstestAdapter: Adapter = {
       ...filter,
       ...ctx.settings.dotnetExtraArgs,
     ];
-    return { steps: [{ command: 'dotnet', args, cwd: project.dir }], reportSearchDir: ctx.tmpDir, hint: HINT };
+    // One report per target framework; they are the project's coverage together.
+    return { steps: [{ command: 'dotnet', args, cwd: project.dir }], reportSearchDir: ctx.tmpDir, unionReports: true, hint: HINT };
   },
 };

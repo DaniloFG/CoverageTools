@@ -73,6 +73,7 @@ test('full plan is dotnet test <csproj> <collection> --results-directory <tmp>',
   expect(await dotnetVstestAdapter.plan(project, { kind: 'full' }, ctx(fs))).toEqual({
     steps: [{ command: 'dotnet', args: ['test', csproj, '--collect:XPlat Code Coverage', '--results-directory', tmp], cwd: dir }],
     reportSearchDir: tmp,
+    unionReports: true,
     hint: HINT,
   });
   // Extra arguments go last.

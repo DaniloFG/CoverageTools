@@ -2,6 +2,7 @@ import { mkdtemp, readdir, realpath, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Adapter, AdapterId, CommandSpec, FsReader, PlanContext, Project, RunTarget } from '../adapters/types';
+import { unionFileListsInSlices } from '../merge';
 import { formatOf } from '../parsers/load';
 import { FORMAT_PRIORITY, type ReportFormat } from '../parsers/types';
 import type { Settings } from '../settings';
@@ -109,9 +110,9 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     // A plan that split its selection over several runs has one report for each: all are loaded.
     const errors: string[] = [];
     const roots = rootsFor(project, deps.roots);
-    const all = plan.unionReports === true && target.kind === 'partial';
+    const all = plan.unionReports === true;
     const loaded: Array<Awaited<ReturnType<typeof deps.parser.parse>>> = [];
-    for (const report of candidates) {
+    for (const report of all ? candidates.filter(c => formatOf(c) === formatOf(candidates[0])) : candidates) {
       try {
         loaded.push(await deps.parser.parse(report, roots));
         if (!all) break;
@@ -124,10 +125,12 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     if (loaded.length === 0) return { status: 'bad-report', message: errors.join('\n') };
 
     // A partial run of a large project unions thousands of files: in slices, never in one main-thread block.
-    for (const parsed of loaded) {
-      if (target.kind === 'full') deps.store.replace(project.key, parsed.files);
-      else await deps.store.unionInSlices(project.key, parsed.files);
-    }
+    // Several reports are joined first, so the project changes once.
+    let files = loaded[0].files;
+    for (const more of loaded.slice(1)) files = await unionFileListsInSlices(files, more.files);
+    if (signal.aborted) return cancelled();
+    if (target.kind === 'full') deps.store.replace(project.key, files);
+    else await deps.store.unionInSlices(project.key, files);
     if (all && (errors.length > 0 || loaded.length < plan.steps.length)) {
       deps.output(`Warning: ${loaded.length} of ${plan.steps.length} coverage reports were loaded; coverage of some selected tests is missing.\n`);
     }

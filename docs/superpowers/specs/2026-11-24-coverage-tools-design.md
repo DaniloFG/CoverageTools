@@ -221,7 +221,7 @@ e o lê ao terminar.
 | `dotnet-mtp` | `dotnet run --project "<csproj>" --no-launch-profile -- --coverage --coverage-output-format cobertura --coverage-output "<tmp>/coverage.cobertura.xml" --results-directory "<tmp>"` | conforme o framework (abaixo) |
 | `jest` | `<jest> --coverage --coverageReporters=json --coverageDirectory="<tmp>"`, com `CI=true` | `--runTestsByPath` seguido dos arquivos de teste selecionados (uma pasta vira os arquivos de teste dentro dela), caminhos relativos |
 | `vitest` | `<vitest> --coverage --coverage.reporter=json --coverage.reportsDirectory="<tmp>" --coverage.reportOnFailure`, com `CI=true` (sem `reportOnFailure`, o Vitest 4 não grava relatório quando um teste falha) | os arquivos de teste selecionados, caminhos relativos, precedidos de `--exclude=<arquivo>` para cada outro arquivo de teste que o filtro também pegaria |
-| `node-generic` | `node <c8> --reporter=json --reports-dir="<tmp>" --temp-directory="<tmp>/v8" --exclude=<padrão>… <comando de teste>`, usando o `c8` embutido na extensão | — |
+| `node-generic` | `node --test`: o próprio script, com a cobertura do Node (`--experimental-test-coverage` e o relator `lcov`); os demais: `node <c8> --reporter=json --reports-dir="<tmp>" --temp-directory="<tmp>/v8" <comando de teste>`, com o `c8` embutido e os excludes dele (ver 2026-12-23, abaixo) | — |
 | `python` | conforme o que existe no ambiente (abaixo) | caminho relativo do arquivo/pasta |
 
 **Node**
@@ -545,8 +545,9 @@ não aparece.
   relatório por framework, e só o mais recente é incorporado.
 - **Relatório malformado:** registrado na saída e ignorado; os dados
   anteriores do projeto são mantidos.
-- **Arquivos do relatório que não existem no disco** são descartados (por
-  exemplo, caminhos de build determinístico que não resolvem).
+- **Arquivos do relatório que não existem no disco** (código gerado) contam nos
+  totais, no caminho que o relatório dá; só quando nenhum arquivo do
+  relatório existe ele é ignorado (relatório de outra máquina).
 - Cancelar encerra todos os processos em execução e esvazia a fila.
 
 **Escolha de projetos (ajuste de 2026-11-26).** Em um workspace com dezenas
@@ -769,11 +770,10 @@ para CommonJS (observado também com `"type": "module"` no projeto), e as
 funções auxiliares que o esbuild acrescenta (`__export`, `__toCommonJS`,
 `__copyProps`, `__name`...) e os getters das exportações não têm mapeamento
 de origem; o v8-to-istanbul as joga na linha 1, coluna 0. O parser de
-Istanbul descarta as declarações com os nomes fixos dessas auxiliares (só
+Istanbul conta, mas não posiciona, as declarações com os nomes fixos dessas auxiliares (só
 pelo nome, nunca pela posição, porque uma função real pode estar em 1:0).
 Sobram, no exemplo de duas funções exportadas: duas declarações a mais na
-linha 1 (`get` e um `divide` não coberto, o getter da exportação; o getter
-`add` se funde com o `add` real, de mesmo nome e linha) e 9 ramos a mais em
+linha 1 (`get`, `add` e um `divide` não coberto, os getters das exportações) e 9 ramos a mais em
 1:0, o que altera os totais de declarações e ramos. Além disso, a linha
 `export function f(...) {` de uma função não executada aparece coberta,
 porque a faixa do V8 para a função começa depois de `export `. Nenhuma opção
@@ -905,8 +905,24 @@ Regras:
   na linha 1 e marca como coberta a linha `export function` de uma função não
   executada (limitação conhecida, documentada no README).
 - A barra de status mostra o mesmo percentual que a raiz da view Test
-  Coverage: a fórmula `totalCoverage` do VS Code (declarações, ramos e funções
-  somados, ou o modo de `testing.displayedCoveragePercent`), com duas casas
-  decimais.
+  Coverage, conforme `testing.displayedCoveragePercent`, com duas casas
+  decimais. A extensão muda o padrão dessa opção para `statement` (ver abaixo).
 - O handler do perfil Coverage do controlador não faz nada (o
   `Run Tests with Coverage` nativo não inicia execuções da extensão).
+
+## Fidelidade aos números das ferramentas (ajuste de 2026-12-23)
+
+Regra: os totais (cobertos e existentes) de linhas/instruções, ramos e funções são **iguais aos que a
+ferramenta de teste informa**. Causas da divergência anterior, medidas com ferramentas reais, e a correção:
+
+| Causa | Efeito medido | Correção |
+|-------|---------------|----------|
+| Arquivo gerado, ausente do disco, era descartado | coverlet: 128/223 (57,39%) virava 21/26 (80%) | O arquivo conta, no caminho do relatório |
+| Registros na mesma posição eram fundidos | linhas de vários métodos ou classes e funções de mesmo nome contavam uma vez | O modelo guarda cada registro; a união casa o enésimo com o enésimo; só o detalhe por linha os junta |
+| O coletor da Microsoft totaliza as linhas dos métodos, não as da classe | 231 em vez de 244 linhas | O nível lido é o que reproduz `lines-valid` |
+| O coverlet conta ramos que não estão em nenhuma `<line>` | 82 em vez de 84 ramos | A diferença para `branches-valid` vai à classe cujo `branch-rate` a explica |
+| `node --test` era medido pelo c8 | ramos e funções diferentes dos do Node | Cobertura do próprio Node (20.11 ou mais novo) |
+| A extensão impunha ao c8 a própria lista de excludes | arquivos a menos que no `npx c8` | Padrões do c8 ou configuração do projeto; só com Yarn entram também `.yarn/**` e `.pnp.*` |
+| O VS Code soma instruções, ramos e funções num percentual só | percentual que nenhuma ferramenta informa | `configurationDefaults`: `testing.displayedCoveragePercent` = `statement` |
+
+`test/e2e/parity.e2e.test.ts` roda cada ferramenta à mão e pela extensão e exige totais iguais.

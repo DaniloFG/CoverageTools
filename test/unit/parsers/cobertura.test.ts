@@ -42,13 +42,13 @@ test('condition-coverage "50% (1/2)" yields arm 0 covered and arm 1 uncovered', 
   expect(lines(r.files[0])).toEqual([[3, 5]]);
 });
 
-test('the same file listed under two <class> elements is merged into one file', () => {
+test('the same file listed under two <class> elements is one file with every line of both, as the tools count them', () => {
   const r = parseCobertura(doc(
     '<class name="A" filename="src/Calc.cs"><lines><line number="1" hits="1"/><line number="2" hits="0"/></lines></class>'
     + '<class name="A/Nested" filename="src/Calc.cs"><lines><line number="2" hits="3"/><line number="7" hits="0"/></lines></class>',
   ), ctx);
   expect(r.files).toHaveLength(1);
-  expect(lines(r.files[0])).toEqual([[1, 1], [2, 3], [7, 0]]);
+  expect(lines(r.files[0])).toEqual([[1, 1], [2, 0], [2, 3], [7, 0]]);
 });
 
 test('the same file under two <package> elements is merged, and the signature lists both packages', () => {
@@ -107,17 +107,18 @@ test('several <source> roots are each tried', () => {
   expect(r.files.map(f => f.path)).toEqual(['/w/Lib/Greeter.cs']);
 });
 
-test('files that do not exist are dropped and counted in dropped', () => {
+test('a file that does not exist keeps its place in the totals, and is counted in dropped', () => {
   const r = parseCobertura(doc(
     '<class filename="src/Calc.cs"><lines><line number="1" hits="1"/></lines></class>'
     + '<class filename="src/Gone.cs"><lines><line number="1" hits="1"/></lines></class>'
     + '<class filename="src/Gone.cs"><lines><line number="2" hits="1"/></lines></class>',
   ), ctx);
-  expect(r.files.map(f => f.path)).toEqual(['/w/src/Calc.cs']);
+  expect(r.files.map(f => f.path)).toEqual(['/w/src/Calc.cs', '/w/src/Gone.cs']);
+  expect(lines(r.files[1])).toEqual([[1, 1], [2, 1]]);
   expect(r.dropped).toBe(1);
 });
 
-test('a report whose files are all dropped is valid and has zero files', () => {
+test('a report none of whose files exist is valid and has zero files', () => {
   const r = parseCobertura(doc('<class filename="src/Gone.cs"><lines><line number="1" hits="1"/></lines></class>'), ctx);
   expect(r).toEqual({ files: [], signature: 'P', dropped: 1 });
 });
@@ -139,4 +140,14 @@ test('truncated XML throws ReportParseError', () => {
 
 test('a report with no classes yields zero files', () => {
   expect(parseCobertura('<coverage><sources/><packages/></coverage>', ctx)).toEqual({ files: [], signature: '', dropped: 0 });
+});
+
+test('branches on no line are added to the class whose branch-rate asks for them, only when that gives the report total', () => {
+  const report = (covered: number, total: number) => `<coverage branches-covered="${covered}" branches-valid="${total}"><packages><package name="P"><classes>`
+    + '<class filename="src/Calc.cs" branch-rate="0.5"><lines><line number="1" hits="1" branch="False"/></lines></class>'
+    + '<class filename="Lib/Greeter.cs" branch-rate="0.6666"><lines><line number="1" hits="1" branch="False"/></lines></class>'
+    + '</classes></package></packages></coverage>';
+  const branches = (xml: string) => parseCobertura(xml, ctx).files.map(f => [f.path, Array.from(f.branches)]);
+  expect(branches(report(3, 5))).toEqual([['/w/Lib/Greeter.cs', [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 2, 0]], ['/w/src/Calc.cs', [0, 0, 0, 1, 0, 0, 1, 0]]]);
+  expect(branches(report(9, 11))).toEqual([['/w/Lib/Greeter.cs', []], ['/w/src/Calc.cs', []]]);
 });

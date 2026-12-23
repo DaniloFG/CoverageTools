@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { coverageFraction, formatPercent, keyPath, projectLabel, type DisplayedPercent } from '../format';
+import { countsText, coverageFraction, formatPercent, keyPath, projectLabel, type DisplayedPercent } from '../format';
 import type { FileSummary } from '../model';
 import type { CoverageStore } from '../store';
 
@@ -74,10 +74,10 @@ export class StatusBar {
 
   private tooltip(totals: FileSummary, busy: boolean): string {
     const lines: string[] = [];
-    if (!isEmpty(totals)) lines.push(`Coverage Tools: ${percent(totals)} covered`);
+    if (!isEmpty(totals)) lines.push(`Coverage Tools: ${percent(totals)} covered (${countsText(totals)})`);
     for (const key of this.store.keys().sort()) {
       const t = this.store.summaryOf(key);
-      if (t && !isEmpty(t)) lines.push(`${labelOf(key)}: ${percent(t)}`);
+      if (t && !isEmpty(t)) lines.push(`${labelOf(key)}: ${percent(t)} (${countsText(t)})`);
     }
     if (busy) lines.push('Running coverage…');
     lines.push('Click to show the accumulated coverage');
