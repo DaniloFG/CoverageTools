@@ -1,5 +1,6 @@
 import nodePath from 'node:path';
 import type { Count, FileSummary } from './model';
+import { relativeWithin } from './paths';
 
 /** The values of VS Code's `testing.displayedCoveragePercent` setting. */
 export type DisplayedPercent = 'totalCoverage' | 'statement' | 'minimum';
@@ -75,9 +76,8 @@ export interface NamedFolder { readonly name: string; readonly fsPath: string }
 export function projectLabel(location: string, folders: readonly NamedFolder[], path: typeof nodePath = nodePath): string {
   let best: { name: string; rel: string } | undefined;
   for (const folder of folders) {
-    const rel = path.relative(folder.fsPath, location);
-    const inside = rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-    if (inside && (best === undefined || rel.length < best.rel.length)) best = { name: folder.name, rel };
+    const rel = relativeWithin(folder.fsPath, location, path);
+    if (rel !== undefined && (best === undefined || rel.length < best.rel.length)) best = { name: folder.name, rel };
   }
   if (best === undefined) return location;
   return best.rel === '' ? best.name : `${best.name}/${best.rel.split(path.sep).join('/')}`;

@@ -381,6 +381,7 @@ describe('detect and isTestFile', () => {
     const is = (p: string) => pythonAdapter.isTestFile(project, p, fs);
     expect(await is(path.join(DIR, 'tests', 'test_calc.py'))).toBe(true);
     expect(await is(path.join(DIR, 'calc_test.py'))).toBe(true);
+    expect(await is(path.join(DIR, '..shared', 'test_calc.py'))).toBe(true);
     expect(await is(path.join(DIR, 'calc.py'))).toBe(false);
     expect(await is(path.join(DIR, 'tests', 'conftest.py'))).toBe(false);
     expect(await is(path.join(DIR, 'test_calc.txt'))).toBe(false);

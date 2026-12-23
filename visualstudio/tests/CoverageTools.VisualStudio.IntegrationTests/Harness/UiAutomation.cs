@@ -1,12 +1,15 @@
 using System.Diagnostics;
-using System.Windows;
+using System.Drawing;
 using System.Windows.Automation;
+using System.Windows.Forms;
 
 namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 
 /// <summary>Reads and operates controls from outside their process, the way an assistive technology does.</summary>
 public static class UiAutomation
 {
+    private static readonly TimeSpan ReachLimit = TimeSpan.FromSeconds(90);
+
     /// <summary>The element with the AutomationId, at or below this one; null when there is none.</summary>
     public static AutomationElement? Find(this AutomationElement root, string automationId) =>
         root.FindFirst(TreeScope.Subtree, new PropertyCondition(AutomationElement.AutomationIdProperty, automationId));
@@ -47,17 +50,39 @@ public static class UiAutomation
     }
 
     /// <summary>Clicks with the right button of the real mouse: a context menu opens where the pointer is.</summary>
-    public static void RightClick(this AutomationElement element)
+    public static void RightClick(this AutomationElement element) => Input.Click(Reach(element), MouseButtons.Right);
+
+    /// <summary>Clicks twice with the real mouse.</summary>
+    public static void DoubleClick(this AutomationElement element) => Input.Click(Reach(element), MouseButtons.Left, times: 2);
+
+    /// <summary>Gives the element the focus, and then presses the keys, one after the other, on the real keyboard.</summary>
+    public static void Press(this AutomationElement element, params Keys[] keys)
     {
-        var bounds = element.Current.BoundingRectangle;
-        if (bounds.IsEmpty)
+        Wait.Until(
+            $"the keyboard to reach {Describe(element)}",
+            () =>
+            {
+                element.SetFocus();
+                return element.Current.HasKeyboardFocus
+                    && TopLevelWindow.FindAll(element.Current.ProcessId).Any(window => window.IsForeground);
+            },
+            ReachLimit,
+            () => $"In front: {TopLevelWindow.FindAll().FirstOrDefault(window => window.IsForeground)?.ToString() ?? "nothing"}.");
+        foreach (var key in keys)
         {
-            throw new InvalidOperationException($"It is not on the screen: {Describe(element)}");
+            Input.Press(key);
+        }
+    }
+
+    /// <summary>Replaces the content of a text box.</summary>
+    public static void SetText(this AutomationElement element, string text)
+    {
+        if (!element.TryGetCurrentPattern(ValuePattern.Pattern, out var value))
+        {
+            throw new InvalidOperationException($"It takes no text: {Describe(element)}");
         }
 
-        NativeMethods.SetCursorPos((int)(bounds.Left + (bounds.Width / 2)), (int)(bounds.Top + (bounds.Height / 2)));
-        NativeMethods.MouseEvent(NativeMethods.MouseRightDown, 0, 0, 0, UIntPtr.Zero);
-        NativeMethods.MouseEvent(NativeMethods.MouseRightUp, 0, 0, 0, UIntPtr.Zero);
+        ((ValuePattern)value).SetValue(text);
     }
 
     /// <summary>One line with what identifies an element.</summary>
@@ -100,5 +125,41 @@ public static class UiAutomation
             children.ForEach(child => pending.Push((child, depth + 1)));
             yield return new string(' ', depth * 2) + line;
         }
+    }
+
+    // The mouse acts on whatever is in front, and not at all on a window that a dialog disables: both pass, or explain the failure.
+    private static Point Reach(AutomationElement element)
+    {
+        var place = Point.Empty;
+        Wait.Until(
+            $"the mouse to reach {Describe(element)}",
+            () =>
+            {
+                // An item of a tree can be as wide as the tree and as tall as all that is below it: its text is what is sure to answer.
+                var target = element.FindFirst(TreeScope.Subtree, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)) ?? element;
+                var bounds = target.Current.BoundingRectangle;
+                if (bounds.IsEmpty)
+                {
+                    return false;
+                }
+
+                place = new Point((int)(bounds.Left + (bounds.Width / 2)), (int)(bounds.Top + (bounds.Height / 2)));
+                return TopLevelWindow.At(place)?.Handle == WindowOf(element);
+            },
+            ReachLimit,
+            () => $"At {place.X},{place.Y} it would reach {TopLevelWindow.At(place)?.ToString() ?? "nothing"}.");
+        return place;
+    }
+
+    // Most elements of WPF have no window of their own: the nearest one above them that has is in the window they are drawn in.
+    private static IntPtr WindowOf(AutomationElement element)
+    {
+        var holder = element;
+        while (holder.Current.NativeWindowHandle == 0)
+        {
+            holder = TreeWalker.RawViewWalker.GetParent(holder) ?? throw new ElementNotAvailableException($"In no window: {Describe(element)}");
+        }
+
+        return NativeMethods.GetAncestor(new IntPtr(holder.Current.NativeWindowHandle), NativeMethods.RootWindow);
     }
 }

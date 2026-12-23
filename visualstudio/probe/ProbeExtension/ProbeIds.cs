@@ -24,6 +24,8 @@ public static class ProbeIds
     public const string MessageElement = "CoverageTools.Probe.Message";
     public const string ButtonElement = "CoverageTools.Probe.Button";
     public const string CountElement = "CoverageTools.Probe.Count";
+    public const string FilterElement = "CoverageTools.Probe.Filter";
+    public const string LastElement = "CoverageTools.Probe.Last";
     public const string TreeElement = "CoverageTools.Probe.Tree";
     public const string MarginElement = "CoverageTools.Probe.Margin";
 }

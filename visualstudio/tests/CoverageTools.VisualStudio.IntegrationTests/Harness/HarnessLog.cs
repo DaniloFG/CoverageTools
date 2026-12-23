@@ -4,8 +4,8 @@ using System.IO;
 namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 
 /// <summary>
-/// The story of a run, each line with its time. It goes to harness.log as well as to the console, because the test
-/// runner keeps the console to itself and a run that is killed loses it.
+/// The story of a run, each line with its time. It goes to the console and to harness.log, beside the photographs that
+/// it mentions.
 /// </summary>
 public static class HarnessLog
 {

@@ -95,10 +95,16 @@ public sealed class VisualStudioHive
     {
         var clock = Stopwatch.StartNew();
 
-        // Settings that would come from the cloud, notices of new versions, and the dialog for errors of the editor.
+        // Settings that would come from the cloud, downloads of new versions, and the dialog for errors of the editor.
         Set(@"ApplicationPrivateSettings\Microsoft\VisualStudio", "RoamingEnabled", "string", "1*System.Boolean*False");
         Set(@"FeatureFlags\Setup\BackgroundDownload", "Value", "dword", "0");
         Set("Text Editor", "Report Exceptions", "dword", "0");
+
+        // What opens by itself over the editor and Solution Explorer: the news of the version, the tip and the chat of Copilot.
+        // In 2022 a page asking for an account came after the chat, and kept Visual Studio blocked for a minute.
+        Set(@"FeatureFlags\Shell\EnableWhatsNew", "Value", "dword", "0");
+        Set(@"FeatureFlags\VS\Copilot\BadgeTip", "Value", "dword", "0");
+        Set(@"Copilot\Experiments", "ChatWindowAutoShown", "dword", "1");
 
         // The switch of the targeted notices is read from the user's registry, outside the hive.
         using (var remote = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\VisualStudio\RemoteSettings"))
@@ -111,17 +117,22 @@ public sealed class VisualStudioHive
         // Resetting the settings answers the questions of the first start: the account, the theme, the kind of developer.
         using var tree = StartDevenv(null, "/resetsettings", "General.vssettings", "/command", "File.Exit");
         using var watch = new WindowWatch(tree);
-        Wait.Until(
-            "the first start to end",
-            () => tree.Root.HasExited || watch.WithoutWindow > Lingering,
-            FirstStartLimit,
-            () => string.Join("; ", TopLevelWindow.FindAll(tree.Root.Id).Select(window => window.ToString())));
+        try
+        {
+            Wait.Until("the first start to end", () => tree.Root.HasExited || watch.WithoutWindow > Lingering, FirstStartLimit);
+        }
+        catch (TimeoutException late)
+        {
+            // Cut short, it has always done what matters. If one day it has not, the next start stops at a dialog and says which.
+            HarnessLog.Write(late.Message);
+        }
+
         if (tree.Root.HasExited && tree.Root.ExitCode != 0)
         {
             throw new InvalidOperationException($"The first start of {this} ended with {tree.Root.ExitCode}.");
         }
 
-        HarnessLog.Write(tree.Root.HasExited ? "the first start ended" : "the first start closed its window and did not end");
+        HarnessLog.Write(tree.Root.HasExited ? "the first start ended" : "the first start did not end, and is ended now");
     }
 
     /// <summary>Starts Visual Studio in this hive, with a solution or with none.</summary>

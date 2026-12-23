@@ -10,14 +10,24 @@ namespace CoverageTools.Probe;
 
 [Export(typeof(IWpfTextViewMarginProvider))]
 [Name(ProbeMargin.MarginName)]
-[MarginContainer(PredefinedMarginNames.Left)]
-[Order(After = PredefinedMarginNames.LineNumber)]
-[ContentType("code")]
-[TextViewRole(PredefinedTextViewRoles.Document)]
+[MarginContainer(PredefinedMarginNames.LeftSelection)]
+[Order(Before = PredefinedMarginNames.Spacer)]
+[ContentType("text")]
+[TextViewRole(PredefinedTextViewRoles.PrimaryDocument)]
 internal sealed class ProbeMarginProvider : IWpfTextViewMarginProvider
 {
     public IWpfTextViewMargin CreateMargin(IWpfTextViewHost wpfTextViewHost, IWpfTextViewMargin marginContainer) =>
         new ProbeMargin(wpfTextViewHost.TextView);
+}
+
+/// <summary>Asks for what nobody offers, to find out where Visual Studio says so.</summary>
+[Export(typeof(BrokenPart))]
+internal sealed class BrokenPart
+{
+    [ImportingConstructor]
+    public BrokenPart([Import("CoverageTools.Probe.Missing")] object missing) => Missing = missing;
+
+    public object Missing { get; }
 }
 
 /// <summary>A coloured strip beside the lines: green on the odd ones, red on the even ones.</summary>

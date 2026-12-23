@@ -10,29 +10,33 @@ namespace CoverageTools.Probe;
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [Guid(ProbeIds.PackageString)]
 [ProvideMenuResource("Menus.ctmenu", 1)]
-[ProvideToolWindow(typeof(ProbeWindow))]
+[ProvideToolWindow(typeof(ProbeWindow), Style = VsDockStyle.Tabbed, Window = ToolWindowGuids80.ErrorList)]
 [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExistsAndFullyLoaded_string, PackageAutoLoadFlags.BackgroundLoad)]
 public sealed class ProbePackage : AsyncPackage
 {
     private IVsMonitorSelection? selection;
+    private IVsSolution? solution;
     private IVsOutputWindowPane? output;
+    private string? lastRefusal;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
         var loadedInBackground = !ThreadHelper.CheckAccess();
         var outputWindow = await GetServiceAsync(typeof(SVsOutputWindow));
         var monitorSelection = await GetServiceAsync(typeof(SVsShellMonitorSelection));
+        var openSolution = await GetServiceAsync(typeof(SVsSolution));
         var commands = await GetServiceAsync(typeof(IMenuCommandService));
 
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         selection = (IVsMonitorSelection)monitorSelection;
+        solution = (IVsSolution)openSolution;
         output = CreateOutputPane((IVsOutputWindow)outputWindow);
 
         var menu = (OleMenuCommandService)commands;
         menu.AddCommand(new OleMenuCommand((_, _) => Write("Command from the menu."), new CommandID(ProbeIds.CommandSet, ProbeIds.WriteCommand)));
         menu.AddCommand(new OleMenuCommand((_, _) => ShowWindow(), new CommandID(ProbeIds.CommandSet, ProbeIds.ShowWindowCommand)));
-        var item = new OleMenuCommand((_, _) => Write($"Command on the item {SelectedPath()}"), new CommandID(ProbeIds.CommandSet, ProbeIds.ItemCommand));
-        item.BeforeQueryStatus += (_, _) => item.Visible = item.Enabled = IsRunnable(SelectedPath());
+        var item = new OleMenuCommand((_, _) => WriteSelected(), new CommandID(ProbeIds.CommandSet, ProbeIds.ItemCommand));
+        item.BeforeQueryStatus += (_, _) => item.Visible = item.Enabled = IsOnDisk();
         menu.AddCommand(item);
 
         Write($"Package loaded, in the background: {loadedInBackground}.");
@@ -61,33 +65,53 @@ public sealed class ProbePackage : AsyncPackage
         Write("Window shown.");
     }).FileAndForget("coveragetools/probe/showwindow");
 
-    private static bool IsRunnable(string? path) =>
-        path is not null && (path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith(".sln", StringComparison.OrdinalIgnoreCase));
-
-    private string? SelectedPath()
+    private bool IsOnDisk()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (selection is null || ErrorHandler.Failed(selection.GetCurrentSelection(out var hierarchyPointer, out var itemId, out _, out var containerPointer)))
+        var (path, facts) = Selected();
+        if (File.Exists(path) || Directory.Exists(path))
         {
-            return null;
+            return true;
         }
 
+        var refusal = $"Nothing on the disk is selected: {path ?? "no path"}, {facts}";
+        if (refusal != lastRefusal)
+        {
+            Write(refusal);
+            lastRefusal = refusal;
+        }
+
+        return false;
+    }
+
+    private void WriteSelected()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var (path, facts) = Selected();
+        Write($"Command on the item {path}");
+        Write($"  {facts}");
+    }
+
+    /// <summary>The path of what is selected in Solution Explorer, and what Visual Studio says about it.</summary>
+    private (string? Path, string Facts) Selected()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        ErrorHandler.ThrowOnFailure(selection!.GetCurrentSelection(out var hierarchyPointer, out var itemId, out _, out var containerPointer));
         try
         {
-            if (hierarchyPointer == IntPtr.Zero || itemId is (uint)VSConstants.VSITEMID.Nil or (uint)VSConstants.VSITEMID.Selection)
+            var hierarchy = hierarchyPointer == IntPtr.Zero ? null : (IVsHierarchy)Marshal.GetObjectForIUnknown(hierarchyPointer);
+            string? canonicalName = null;
+            hierarchy?.GetCanonicalName(itemId, out canonicalName);
+            var kind = hierarchy switch { null => "no hierarchy", IVsSolution => "a solution", IVsProject => "a project", _ => "another hierarchy" };
+            var facts = $"{kind}, item 0x{itemId:x8}, canonical name {canonicalName ?? "none"}";
+
+            // The solution itself comes without a hierarchy.
+            if (itemId == (uint)VSConstants.VSITEMID.Root && hierarchy is null or IVsSolution)
             {
-                return null;
+                return (ErrorHandler.Succeeded(solution!.GetSolutionInfo(out _, out var solutionFile, out _)) ? solutionFile : null, facts);
             }
 
-            var hierarchy = (IVsHierarchy)Marshal.GetObjectForIUnknown(hierarchyPointer);
-            if (hierarchy is IVsSolution solution)
-            {
-                return ErrorHandler.Succeeded(solution.GetSolutionInfo(out _, out var solutionFile, out _)) ? solutionFile : null;
-            }
-
-            return ErrorHandler.Succeeded(hierarchy.GetCanonicalName(itemId, out var name)) ? name : null;
+            return (hierarchy is IVsProject project && ErrorHandler.Succeeded(project.GetMkDocument(itemId, out var document)) ? document : null, facts);
         }
         finally
         {

@@ -29,8 +29,13 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - VS Code no longer freezes when a C# test file has a string that begins with
   `@$"`.
+- Running a C# test file or a folder with coverage no longer leaves out the
+  test classes that come after a string such as `@""""`.
 - With a .NET and a Node or Python project in the same folder, a report that
   a run of the extension writes there is no longer counted twice.
+- Folders whose name begins with two dots work like any other: the test files
+  in them can be run with coverage, and a report in one no longer shows its
+  coverage on a file of the same name elsewhere in the workspace.
 - Coverage counts are now exactly the ones your test tool reports, for .NET
   and Node:
   - .NET code made by source generators is no longer left out of the totals,
