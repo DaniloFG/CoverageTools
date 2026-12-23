@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# A push makes the run of the one before it useless. On main every commit keeps its own.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # Lint, build, bundle size and unit tests on every OS the extension supports: the unit tests cover the
   # Windows command-line quoting and path handling, which nothing else exercises on Windows and macOS.
