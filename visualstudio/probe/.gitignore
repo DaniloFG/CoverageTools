@@ -1,0 +1,4 @@
+bin/
+obj/
+.vs/
+!loose/c8/bin/

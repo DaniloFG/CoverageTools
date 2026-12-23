@@ -1,0 +1,102 @@
+name: Visual Studio
+
+on:
+  push:
+    paths:
+      - 'visualstudio/**'
+      - '.github/workflows/visualstudio.yml'
+      - 'package-lock.json'
+  pull_request:
+    paths:
+      - 'visualstudio/**'
+      - '.github/workflows/visualstudio.yml'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  # One .vsix, built once, is what both versions of Visual Studio install.
+  package:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the .vsix
+        timeout-minutes: 8
+        run: dotnet build visualstudio/probe/ProbeExtension -c Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: visualstudio/probe/ProbeExtension/bin/Release/net472/*.vsix
+          if-no-files-found: error
+
+  integration:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, visualstudio: 17 }
+          - { os: windows-2025-vs2026, visualstudio: 18 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      COVERAGE_TOOLS_VSIX: ${{ github.workspace }}\vsix\CoverageTools.Probe.vsix
+      COVERAGE_TOOLS_VS_MAJOR: ${{ matrix.visualstudio }}
+      COVERAGE_TOOLS_TEST_RESULTS: ${{ github.workspace }}\results
+      COVERAGE_TOOLS_SCREEN: 1920x1080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: vsix
+      - name: Build the tests
+        timeout-minutes: 8
+        run: dotnet build visualstudio/probe/ProbeTests -c Release
+      - name: Run the tests
+        timeout-minutes: 30
+        run: dotnet test visualstudio/probe/ProbeTests -c Release --no-build --logger "console;verbosity=normal"
+      - name: Log of the harness
+        if: always()
+        timeout-minutes: 2
+        run: Get-Content results/harness.log
+      - name: Images
+        if: always()
+        shell: powershell
+        timeout-minutes: 3
+        run: visualstudio\probe\explore\show-images.ps1 -Results results
+
+  explore:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025-vs2026]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      RESULTS: ${{ github.workspace }}\results
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: results
+      - name: Settings
+        shell: pwsh
+        timeout-minutes: 6
+        run: visualstudio\probe\explore\settings.ps1 -Results $env:RESULTS
+      - name: First start
+        if: always()
+        shell: powershell
+        timeout-minutes: 18
+        run: |
+          Copy-Item visualstudio\probe\Sample $env:RUNNER_TEMP\Sample -Recurse
+          visualstudio\probe\explore\first-start.ps1 -Results $env:RESULTS -Solution $env:RUNNER_TEMP\Sample\Sample.sln
+      - name: Images
+        if: always()
+        shell: powershell
+        timeout-minutes: 3
+        run: visualstudio\probe\explore\show-images.ps1 -Results $env:RESULTS -Width 1280

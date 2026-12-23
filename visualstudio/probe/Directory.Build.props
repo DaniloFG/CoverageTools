@@ -1,0 +1,26 @@
+<Project>
+
+  <!-- Stops the upward search: the probe builds with or without the product's own files beside it. The settings and
+       the versions are the product's, so that the harness is compiled here exactly as it will be there. -->
+  <PropertyGroup>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>8.0</AnalysisLevel>
+    <IsPackable>false</IsPackable>
+    <NeutralLanguage>en-US</NeutralLanguage>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <VisualStudioSdkVersion>17.0.32112.339</VisualStudioSdkVersion>
+    <VssdkBuildToolsVersion Condition="'$(VssdkBuildToolsVersion)' == ''">18.13.1091</VssdkBuildToolsVersion>
+    <NetFrameworkReferencesVersion>1.0.3</NetFrameworkReferencesVersion>
+    <TestSdkVersion>17.11.1</TestSdkVersion>
+    <XunitVersion>2.9.2</XunitVersion>
+    <XunitRunnerVersion>2.8.2</XunitRunnerVersion>
+  </PropertyGroup>
+
+</Project>

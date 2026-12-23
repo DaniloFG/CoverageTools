@@ -1,0 +1,391 @@
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Windows.Automation;
+using EnvDTE80;
+
+namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
+
+/// <summary>
+/// A Visual Studio opened by the harness and driven from outside: commands go through its automation object, and what
+/// is on the screen is read and clicked through UI Automation.
+/// </summary>
+public sealed class VisualStudioApp : IDisposable
+{
+    private static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan SolutionLimit = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan CallLimit = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan CloseLimit = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan ScreenLimit = TimeSpan.FromSeconds(30);
+
+    private readonly ComThread com = new();
+    private readonly ProcessTree tree;
+    private readonly WindowWatch watch;
+    private DTE2? automation;
+
+    private VisualStudioApp(VisualStudioHive hive, string solutionPath)
+    {
+        Hive = hive;
+        ActivityLogPath = Path.Combine(HarnessSettings.ResultsDirectory, "ActivityLog.xml");
+        File.Delete(ActivityLogPath);
+
+        // The file of /log is the last thing on the line: Visual Studio reads what follows the switch as its name.
+        tree = hive.StartDevenv(solutionPath, "/log", ActivityLogPath);
+        watch = new WindowWatch(tree);
+        ProcessId = tree.Root.Id;
+    }
+
+    public VisualStudioHive Hive { get; }
+
+    public int ProcessId { get; }
+
+    public string ActivityLogPath { get; }
+
+    /// <summary>The handle of the main window; zero until Visual Studio has one.</summary>
+    public IntPtr MainWindow { get; private set; }
+
+    /// <summary>False from the moment it is closed, or dies.</summary>
+    public bool IsRunning => !tree.Root.HasExited;
+
+    /// <summary>Opens a solution, and returns when it is loaded and the window is maximized.</summary>
+    public static VisualStudioApp Start(VisualStudioHive hive, string solutionPath)
+    {
+        var app = new VisualStudioApp(hive, solutionPath);
+        try
+        {
+            app.Attach();
+            app.WaitForSolution(solutionPath);
+            return app;
+        }
+        catch (Exception error)
+        {
+            FailureReport.Write(app, "start", error);
+            app.Kill();
+            app.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Asks something of the automation object of Visual Studio, in the only thread where that is safe.</summary>
+    /// <exception cref="TimeoutException">No answer in time: as a rule, a modal dialog is open.</exception>
+    public T Dte<T>(Func<DTE2, T> calls, TimeSpan? limit = null)
+    {
+        var target = automation ?? throw new InvalidOperationException("Visual Studio has not offered its automation object yet.");
+        try
+        {
+            return com.Invoke(() => calls(target), limit ?? CallLimit);
+        }
+        catch (COMException error) when (tree.Root.HasExited)
+        {
+            throw Exited("answering a call", error);
+        }
+    }
+
+    public void Dte(Action<DTE2> calls, TimeSpan? limit = null) => Dte(
+        dte =>
+        {
+            calls(dte);
+            return true;
+        },
+        limit);
+
+    /// <summary>Runs a command by its name, for example "File.SaveAll".</summary>
+    public void ExecuteCommand(string name, string arguments = "")
+    {
+        HarnessLog.Write($"command {name} {arguments}".TrimEnd());
+        Dte(dte => dte.ExecuteCommand(name, arguments));
+    }
+
+    /// <summary>Runs a command by the identity that the .vsct gives it.</summary>
+    public void ExecuteCommand(Guid commandSet, int id)
+    {
+        HarnessLog.Write($"command {commandSet} 0x{id:x4}");
+        Dte(dte =>
+        {
+            object? input = null;
+            object? output = null;
+            dte.Commands.Raise(commandSet.ToString("B"), id, ref input, ref output);
+        });
+    }
+
+    /// <summary>Whether the command can run now, with what is selected now.</summary>
+    public bool IsCommandAvailable(Guid commandSet, int id) => Dte(dte => dte.Commands.Item(commandSet.ToString("B"), id).IsAvailable);
+
+    /// <summary>The whole text of a pane of the Output window; null when there is no pane with that name.</summary>
+    public string? ReadOutputPane(string name) => Dte(dte =>
+    {
+        foreach (EnvDTE.OutputWindowPane pane in dte.ToolWindows.OutputWindow.OutputWindowPanes)
+        {
+            if (pane.Name == name)
+            {
+                var document = pane.TextDocument;
+                return document.StartPoint.CreateEditPoint().GetText(document.EndPoint);
+            }
+        }
+
+        return null;
+    });
+
+    /// <summary>Waits for a text in a pane of the Output window, and returns everything that is there by then.</summary>
+    public string WaitForOutput(string pane, string text, TimeSpan limit)
+    {
+        string? last = null;
+        return Wait.For(
+            $"\"{text}\" in the output pane \"{pane}\"",
+            () =>
+            {
+                ThrowIfExited("writing to the output pane");
+                last = ReadOutputPane(pane);
+                return last is not null && last.Contains(text) ? last : null;
+            },
+            limit,
+            () => last is null ? "There is no such pane." : $"The pane has:{Environment.NewLine}{last}");
+    }
+
+    /// <summary>What Visual Studio has written about itself since it started.</summary>
+    public ActivityLog ReadActivityLog() => ActivityLog.Read(ActivityLogPath);
+
+    /// <summary>Waits for a package to load by itself; the ones that load on demand never do.</summary>
+    public void WaitForPackage(Guid package, TimeSpan limit) => Wait.Until(
+        $"the package {package} to load",
+        () =>
+        {
+            ThrowIfExited("loading the package");
+            return ReadActivityLog().HasLoaded(package);
+        },
+        limit,
+        () =>
+        {
+            var about = ReadActivityLog().Entries
+                .Where(entry => entry.Guid == package || entry.Description.IndexOf(package.ToString(), StringComparison.OrdinalIgnoreCase) >= 0)
+                .Select(entry => entry.ToString())
+                .DefaultIfEmpty("nothing");
+            return $"The activity log says about it: {string.Join(Environment.NewLine, about)}";
+        });
+
+    /// <summary>Opens a file in its editor, with the caret on a line.</summary>
+    public void OpenDocument(string path, int line = 1)
+    {
+        HarnessLog.Write($"open {path}, line {line}");
+        Dte(dte =>
+        {
+            dte.ItemOperations.OpenFile(path, EnvDTE.Constants.vsViewKindPrimary).Activate();
+            ((EnvDTE.TextSelection)dte.ActiveDocument.Selection).GotoLine(line);
+        });
+    }
+
+    /// <summary>
+    /// Selects an item in Solution Explorer, by the names on the way to it from the solution: a project, a folder, a
+    /// file. Without names, selects the solution itself.
+    /// </summary>
+    public void SelectInSolutionExplorer(params string[] names)
+    {
+        HarnessLog.Write($"select {string.Join(" > ", names)} in Solution Explorer");
+        Dte(dte => dte.ToolWindows.SolutionExplorer.Parent.Activate());
+
+        // Expanding a node starts to fill it, and it is only full some time later.
+        var there = "";
+        Wait.Until(
+            $"{string.Join(" > ", names)} in Solution Explorer",
+            () => Dte(dte =>
+            {
+                var node = dte.ToolWindows.SolutionExplorer.UIHierarchyItems.Item(1);
+                foreach (var name in names)
+                {
+                    var children = node.UIHierarchyItems;
+                    children.Expanded = true;
+                    there = string.Join(", ", children.Cast<EnvDTE.UIHierarchyItem>().Select(child => child.Name));
+                    if (children.Cast<EnvDTE.UIHierarchyItem>().FirstOrDefault(child => child.Name == name) is not { } next)
+                    {
+                        return false;
+                    }
+
+                    node = next;
+                }
+
+                node.Select(EnvDTE.vsUISelectionType.vsUISelectionTypeSelect);
+                return true;
+            }),
+            ScreenLimit,
+            () => $"The last level opened has: {there}.");
+    }
+
+    /// <summary>Waits for a control, by its AutomationId, in the main window or in any other one that Visual Studio has open.</summary>
+    public AutomationElement FindElement(string automationId, TimeSpan? limit = null) =>
+        FindElement($"the control \"{automationId}\"", window => window.Find(automationId), limit);
+
+    /// <summary>Waits for a control, by its type and name: for what has no AutomationId, such as the items of a menu.</summary>
+    public AutomationElement FindElement(ControlType type, string name, TimeSpan? limit = null) =>
+        FindElement($"the {type.ProgrammaticName} \"{name}\"", window => window.Find(type, name), limit);
+
+    /// <summary>Photographs the window of Visual Studio as it is now; the photo goes to the results folder.</summary>
+    public Photo Screenshot(string name) => Photo.OfWindow(name, MainWindow);
+
+    /// <summary>The visible windows of Visual Studio, the one in front first.</summary>
+    public IReadOnlyList<TopLevelWindow> Windows() => TopLevelWindow.FindAll(ProcessId);
+
+    /// <summary>
+    /// Runs the body of a test. If it fails, everything that helps to find out why goes to the log and to the results
+    /// folder, and any dialog left open is closed, so that the next test does not find it in its way.
+    /// </summary>
+    public void Check(Action test, [CallerMemberName] string name = "")
+    {
+        HarnessLog.Time($"test {name}", () =>
+        {
+            try
+            {
+                test();
+            }
+            catch (Exception error)
+            {
+                FailureReport.Write(this, name, error);
+                CloseDialogs();
+                throw;
+            }
+        });
+    }
+
+    /// <summary>Closes the solution without saving and ends Visual Studio; one that does not end in time is killed.</summary>
+    /// <returns>False when it had to be killed.</returns>
+    public bool Close()
+    {
+        if (!IsRunning)
+        {
+            return true;
+        }
+
+        try
+        {
+            Dte(dte =>
+            {
+                dte.Documents.CloseAll(EnvDTE.vsSaveChanges.vsSaveChangesNo);
+                dte.Solution.Close(SaveFirst: false);
+                dte.Quit();
+            });
+        }
+        catch (Exception error) when (error is COMException or TimeoutException or VisualStudioExitedException or InvalidOperationException)
+        {
+            HarnessLog.Write($"Visual Studio did not take the order to close: {error.Message}");
+        }
+
+        if (tree.Root.WaitForExit((int)CloseLimit.TotalMilliseconds))
+        {
+            HarnessLog.Write($"Visual Studio ended with {tree.Root.ExitCode}");
+            return true;
+        }
+
+        FailureReport.Write(this, "close", new TimeoutException($"Visual Studio did not end in {CloseLimit.TotalSeconds:0} s."));
+        Kill();
+        return false;
+    }
+
+    /// <summary>Ends Visual Studio and everything it started, without asking.</summary>
+    public void Kill() => tree.Kill();
+
+    public void Dispose()
+    {
+        Close();
+        watch.Dispose();
+        automation = null;
+        com.Dispose();
+        tree.Dispose();
+    }
+
+    internal static object? FindAutomationObject(int majorVersion, int processId)
+    {
+        var name = $"!VisualStudio.DTE.{majorVersion}.0:{processId}";
+        return RunningObjectTable.Find(candidate => candidate == name);
+    }
+
+    private void Attach()
+    {
+        HarnessLog.Time("Visual Studio offers its automation object", () => automation = Wait.For(
+            "Visual Studio to offer its automation object",
+            () =>
+            {
+                ThrowIfExited("starting");
+                return com.Invoke(() => (DTE2?)FindAutomationObject(Hive.Instance.Version.Major, ProcessId), CallLimit);
+            },
+            StartLimit,
+            DescribeWindows));
+        HarnessLog.Time("Visual Studio shows its window", () => Wait.Until(
+            "the main window",
+            () =>
+            {
+                ThrowIfExited("opening its window");
+                MainWindow = Dte(dte => dte.MainWindow.Visible ? dte.MainWindow.HWnd : IntPtr.Zero);
+                return MainWindow != IntPtr.Zero && NativeMethods.IsWindowVisible(MainWindow);
+            },
+            StartLimit,
+            DescribeWindows));
+        Dte(dte =>
+        {
+            dte.MainWindow.WindowState = EnvDTE.vsWindowState.vsWindowStateMaximize;
+            dte.MainWindow.Activate();
+        });
+    }
+
+    private void WaitForSolution(string solutionPath)
+    {
+        var state = "";
+        HarnessLog.Time("the solution loads", () => Wait.Until(
+            $"{solutionPath} to load",
+            () =>
+            {
+                ThrowIfExited("loading the solution");
+                return Dte(dte =>
+                {
+                    var projects = dte.Solution.Projects.Cast<EnvDTE.Project>().ToArray();
+                    state = $"Open: {dte.Solution.IsOpen}. Projects: {string.Join(", ", projects.Select(project => $"{project.Name} ({project.Kind})"))}.";
+                    return dte.Solution.IsOpen && projects.Length > 0
+                        && projects.All(project => project.Kind != EnvDTE.Constants.vsProjectKindUnmodeled);
+                });
+            },
+            SolutionLimit,
+            () => $"{state} {DescribeWindows()}"));
+    }
+
+    private AutomationElement FindElement(string what, Func<AutomationElement, AutomationElement?> find, TimeSpan? limit) => Wait.For(
+        what,
+        () =>
+        {
+            ThrowIfExited("showing a control");
+
+            // Menus and floating windows are windows of their own, in front of the main one.
+            return Windows()
+                .Where(window => window.IsLarge)
+                .Select(window => find(AutomationElement.FromHandle(window.Handle)))
+                .FirstOrDefault(found => found is not null);
+        },
+        limit ?? ScreenLimit,
+        DescribeWindows);
+
+    private void CloseDialogs()
+    {
+        for (var attempt = 0; attempt < 5 && MainWindow != IntPtr.Zero && !NativeMethods.IsWindowEnabled(MainWindow); attempt++)
+        {
+            if (Windows().FirstOrDefault(window => window.IsEnabled && window.Handle != MainWindow && window.Title.Length > 0) is not { } dialog)
+            {
+                return;
+            }
+
+            HarnessLog.Write($"  closing {dialog}");
+            NativeMethods.PostMessage(dialog.Handle, NativeMethods.CloseWindow, IntPtr.Zero, IntPtr.Zero);
+            System.Threading.Thread.Sleep(1000);
+        }
+    }
+
+    private string DescribeWindows() =>
+        $"Its windows: {string.Join("; ", Windows().Select(window => window.ToString()).DefaultIfEmpty("none"))}.";
+
+    private void ThrowIfExited(string doing)
+    {
+        if (tree.Root.HasExited)
+        {
+            throw Exited(doing, null);
+        }
+    }
+
+    private VisualStudioExitedException Exited(string doing, Exception? cause) =>
+        new($"Visual Studio ended with {tree.Root.ExitCode} while {doing}.", cause);
+}
