@@ -195,8 +195,8 @@ public class GlobTests
     [InlineData("\u00e9", "{*,**}\u00e9{*,**}\u00e9{*,**}b", false)]
     public void A_long_path_takes_a_time_that_grows_with_its_length(string part, string glob, bool expected)
     {
-        var path = SmallStack.Repeat(part);
-        Assert.Equal(expected, SmallStack.Run(() => Glob.MatchesAny(path, [glob])));
+        var path = Bounded.Repeat(part);
+        Assert.Equal(expected, Bounded.Run(() => Glob.MatchesAny(path, [glob])));
     }
 
     [Theory]
@@ -216,17 +216,17 @@ public class GlobTests
     [InlineData("b,", "", "", "b,", false)]
     public void A_long_glob_takes_a_time_that_grows_with_its_length(string before, string middle, string after, string path, bool expected)
     {
-        var glob = SmallStack.Repeat(before) + middle + string.Concat(Enumerable.Repeat(after, SmallStack.Size / before.Length));
-        Assert.Equal(expected, SmallStack.Run(() => Glob.MatchesAny(path, [glob])));
+        var glob = Bounded.Repeat(before) + middle + string.Concat(Enumerable.Repeat(after, Bounded.Size / before.Length));
+        Assert.Equal(expected, Bounded.Run(() => Glob.MatchesAny(path, [glob])));
     }
 
     [Fact]
     public void A_long_list_of_alternatives_takes_a_time_that_grows_with_its_length()
     {
-        var names = Enumerable.Range(0, SmallStack.Size / 8).Select(i => $"n{i:D6}").ToArray();
-        var set = SmallStack.Run(() => new GlobSet([$"**/{{{string.Join(",", names)}}}/*.cs"]));
+        var names = Enumerable.Range(0, Bounded.Size / 8).Select(i => $"n{i:D6}").ToArray();
+        var set = Bounded.Run(() => new GlobSet([$"**/{{{string.Join(",", names)}}}/*.cs"]));
 
-        Assert.True(SmallStack.Run(() => names.Where((_, i) => i % 1_000 == 0).All(name => set.IsMatch($"src/{name}/a.cs"))));
+        Assert.True(Bounded.Run(() => names.Where((_, i) => i % 1_000 == 0).All(name => set.IsMatch($"src/{name}/a.cs"))));
         Assert.False(set.IsMatch("src/n1/a.cs"));
     }
 
