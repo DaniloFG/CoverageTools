@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <Description>Coverage Tools for Visual Studio: the package, its window and what it draws in the editor.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CoverageTools.Core/CoverageTools.Core.csproj" />
+    <!-- .NET Framework lacks these attributes, and those of the engine are internal to it. -->
+    <Compile Include="../CoverageTools.Core/Shared/Polyfills.cs" Link="Polyfills.cs" />
+    <InternalsVisibleTo Include="CoverageTools.VisualStudio.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="$(NetFrameworkReferencesVersion)" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="$(VisualStudioSdkVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Design" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+  <!-- The tools that compile the command table and make the .vsix only run on Windows. Elsewhere this project is its C#. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <VSSDKBuildToolsAutoSetup>true</VSSDKBuildToolsAutoSetup>
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="$(VssdkBuildToolsVersion)" PrivateAssets="all" />
+    <VSCTCompile Include="**/*.vsct" ResourceName="Menus.ctmenu" />
+  </ItemGroup>
+
+</Project>

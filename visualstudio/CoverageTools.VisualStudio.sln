@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CoverageTools.Core", "src\CoverageTools.Core\CoverageTools.Core.csproj", "{8F9528F2-B342-4455-8487-14B0B4D69492}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CoverageTools.VisualStudio", "src\CoverageTools.VisualStudio\CoverageTools.VisualStudio.csproj", "{942DCD6A-3ADE-4345-93FE-D117636E7810}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CoverageTools.Core.Tests", "tests\CoverageTools.Core.Tests\CoverageTools.Core.Tests.csproj", "{3BCF48CE-ADE3-4FE6-9963-36717AC7D65C}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CoverageTools.VisualStudio.Tests", "tests\CoverageTools.VisualStudio.Tests\CoverageTools.VisualStudio.Tests.csproj", "{097CD079-CD07-4763-BDC2-F0A39CB1DF8F}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CoverageTools.VisualStudio.IntegrationTests", "tests\CoverageTools.VisualStudio.IntegrationTests\CoverageTools.VisualStudio.IntegrationTests.csproj", "{0C04D90E-0659-4E60-8372-572F5DF91E0C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8F9528F2-B342-4455-8487-14B0B4D69492}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F9528F2-B342-4455-8487-14B0B4D69492}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F9528F2-B342-4455-8487-14B0B4D69492}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F9528F2-B342-4455-8487-14B0B4D69492}.Release|Any CPU.Build.0 = Release|Any CPU
+		{942DCD6A-3ADE-4345-93FE-D117636E7810}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{942DCD6A-3ADE-4345-93FE-D117636E7810}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{942DCD6A-3ADE-4345-93FE-D117636E7810}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{942DCD6A-3ADE-4345-93FE-D117636E7810}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3BCF48CE-ADE3-4FE6-9963-36717AC7D65C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3BCF48CE-ADE3-4FE6-9963-36717AC7D65C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3BCF48CE-ADE3-4FE6-9963-36717AC7D65C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3BCF48CE-ADE3-4FE6-9963-36717AC7D65C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{097CD079-CD07-4763-BDC2-F0A39CB1DF8F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{097CD079-CD07-4763-BDC2-F0A39CB1DF8F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{097CD079-CD07-4763-BDC2-F0A39CB1DF8F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{097CD079-CD07-4763-BDC2-F0A39CB1DF8F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0C04D90E-0659-4E60-8372-572F5DF91E0C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0C04D90E-0659-4E60-8372-572F5DF91E0C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0C04D90E-0659-4E60-8372-572F5DF91E0C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0C04D90E-0659-4E60-8372-572F5DF91E0C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{8F9528F2-B342-4455-8487-14B0B4D69492} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{942DCD6A-3ADE-4345-93FE-D117636E7810} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{3BCF48CE-ADE3-4FE6-9963-36717AC7D65C} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{097CD079-CD07-4763-BDC2-F0A39CB1DF8F} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{0C04D90E-0659-4E60-8372-572F5DF91E0C} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+	EndGlobalSection
+EndGlobal

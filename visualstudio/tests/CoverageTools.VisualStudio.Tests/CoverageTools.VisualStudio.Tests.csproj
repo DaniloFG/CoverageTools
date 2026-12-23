@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <!-- Elsewhere the tests only compile. -->
+    <IsTestProject>$([MSBuild]::IsOSPlatform('Windows'))</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CoverageTools.VisualStudio/CoverageTools.VisualStudio.csproj" />
+    <ProjectReference Include="../../src/CoverageTools.Core/CoverageTools.Core.csproj" />
+    <!-- Its own copy: with those of two other assemblies in sight, the compiler takes neither. -->
+    <Compile Include="../../src/CoverageTools.Core/Shared/Polyfills.cs" Link="Polyfills.cs" />
+    <Compile Include="../CoverageTools.Core.Tests/Support/FakeCoverageToolsService.cs" Link="Support/FakeCoverageToolsService.cs" />
+    <Compile Include="../CoverageTools.Core.Tests/Support/Phase.cs" Link="Support/Phase.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="$(NetFrameworkReferencesVersion)" PrivateAssets="all" />
+    <!-- Visual Studio's assemblies go next to the tests where they run, as there is no Visual Studio around them. -->
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="$(VisualStudioSdkVersion)" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="$(VisualStudioSdkVersion)" ExcludeAssets="runtime" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+    <PackageReference Include="Microsoft.VisualStudio.SDK.TestFramework" Version="$(VisualStudioTestFrameworkVersion)" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(TestSdkVersion)" />
+    <PackageReference Include="xunit" Version="$(XunitVersion)" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="$(XunitRunnerVersion)" PrivateAssets="all" />
+    <PackageReference Include="Xunit.StaFact" Version="$(XunitStaFactVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

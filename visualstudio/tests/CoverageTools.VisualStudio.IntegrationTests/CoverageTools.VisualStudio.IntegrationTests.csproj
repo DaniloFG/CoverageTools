@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <!-- Elsewhere the tests only compile. -->
+    <IsTestProject>$([MSBuild]::IsOSPlatform('Windows'))</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Nothing of the extension is referenced: it is driven from outside, as a user would, and only what it is known by is shared. -->
+    <Compile Include="../../src/CoverageTools.Core/Shared/Polyfills.cs" Link="Polyfills.cs" />
+    <Compile Include="../../src/CoverageTools.VisualStudio/Ids.cs" Link="Ids.cs" />
+    <Compile Include="../../src/CoverageTools.VisualStudio/AutomationIds.cs" Link="AutomationIds.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="$(NetFrameworkReferencesVersion)" PrivateAssets="all" />
+    <PackageReference Include="EnvDTE80" Version="$(VisualStudioSdkVersion)" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(TestSdkVersion)" />
+    <PackageReference Include="xunit" Version="$(XunitVersion)" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="$(XunitRunnerVersion)" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

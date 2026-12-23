@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable">
+
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+  <Include href="KnownImageIds.vsct" />
+
+  <Commands package="Package">
+
+    <Menus>
+      <Menu guid="CommandSet" id="WindowToolbar" type="ToolWindowToolbar">
+        <CommandFlag>DefaultDocked</CommandFlag>
+        <Strings>
+          <ButtonText>Coverage</ButtonText>
+        </Strings>
+      </Menu>
+      <Menu guid="CommandSet" id="ExtensionsMenu" priority="0x0100" type="Menu">
+        <Parent guid="CommandSet" id="ExtensionsGroup" />
+        <Strings>
+          <ButtonText>Coverage Tools</ButtonText>
+        </Strings>
+      </Menu>
+    </Menus>
+
+    <Groups>
+      <Group guid="CommandSet" id="ToolbarRunGroup" priority="0x0100">
+        <Parent guid="CommandSet" id="WindowToolbar" />
+      </Group>
+      <Group guid="CommandSet" id="ToolbarViewGroup" priority="0x0200">
+        <Parent guid="CommandSet" id="WindowToolbar" />
+      </Group>
+      <Group guid="CommandSet" id="ExtensionsGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_EXTENSIONS" />
+      </Group>
+      <Group guid="CommandSet" id="ExtensionsRunGroup" priority="0x0100">
+        <Parent guid="CommandSet" id="ExtensionsMenu" />
+      </Group>
+      <Group guid="CommandSet" id="ExtensionsViewGroup" priority="0x0200">
+        <Parent guid="CommandSet" id="ExtensionsMenu" />
+      </Group>
+      <Group guid="CommandSet" id="ExtensionsMoveGroup" priority="0x0300">
+        <Parent guid="CommandSet" id="ExtensionsMenu" />
+      </Group>
+      <Group guid="CommandSet" id="RunHereGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_PROJNODE" />
+      </Group>
+    </Groups>
+
+    <Buttons>
+      <Button guid="CommandSet" id="RunAll" priority="0x0100" type="Button">
+        <Parent guid="CommandSet" id="ExtensionsRunGroup" />
+        <Icon guid="ImageCatalogGuid" id="RunAll" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DefaultDisabled</CommandFlag>
+        <Strings>
+          <ButtonText>Run All Coverage</ButtonText>
+          <LocCanonicalName>.CoverageTools.RunAll</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="CommandSet" id="ChooseProjects" priority="0x0200" type="Button">
+        <Parent guid="CommandSet" id="ExtensionsRunGroup" />
+        <Icon guid="ImageCatalogGuid" id="Checklist" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DefaultDisabled</CommandFlag>
+        <Strings>
+          <ButtonText>Run Coverage...</ButtonText>
+          <LocCanonicalName>.CoverageTools.ChooseProjects</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="CommandSet" id="Stop" priority="0x0300" type="Button">
+        <Parent guid="CommandSet" id="ExtensionsRunGroup" />
+        <Icon guid="ImageCatalogGuid" id="Stop" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DefaultDisabled</CommandFlag>
+        <Strings>
+          <ButtonText>Stop Coverage</ButtonText>
+          <LocCanonicalName>.CoverageTools.Stop</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="CommandSet" id="Clear" priority="0x0100" type="Button">
+        <Parent guid="CommandSet" id="ExtensionsViewGroup" />
+        <Icon guid="ImageCatalogGuid" id="ClearWindowContent" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DefaultDisabled</CommandFlag>
+        <Strings>
+          <ButtonText>Clear Coverage</ButtonText>
+          <LocCanonicalName>.CoverageTools.Clear</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="CommandSet" id="ShowWindow" priority="0x0200" type="Button">
+        <Parent guid="CommandSet" id="ExtensionsViewGroup" />
+        <Icon guid="ImageCatalogGuid" id="CodeCoverage" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Coverage Window</ButtonText>
+          <LocCanonicalName>.CoverageTools.ShowWindow</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="CommandSet" id="ToggleEditorMarks" priority="0x0300" type="Button">
+        <Parent guid="CommandSet" id="ExtensionsViewGroup" />
+        <Icon guid="ImageCatalogGuid" id="HighlightText" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show Coverage in the Editor</ButtonText>
+          <LocCanonicalName>.CoverageTools.ToggleEditorMarks</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="CommandSet" id="NextUncoveredLine" priority="0x0100" type="Button">
+        <Parent guid="CommandSet" id="ExtensionsMoveGroup" />
+        <Icon guid="ImageCatalogGuid" id="GoToNextUncovered" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DefaultDisabled</CommandFlag>
+        <Strings>
+          <ButtonText>Go to Next Uncovered Line</ButtonText>
+          <LocCanonicalName>.CoverageTools.NextUncoveredLine</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="CommandSet" id="PreviousUncoveredLine" priority="0x0200" type="Button">
+        <Parent guid="CommandSet" id="ExtensionsMoveGroup" />
+        <CommandFlag>DefaultDisabled</CommandFlag>
+        <Strings>
+          <ButtonText>Go to Previous Uncovered Line</ButtonText>
+          <LocCanonicalName>.CoverageTools.PreviousUncoveredLine</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="CommandSet" id="RunHere" priority="0x0100" type="Button">
+        <Parent guid="CommandSet" id="RunHereGroup" />
+        <Icon guid="ImageCatalogGuid" id="CodeCoverage" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Run Coverage</ButtonText>
+          <LocCanonicalName>.CoverageTools.RunHere</LocCanonicalName>
+        </Strings>
+      </Button>
+    </Buttons>
+
+  </Commands>
+
+  <CommandPlacements>
+    <CommandPlacement guid="CommandSet" id="RunAll" priority="0x0100">
+      <Parent guid="CommandSet" id="ToolbarRunGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="ChooseProjects" priority="0x0200">
+      <Parent guid="CommandSet" id="ToolbarRunGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="Stop" priority="0x0300">
+      <Parent guid="CommandSet" id="ToolbarRunGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="Clear" priority="0x0100">
+      <Parent guid="CommandSet" id="ToolbarViewGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="ToggleEditorMarks" priority="0x0200">
+      <Parent guid="CommandSet" id="ToolbarViewGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="ShowWindow" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_SOLNNODE" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_FOLDERNODE" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ITEMNODE" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIPROJ" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIITEM" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIFOLDER" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIPROJFLDR" />
+    </CommandPlacement>
+  </CommandPlacements>
+
+  <!-- The numbers are those of Ids.cs. -->
+  <Symbols>
+    <GuidSymbol name="Package" value="{d2a5788a-b257-4436-b4a3-645283d812b2}" />
+    <GuidSymbol name="CommandSet" value="{6a34d370-ece5-46bf-aa2a-23784ae340df}">
+      <IDSymbol name="RunAll" value="0x0100" />
+      <IDSymbol name="ChooseProjects" value="0x0101" />
+      <IDSymbol name="Stop" value="0x0102" />
+      <IDSymbol name="Clear" value="0x0103" />
+      <IDSymbol name="ShowWindow" value="0x0104" />
+      <IDSymbol name="ToggleEditorMarks" value="0x0105" />
+      <IDSymbol name="NextUncoveredLine" value="0x0106" />
+      <IDSymbol name="PreviousUncoveredLine" value="0x0107" />
+      <IDSymbol name="RunHere" value="0x0110" />
+      <IDSymbol name="WindowToolbar" value="0x1000" />
+      <IDSymbol name="ExtensionsMenu" value="0x1001" />
+      <IDSymbol name="ToolbarRunGroup" value="0x1100" />
+      <IDSymbol name="ToolbarViewGroup" value="0x1101" />
+      <IDSymbol name="ExtensionsGroup" value="0x1110" />
+      <IDSymbol name="ExtensionsRunGroup" value="0x1111" />
+      <IDSymbol name="ExtensionsViewGroup" value="0x1112" />
+      <IDSymbol name="ExtensionsMoveGroup" value="0x1113" />
+      <IDSymbol name="RunHereGroup" value="0x1120" />
+    </GuidSymbol>
+  </Symbols>
+
+</CommandTable>
