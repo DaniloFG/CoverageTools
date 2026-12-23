@@ -43,8 +43,8 @@ public static class Merge
     }
 
     /// <summary>
-    /// The sum of the parts, which it takes over. Neighbours are added up first, then those sums: one part after the other onto a single sum
-    /// would copy it again for each of them.
+    /// The sum of the parts, whose list it takes over. Neighbours are added up first, then those sums: one part after the other onto a
+    /// single sum would copy it again for each of them.
     /// </summary>
     private static FileCoverage Union(List<FileCoverage> parts)
     {

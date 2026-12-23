@@ -70,7 +70,10 @@ public class FileBuilderTests
     [InlineData("sv-SE")]
     public void The_order_of_names_is_the_same_in_every_culture(string culture)
     {
-        string[] sorted = ["", "$", "B", "I", "Z", "_", "a", "a\u0000", "a-b", "ab", "i", "z", "\u00e4", "\u0130", "\u0131", "\ud83d\ude00", "\uff21"];
+        string[] sorted =
+        [
+            "", "$", "B", "I", "Z", "_", "a", "a\u0000", "a-b", "ab", "i", "z", "\u00e4", "\u0130", "\u0131", "\ud83d\ude00", "\uff21",
+        ];
         var before = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = new CultureInfo(culture);
         try

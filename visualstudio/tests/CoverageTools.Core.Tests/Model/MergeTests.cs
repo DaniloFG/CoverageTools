@@ -142,7 +142,7 @@ public class MergeTests
             {
                 var builder = new FileBuilder("/w/a.ts");
                 for (var i = random.Next(6); i > 0; i--) builder.AddLine(random.Next(3), random.Next(3) * 0x7fffffffL);
-                for (var i = random.Next(6); i > 0; i--) builder.AddDeclaration(random.Next(2) == 0 ? "f" : "g", 1, part, i, 0, random.Next(3));
+                for (var i = random.Next(6); i > 0; i--) builder.AddDeclaration("fg"[random.Next(2)] + "()", 1, part, i, 0, random.Next(3));
                 return builder.Build();
             }).ToArray();
 
