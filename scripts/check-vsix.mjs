@@ -6,7 +6,7 @@
 // build lets through: a package without its .pkgdef (it installs and never loads), without part of c8 (Node
 // projects fail), or with assemblies that Visual Studio already has (the second copy can win).
 
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { annotation } from './visualstudio-actions.mjs';
@@ -282,10 +282,20 @@ function c8Problems(files) {
   ];
 }
 
+/** An annotation of the run in GitHub Actions. */
+function report(problem) {
+  if (process.env.GITHUB_ACTIONS === 'true') console.log(annotation('error', problem));
+  else console.error(problem);
+}
+
 function main() {
   const [file, version, ...rest] = process.argv.slice(2);
   if (file === undefined || !/^\d+\.\d+\.\d+$/.test(version ?? '') || rest.length > 0) {
     throw new Error('Usage: node scripts/check-vsix.mjs <package.vsix> <version x.y.z>');
+  }
+  if (!existsSync(file)) {
+    const where = "in the project's output folder, or where -p:TargetVsixContainer=<file> says";
+    throw new Error(`There is no ${file}. The build makes the package only on Windows, ${where}.`);
   }
   const { size } = statSync(file);
   if (size > 20 * MAX_PACKAGE_BYTES) {
@@ -295,10 +305,7 @@ function main() {
   const { publisher } = JSON.parse(readFileSync(join(root, 'visualstudio/publishManifest.json'), 'utf8'));
   const vsix = readFileSync(file);
   const problems = checkVsix(vsix, { version, publisher });
-  for (const problem of problems) {
-    if (process.env.GITHUB_ACTIONS === 'true') console.log(annotation('error', problem));
-    else console.error(`- ${problem}`);
-  }
+  problems.forEach((problem) => report(problem));
   if (problems.length > 0) {
     process.exitCode = 1;
     return;
@@ -312,7 +319,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   try {
     main();
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    report(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }
 }

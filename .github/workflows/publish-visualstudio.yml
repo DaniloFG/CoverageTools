@@ -178,8 +178,12 @@ jobs:
         id: tool
         run: |
           dotnet restore "$EXTENSION"
-          FOLDER=$(dotnet msbuild "$EXTENSION" -getProperty:VsSDKToolsPath | tr -d '\r')
-          echo "path=$FOLDER/VsixPublisher.exe" >> "$GITHUB_OUTPUT"
+          TOOL=$(dotnet msbuild "$EXTENSION" -getProperty:VsSDKToolsPath | tr -d '\r')/VsixPublisher.exe
+          if [ ! -f "$TOOL" ]; then
+            echo "::error::There is no $TOOL. It comes with Microsoft.VSSDK.BuildTools, which $EXTENSION has to reference."
+            exit 1
+          fi
+          echo "path=$TOOL" >> "$GITHUB_OUTPUT"
 
       # The page is visualstudio/publishManifest.json and what it names. Without VSCE_PAT it only warns.
       - name: Publish to the Visual Studio Marketplace

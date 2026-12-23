@@ -375,6 +375,15 @@ describe.skipIf(process.platform === 'win32')('its commands, with other programs
     expect(log).toContain('## [0.2.0]');
   });
 
+  test('a project that does not bring VsixPublisher: the step that looks for it says so', () => {
+    run('version');
+    run('package');
+    rmSync(path.join(fakes, 'VsixPublisher.exe'));
+    const { failed, log } = run('publish');
+    expect(failed).toBe('Find VsixPublisher');
+    expect(log).toMatch(/^::error::.*Microsoft\.VSSDK\.BuildTools/m);
+  });
+
   test('a package with something wrong is not published', () => {
     writeFileSync(path.join(fakes, 'package.vsix'), pack({ ...GOOD, 'x.pdb': 'x' }));
     run('version');

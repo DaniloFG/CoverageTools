@@ -255,10 +255,13 @@ describe('the command', () => {
     expect(result.stderr).toMatch(/usage/i);
   });
 
-  test('a file that does not exist: a message, not a stack', () => {
-    const result = run(['none.vsix', '0.1.2']);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/none\.vsix/);
-    expect(result.stderr).not.toMatch(/\n\s+at /);
+  test('a package that the build did not make: where it should have come from', () => {
+    const local = run(['none.vsix', '0.1.2']);
+    expect(local.status).toBe(1);
+    expect(local.stderr).toMatch(/^There is no none\.vsix.*on Windows.*TargetVsixContainer.*\n$/);
+
+    const inActions = run(['none.vsix', '0.1.2'], { GITHUB_ACTIONS: 'true' });
+    expect(inActions.status).toBe(1);
+    expect(inActions.stdout).toBe(`::error::${local.stderr}`);
   });
 });
