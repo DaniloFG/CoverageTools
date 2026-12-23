@@ -27,10 +27,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 3
       - name: Build the .vsix
         timeout-minutes: 8
         run: dotnet build ${{ env.EXTENSION }} -c Release
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 3
         with:
           name: vsix
           path: ${{ env.EXTENSION }}/bin/Release/net472/${{ env.VSIX }}
@@ -50,7 +52,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 3
       - uses: actions/download-artifact@v4
+        timeout-minutes: 3
         with:
           name: vsix
           path: vsix
@@ -65,10 +69,6 @@ jobs:
           COVERAGE_TOOLS_TEST_RESULTS: ${{ github.workspace }}\results
           COVERAGE_TOOLS_SCREEN: 1920x1080
         run: dotnet test ${{ env.TESTS }} -c Release --no-build --logger "console;verbosity=normal"
-      - name: Log of the harness
-        if: always()
-        timeout-minutes: 2
-        run: Get-Content results/harness.log
       # In the log as well as in the artifact, because it can be read where artifacts cannot be downloaded: each one is
       # base64 between two lines with its name.
       - name: Photographs
@@ -85,25 +85,7 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         if: always()
+        timeout-minutes: 3
         with:
           name: results-${{ matrix.version }}
           path: results
-
-  explore:
-    needs: package
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: vsix
-          path: vsix
-      - name: Installer
-        shell: powershell
-        timeout-minutes: 12
-        run: visualstudio\probe\explore\installer.ps1 -Vsix vsix\${{ env.VSIX }}
