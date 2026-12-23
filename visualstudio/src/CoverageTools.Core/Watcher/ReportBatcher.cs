@@ -70,11 +70,11 @@ public sealed class ReportBatcher : IDisposable
             if (_disposed) return;
             if (!_groups.TryGetValue(key, out var group))
             {
-                group = new Group(key);
+                group = new Group(key, _options.Clock);
                 _groups.Add(key, group);
             }
             group.Written[reportPath] = ++_pushes;
-            Wait(group, _options.Debounce);
+            FlushAfter(_options.Debounce, group);
         }
     }
 
@@ -85,7 +85,7 @@ public sealed class ReportBatcher : IDisposable
         {
             if (_disposed) return;
             _disposed = true;
-            foreach (var group in _groups.Values) StopWaiting(group);
+            foreach (var group in _groups.Values) group.Wait.Stop();
             _groups.Clear();
         }
         // Not disposed: an ingestion that still runs may yet ask its token.
@@ -118,31 +118,16 @@ public sealed class ReportBatcher : IDisposable
         return rank;
     }
 
-    /// <summary>Under the lock: calls <see cref="Flush"/> after a while, in place of what was waited for before.</summary>
-    private void Wait(Group group, TimeSpan delay)
-    {
-        StopWaiting(group);
-        // A timer that is cancelled may have started: this is how its callback is told from that of the current one.
-        var wait = new object();
-        group.Wait = wait;
-        group.Timer = _options.Clock.After(delay, () => Flush(group, wait));
-    }
+    /// <summary>Under the lock.</summary>
+    private void FlushAfter(TimeSpan time, Group group) => group.Wait.Start(time, run => Flush(group, run));
 
-    private static void StopWaiting(Group group)
-    {
-        group.Timer?.Dispose();
-        group.Timer = null;
-        group.Wait = null;
-    }
-
-    private void Flush(Group group, object wait)
+    private void Flush(Group group, object run)
     {
         var suppressed = _options.IsSuppressed(group.Key);
         var many = !suppressed && _options.IngestsMany(group.Key);
         lock (_lock)
         {
-            if (group.Wait != wait) return;
-            StopWaiting(group);
+            if (!group.Wait.IsOver(run)) return;
             if (!suppressed)
             {
                 var written = BestOf(group.Written.Select(entry => new Report(many ? DirectoryOf(entry.Key) : "", entry.Key, entry.Value)));
@@ -173,8 +158,8 @@ public sealed class ReportBatcher : IDisposable
                 if (reports.Length == 0)
                 {
                     group.IsBusy = false;
-                    if (group.Failed.Length > 0 && group.Wait is null) Wait(group, _options.RetryDelay);
-                    if (group.Wait is null) _groups.Remove(group.Key);
+                    if (group.Failed.Length > 0 && !group.Wait.IsRunning) FlushAfter(_options.RetryDelay, group);
+                    if (!group.Wait.IsRunning) _groups.Remove(group.Key);
                     return;
                 }
                 group.Failed = NotReplaced(group.Failed, reports).ToArray();
@@ -210,9 +195,12 @@ public sealed class ReportBatcher : IDisposable
         public bool IsSecond { get; init; }
     }
 
-    private sealed class Group(string key)
+    private sealed class Group(string key, IClock clock)
     {
         public string Key => key;
+
+        /// <summary>For the group to be quiet, or for the time of another attempt.</summary>
+        public Countdown Wait { get; } = new(clock);
 
         /// <summary>The reports written since the group was last quiet, with the number of the last event of each.</summary>
         public Dictionary<string, long> Written { get; } = new(StringComparer.Ordinal);
@@ -225,10 +213,5 @@ public sealed class ReportBatcher : IDisposable
 
         /// <summary>Whether something is being taken in.</summary>
         public bool IsBusy { get; set; }
-
-        /// <summary>What the timer that runs is known by; null when none does.</summary>
-        public object? Wait { get; set; }
-
-        public IDisposable? Timer { get; set; }
     }
 }

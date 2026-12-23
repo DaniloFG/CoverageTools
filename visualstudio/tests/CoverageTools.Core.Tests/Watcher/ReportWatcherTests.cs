@@ -23,6 +23,7 @@ public sealed class ReportWatcherTests : IDisposable
     private Func<string, ParsedReport> _load = path => Report(path + ".js");
     private Project[] _projects = [];
     private Action<CancellationToken> _onFind = _ => { };
+    private Action<CancellationToken> _onLoad = _ => { };
 
     public ReportWatcherTests()
     {
@@ -548,6 +549,37 @@ public sealed class ReportWatcherTests : IDisposable
     }
 
     [Fact]
+    public void A_report_that_is_read_while_its_folder_is_closed_and_opened_again_is_not_stored()
+    {
+        _load = path =>
+        {
+            _watcher.Watch([], new Dictionary<string, Settings>());
+            Watch(Settings.Default, One, Two);
+            return Report(path);
+        };
+        Written("one/coverage/lcov.info");
+        Advance(5000);
+        Assert.Single(_loaded);
+        Assert.Empty(Keys);
+    }
+
+    [Fact]
+    public void Reading_a_report_is_cancelled_when_everything_is_closed_and_at_the_end()
+    {
+        var seen = new List<CancellationToken>();
+        _onLoad = seen.Add;
+        Written("one/coverage/lcov.info");
+        Advance(750);
+        _watcher.Watch([], new Dictionary<string, Settings>());
+        Watch(Settings.Default, One);
+        Written("one/coverage/lcov.info");
+        Advance(750);
+        Assert.Equal([true, false], seen.Select(token => token.IsCancellationRequested));
+        _watcher.Dispose();
+        Assert.Equal([true, true], seen.Select(token => token.IsCancellationRequested));
+    }
+
+    [Fact]
     public void What_fails_while_everything_is_closed_is_not_told_nor_tried_again()
     {
         _load = _ =>
@@ -609,6 +641,77 @@ public sealed class ReportWatcherTests : IDisposable
         _watcher.Dispose();
     }
 
+    [Fact]
+    public void The_others_are_called_with_no_lock_held()
+    {
+        var called = new ConcurrentDictionary<string, bool>();
+        ReportWatcher? watcher = null;
+        // Another thread can use the watcher meanwhile: it would wait forever for a lock held around the call.
+        T Free<T>(string call, T result)
+        {
+            if (watcher is null) return result;
+            called[call] = true;
+            Elsewhere.Run(() => watcher.Watch([One], new Dictionary<string, Settings> { [One.Path] = Settings.Default }));
+            return result;
+        }
+
+        var events = new FakeFileEvents(PathRules.Posix, path => Free("KindOnDisk", _files.KindOf(path)));
+        events.Watch([One], new Dictionary<string, IReadOnlyList<string>>());
+        _onFind = _ => Free("Find", 0);
+        _load = path => Free("Load", path.Contains("bad") ? throw new ReportParseException("bad") : Report(path));
+        using (watcher = new ReportWatcher(Services() with
+        {
+            Events = events,
+            Coverage = new HookedSink(() => Free("Replace", 0)),
+            MakeReader = () => Free("MakeReader", new Reader(this)),
+            Projects = () => Free("Projects", _projects),
+            IsSuppressed = _ => Free("IsSuppressed", false),
+            Log = _ => Free("Log", 0),
+        }))
+        {
+            watcher.Watch([One], new Dictionary<string, Settings> { [One.Path] = Settings.Default });
+            _files.Write("one/moved/coverage/lcov.info", "", _clock.UtcNow);
+            events.Raise(FileEventKind.Created, _files.At("one/moved"));
+            events.Raise(FileEventKind.Created, _files.At("one/bad/coverage/lcov.info"));
+            events.Lose(One);
+            Advance(5000);
+            events.Raise(FileEventKind.Created, _files.At("one/moved"));
+            Advance(5000);
+        }
+        Assert.Equal(["Find", "IsSuppressed", "KindOnDisk", "Load", "Log", "MakeReader", "Projects", "Replace"], called.Keys.Order());
+    }
+
+    [Fact]
+    public async Task Events_searches_and_changes_of_the_settings_at_the_same_time_end_with_the_last_report_and_at_rest()
+    {
+        var other = Settings.Default with { WatchGlobs = ["**/lcov.info"], Exclude = [] };
+        for (var i = 0; i < 20; i++) _files.Write($"one/moved{i}/coverage/lcov.info", "", _clock.UtcNow);
+        var changing = Task.Run(() =>
+        {
+            for (var i = 0; i < 2000; i++) _watcher.Watch([One, Two], new Dictionary<string, Settings> { [One.Path] = i % 2 == 0 ? other : Settings.Default, [Two.Path] = other });
+        });
+        var happening = Task.Run(() =>
+        {
+            for (var i = 0; i < 6000; i++)
+            {
+                _events.Raise(FileEventKind.Changed, $"/w/one/p{i % 13}/coverage/lcov.info");
+                _events.Raise(FileEventKind.Created, $"/w/one/moved{i % 20}");
+                if (i % 100 == 0) _events.Lose(Two);
+            }
+        });
+        var both = Task.WhenAll(changing, happening);
+        while (!both.IsCompleted) Advance(300);
+        await both;
+
+        Watch(Settings.Default, One, Two);
+        _load = _ => Report("/w/one/last.js");
+        Written("one/coverage/lcov.info");
+        Advance(10_000);
+        Assert.Equal(0, _clock.Waiting);
+        Assert.NotNull(_coverage.Snapshot().Find("/w/one/last.js"));
+        Assert.All(_log, line => Assert.StartsWith("Loaded", line));
+    }
+
     private static ParsedReport Report(string file)
     {
         var builder = new FileBuilder(file);
@@ -650,6 +753,7 @@ public sealed class ReportWatcherTests : IDisposable
         public ParsedReport Load(string reportPath, IReadOnlyList<string> roots, CancellationToken cancellationToken = default)
         {
             test._loaded.Add((reportPath, roots.ToArray()));
+            test._onLoad(cancellationToken);
             return test._load(reportPath);
         }
     }
@@ -671,5 +775,11 @@ public sealed class ReportWatcherTests : IDisposable
         }
 
         public DateTime? LastWriteTimeUtc(string path) => test._files.LastWriteTimeUtc(path);
+    }
+    private sealed class HookedSink(Action onReplace) : ICoverageSink
+    {
+        public void Replace(string key, IReadOnlyList<FileCoverage> files) => onReplace();
+
+        public void Union(string key, IReadOnlyList<FileCoverage> files) => throw new NotSupportedException();
     }
 }

@@ -89,11 +89,10 @@ public sealed class ReportWatcher : IDisposable
     /// <summary>The folders whose events were lost, and when that began.</summary>
     private readonly Dictionary<string, DateTime> _lost;
 
-    /// <summary>What the timer of the next search is known by; null when none runs.</summary>
-    private object? _wait;
-
-    private IDisposable? _timer;
+    private readonly Countdown _untilSearch;
     private volatile Watched _watched = Watched.Nothing;
+
+    /// <summary>Cancelled when nothing is watched any more.</summary>
     private CancellationTokenSource _open = new();
     private bool _disposed;
 
@@ -104,6 +103,7 @@ public sealed class ReportWatcher : IDisposable
         _lastEvents = new ConcurrentDictionary<string, DateTime>(_rules.Comparer);
         _created = new Dictionary<string, (int, FileEvent)>(_rules.Comparer);
         _lost = new Dictionary<string, DateTime>(_rules.Comparer);
+        _untilSearch = new Countdown(services.Clock);
         _batcher = new ReportBatcher(new BatcherOptions
         {
             Debounce = Quiet,
@@ -111,7 +111,7 @@ public sealed class ReportWatcher : IDisposable
             GroupOf = GroupOf,
             IngestsMany = group => group.StartsWith(Unowned, StringComparison.Ordinal),
             IsSuppressed = IsSuppressed,
-            Ingest = (_, reportPath, cancellationToken) => Task.FromResult(Ingest(reportPath, cancellationToken)),
+            Ingest = (_, reportPath, _) => Task.FromResult(Ingest(reportPath)),
             Clock = services.Clock,
         });
         services.Events.Raised += OnEvent;
@@ -131,7 +131,8 @@ public sealed class ReportWatcher : IDisposable
             _watched = watched;
             if (folders.Count == 0)
             {
-                StopSearching();
+                ForgetSearches();
+                _lastEvents.Clear();
                 (closed, _open) = (_open, new CancellationTokenSource());
             }
         }
@@ -146,7 +147,7 @@ public sealed class ReportWatcher : IDisposable
         {
             _disposed = true;
             _watched = Watched.Nothing;
-            StopSearching();
+            ForgetSearches();
         }
         _batcher.Dispose();
         _open.Cancel();
@@ -199,37 +200,28 @@ public sealed class ReportWatcher : IDisposable
     }
 
     /// <summary>Under the lock.</summary>
-    private void SearchLater()
-    {
-        _timer?.Dispose();
-        // A timer that is cancelled may have started: this is how its callback is told from that of the current one.
-        var wait = new object();
-        _wait = wait;
-        _timer = _services.Clock.After(Quiet, () => Search(wait));
-    }
+    private void SearchLater() => _untilSearch.Start(Quiet, Search);
 
     /// <summary>Under the lock.</summary>
-    private void StopSearching()
+    private void ForgetSearches()
     {
-        _timer?.Dispose();
-        _timer = null;
-        _wait = null;
+        _untilSearch.Stop();
         _created.Clear();
         _lost.Clear();
     }
 
-    private void Search(object wait)
+    private void Search(object run)
     {
         KeyValuePair<string, DateTime>[] lost;
         FileEvent[] created;
         CancellationToken cancellationToken;
         lock (_lock)
         {
-            if (_wait != wait) return;
+            if (!_untilSearch.IsOver(run)) return;
             lost = _lost.ToArray();
             created = _created.Values.OrderBy(path => path.Order).Select(path => path.Event).ToArray();
             cancellationToken = _open.Token;
-            StopSearching();
+            ForgetSearches();
         }
 
         foreach (var folder in lost) SearchLost(folder.Key, folder.Value, cancellationToken);
@@ -239,8 +231,12 @@ public sealed class ReportWatcher : IDisposable
 
     private bool IsBelowAny(string path, HashSet<string> folders)
     {
-        for (var (at, above) = (path, _rules.DirName(path)); above != at; (at, above) = (above, _rules.DirName(above)))
+        var at = path;
+        while (_rules.DirName(at) is var above && above != at)
+        {
             if (folders.Contains(above)) return true;
+            at = above;
+        }
         return false;
     }
 
@@ -296,9 +292,11 @@ public sealed class ReportWatcher : IDisposable
     private bool IsSuppressed(string group) =>
         _sharedKeys.TryGetValue(group, out var projects) ? projects.Any(_services.IsSuppressed) : _services.IsSuppressed(group);
 
-    private IngestResult Ingest(string reportPath, CancellationToken cancellationToken)
+    private IngestResult Ingest(string reportPath)
     {
-        if (!_watched.IsReport(reportPath)) return IngestResult.Drop;
+        CancellationToken cancellationToken;
+        lock (_lock) cancellationToken = _open.Token;
+        if (!IsWanted()) return IngestResult.Drop;
         ParsedReport report;
         try
         {
@@ -306,7 +304,7 @@ public sealed class ReportWatcher : IDisposable
         }
         catch (Exception error)
         {
-            if (error is NotCoverageReportException || !_watched.IsReport(reportPath)) return IngestResult.Drop;
+            if (error is NotCoverageReportException || !IsWanted()) return IngestResult.Drop;
             if (error is ReportParseException)
             {
                 _services.Log($"Could not read the coverage report {reportPath} yet: {error.Message}");
@@ -315,12 +313,15 @@ public sealed class ReportWatcher : IDisposable
             _services.Log($"Could not load the coverage report {reportPath}: {error.Message}");
             return IngestResult.Drop;
         }
-        if (!_watched.IsReport(reportPath)) return IngestResult.Drop;
+        if (!IsWanted()) return IngestResult.Drop;
 
         var key = OwnerKeyOf(reportPath) ?? Attribution.UnownedKey(reportPath, report.Signature, _rules);
         if (ReportIngestion.Apply(_services.Coverage, key, report, reportPath, _services.Log))
             _services.Log(FormattableString.Invariant($"Loaded {reportPath} ({report.Files.Count} file(s))."));
         return IngestResult.Ok;
+
+        // Reading may take long, and what is open is another thing in the end.
+        bool IsWanted() => !cancellationToken.IsCancellationRequested && _watched.IsReport(reportPath);
     }
 
     /// <summary>What one call of <see cref="Watch"/> asks for. Immutable.</summary>
