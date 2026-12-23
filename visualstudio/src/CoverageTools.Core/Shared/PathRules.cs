@@ -101,6 +101,16 @@ public abstract class PathRules
     /// <summary><see cref="Relative"/> with forward slashes.</summary>
     public string RelativePosix(string from, string to) => Relative(from, to).Replace(Separator, '/');
 
+    /// <summary>
+    /// The path that leads from an absolute directory to an absolute path in it: "" for the directory itself, null for a path outside it.
+    /// </summary>
+    public string? RelativeWithin(string directory, string path)
+    {
+        var relative = Relative(directory, path);
+        // Only a whole ".." leads out: a name may begin with two dots. Between two Windows drives the path is absolute.
+        return relative == ".." || relative.StartsWith(".." + Separator, StringComparison.Ordinal) || IsAbsolute(relative) ? null : relative;
+    }
+
     /// <summary>The last part of a path, ignoring trailing separators.</summary>
     public string BaseName(string path)
     {
@@ -129,7 +139,10 @@ public abstract class PathRules
     public bool AreSame(string a, string b) => string.Equals(a, b, Comparison) || string.Equals(Normalize(a), Normalize(b), Comparison);
 
     /// <summary>Whether <paramref name="path"/> is <paramref name="directory"/> itself or lies below it.</summary>
-    /// <remarks>Both have to be normalized, as every path that the engine keeps is: this runs for each file of each project.</remarks>
+    /// <remarks>
+    /// Both have to be normalized, as every path that the engine keeps is: this runs for each file of each project. For paths that may not be,
+    /// there is <see cref="RelativeWithin"/>.
+    /// </remarks>
     public bool IsWithin(string directory, string path)
     {
         if (!path.StartsWith(directory, Comparison)) return false;

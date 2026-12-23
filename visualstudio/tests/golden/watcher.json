@@ -1066,6 +1066,56 @@
       }
     },
     {
+      "name": "two projects in one directory: a report that may be of either is left alone while one of them is run",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "python", "dir": "one", "ecosystem": "python" }, { "key": "node", "dir": "one", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "run": "python", "target": "full", "report": { "files": { "one/b.py": [[1, 1]] } }, "until": 1000 },
+        { "at": 500, "written": "one/coverage.xml", "reads": [{ "files": { "one/b.py": [[1, 9]] } }] },
+        { "at": 10000, "run": "node", "target": "full", "report": { "files": { "one/a.js": [[1, 1], [2, 0]] } }, "until": 11000 },
+        { "at": 12000, "written": "one/coverage.xml", "reads": [{ "files": { "one/b.py": [[1, 9]] } }] },
+        { "at": 13000, "written": "one/coverage.xml", "reads": [{ "files": { "one/c.py": [[1, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 13750, "path": "${root}/one/coverage.xml" }],
+        "log": [{ "at": 13750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." }],
+        "coverage": [
+          { "at": 1000, "projects": { "python": [1, 1] }, "files": { "${root}/one/b.py": [[1, 1]] } },
+          {
+            "at": 11000,
+            "projects": { "node": [1, 2], "python": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1]] }
+          },
+          {
+            "at": 13750,
+            "projects": { "node": [1, 2], "python": [1, 1], "python#cobertura": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1]], "${root}/one/c.py": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "two projects in one directory: a report that can only be of the one that is not run is read",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "python", "dir": "one", "ecosystem": "python" }, { "key": "node", "dir": "one", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "run": "python", "target": "full", "report": { "files": { "one/b.py": [[1, 1]] } }, "until": 3000 },
+        { "at": 500, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 1250, "path": "${root}/one/coverage/lcov.info" }],
+        "log": [{ "at": 1250, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." }],
+        "coverage": [
+          { "at": 1250, "projects": { "node": [1, 2] }, "files": { "${root}/one/a.js": [[1, 1], [2, 0]] } },
+          {
+            "at": 3000,
+            "projects": { "node": [1, 2], "python": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
       "name": "reports written less than two seconds after a run are left alone",
       "folders": [{ "path": "one" }, { "path": "two" }],
       "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],

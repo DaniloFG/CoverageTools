@@ -64,6 +64,19 @@ public sealed class TopLevelWindow
         return found;
     }
 
+    /// <summary>The window that the mouse acts on at a point of the screen. One that a modal dialog disables is not there for it.</summary>
+    public static TopLevelWindow? At(Point point)
+    {
+        var window = NativeMethods.GetAncestor(NativeMethods.WindowFromPoint(point), NativeMethods.RootWindow);
+        if (window == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        NativeMethods.GetWindowThreadProcessId(window, out var owner);
+        return new TopLevelWindow(window, owner);
+    }
+
     public override string ToString() =>
         $"0x{Handle.ToInt64():x} {ProcessTree.Describe(ProcessId)} \"{Title}\" [{ClassName}] {Bounds.Width}x{Bounds.Height} at {Bounds.X},{Bounds.Y}"
         + (Owner == IntPtr.Zero ? "" : $" owned by 0x{Owner.ToInt64():x}") + (IsEnabled ? "" : " disabled") + (IsForeground ? " foreground" : "");

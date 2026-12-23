@@ -1478,6 +1478,60 @@
       "expected": [{ "name": "N.Texts", "generic": false }, { "name": "N.Later", "generic": false }]
     },
     {
+      "name": "verbatim interpolated texts, the prefix in either order",
+      "source": [
+        "",
+        "namespace N;",
+        "class A { [Fact] void T() { var s = @$\"c:\\{1} \"\"}\"\" {{\\\"; } }",
+        "class B { [Fact] void T() { var s = $@\"c:\\{1} \"\"}\"\" {{\\\"; var e = @$\"\"; } }",
+        "class C { [Fact] void T() { } }",
+        ""
+      ],
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "N.B", "generic": false }, { "name": "N.C", "generic": false }]
+    },
+    {
+      "name": "verbatim texts that begin with a quote",
+      "source": [
+        "",
+        "namespace N;",
+        "class A { [Fact] void T() { var s = @\"\"\"\"; } }",
+        "class B { [Fact] void T() { var s = @\"\"\"x\"\" {\"; } }",
+        "class C { [Fact] void T() { var s = $@\"\"\"\"; } }",
+        "class D { [Fact] void T() { var s = $@\"\"\"x\"\" {{\"; } }",
+        "class E { [Fact] void T() { var s = @$\"\"\"\"; } }",
+        "class F { [Fact] void T() { var s = @$\"\"\"x\"\" {{\"; } }",
+        "class G { [Fact] void T() { } }",
+        ""
+      ],
+      "expected": [
+        { "name": "N.A", "generic": false },
+        { "name": "N.B", "generic": false },
+        { "name": "N.C", "generic": false },
+        { "name": "N.D", "generic": false },
+        { "name": "N.E", "generic": false },
+        { "name": "N.F", "generic": false },
+        { "name": "N.G", "generic": false }
+      ]
+    },
+    {
+      "name": "raw texts with a quote in them, and any number of dollars",
+      "source": [
+        "",
+        "namespace N;",
+        "class A { [Fact] void T() { var s = \"\"\"{ \" \"\"\"; } }",
+        "class B { [Fact] void T() { var s = $\"\"\"{x} \" \"\"\"; } }",
+        "class C { [Fact] void T() { var s = $$\"\"\"{ {{x}} \" \"\"\"; } }",
+        "class D { [Fact] void T() { } }",
+        ""
+      ],
+      "expected": [
+        { "name": "N.A", "generic": false },
+        { "name": "N.B", "generic": false },
+        { "name": "N.C", "generic": false },
+        { "name": "N.D", "generic": false }
+      ]
+    },
+    {
       "name": "a text that is not closed ends with its line",
       "source": [
         "namespace N;",
@@ -1674,6 +1728,7 @@
     { "name": "/* [Test] */ class C {}", "expected": false },
     { "name": "class C { string s = \"[Fact]\"; }", "expected": false },
     { "name": "class C { string s = @\"\n[Fact]\"; }", "expected": false },
+    { "name": "class C { string s = @\"\"\"\"; [Fact] void T() { } }", "expected": true },
     { "name": "[Testing] class C {}", "expected": false },
     { "name": "[Fact] class C {}", "expected": true },
     { "name": "#region [Fact]\n", "expected": false },

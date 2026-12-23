@@ -6,8 +6,8 @@ using Microsoft.VisualStudio.Text.Editor;
 namespace CoverageTools.VisualStudio.Editor;
 
 /// <summary>
-/// The stripe left of the text, in the colour of each line, with a tooltip about the line the mouse is on. It draws only the lines in sight, and takes no room when
-/// the file has no marks.
+/// The stripe left of the text, in the colour of each line, with a tooltip about the line the mouse is on. It draws only the lines in sight, and takes no
+/// room when the file has no marks.
 /// </summary>
 internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
 {

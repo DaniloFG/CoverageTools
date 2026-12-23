@@ -1,6 +1,8 @@
 using System.IO;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
 
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace CoverageTools.Probe.Tests;
 
 public sealed class ProbeFixture()

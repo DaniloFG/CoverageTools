@@ -1,8 +1,15 @@
 name: CI
 
+# A branch is tested through its pull request: with both events, each push to it would run everything twice.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A push makes the run of the one before it useless. On main every commit keeps its own.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # Lint, build, bundle size and unit tests on every OS the extension supports: the unit tests cover the

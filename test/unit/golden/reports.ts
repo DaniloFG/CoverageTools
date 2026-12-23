@@ -74,10 +74,14 @@ export function coberturaCases(): ReportCase[] {
     text('branches on no line, when the totals do not match the rates', unplaced(9, 11)),
     text('branches on no line, when the totals say nothing', unplaced('', '')),
     text('branches on no line, more covered than counted', unplaced(6, 5)),
+    text('branches on no line, fewer covered than the lines show', doc(cls('src/Calc.cs', line(1, 1, branch('100% (2/2)')), ' branch-rate="0.3333"'), ['/w'], ' branches-covered="1" branches-valid="3"')),
     text('branches on no line, one class', doc(cls('src/Calc.cs', line(1, 1, branch('50% (1/2)')), ' branch-rate="0.6"'), ['/w'], ' branches-covered="3" branches-valid="5"')),
     text('branches on no line, one class whose rate says otherwise', doc(cls('src/Calc.cs', line(1, 1, branch('50% (1/2)')), ' branch-rate="0.9"'), ['/w'], ' branches-covered="3" branches-valid="5"')),
     text('branches on no line, a class whose rate matches its lines is left alone', doc(
       cls('src/Calc.cs', line(1, 1, branch('50% (1/2)')), ' branch-rate="0.5"') + cls('Lib/Greeter.cs', line(2, 1), ' branch-rate="0.3333"'), ['/w'], ' branches-covered="2" branches-valid="5"')),
+    text('branches on no line, and no class whose rate tells where', doc(
+      cls('src/Calc.cs', line(1, 1, branch('50% (1/2)')), ' branch-rate="0.5"') + cls('Lib/Greeter.cs', line(2, 1)), ['/w'], ' branches-covered="3" branches-valid="4"')),
+    text('branches on no line, more of one class than are looked for', unplaced(2, 219, ['0.5', '0.0045'])),
     text('no class', '<coverage lines-valid="0"><packages/></coverage>'),
     text('an empty root', '<coverage/>'),
     text('another root', '<Project Sdk="Microsoft.NET.Sdk"></Project>'),
@@ -120,6 +124,7 @@ export function istanbulCases(): ReportCase[] {
       branchMap: { 0: { loc: at(1, 2, 1, 9), locations: [at(5, 5, 5, 6)], line: 9 }, 1: { loc: { start: {} }, locations: [at(2, 3, 2, 4)], line: 9 }, 2: { locations: [{ start: {} }], line: 3 }, 3: { line: 0 }, 4: {} },
       b: { 0: [1, 0], 1: [1, 0], 2: [0, 0], 3: [1], 4: [1, 1], 5: [2] },
     })),
+    json('a branch placed at its first arm, on the first line', entry({ branchMap: { 0: { locations: [at(1, 5, 1, 9)], line: 9 } }, b: { 0: [1, 0] } })),
     json('counters that are not lists, and an entry without counters', entry({ branchMap: { 0: { loc: at(1, 0, 1, 1) }, 1: { loc: at(2, 0, 2, 1) } }, b: { 0: 1, 1: [], 2: null }, statementMap: { 0: at(1, 0, 1, 5) } })),
     json('places that are odd', entry({
       statementMap: {
@@ -132,6 +137,10 @@ export function istanbulCases(): ReportCase[] {
     json('names that read as dates', entry({ path: '2020-01-01T00:00:00Z', fnMap: { 0: { name: '2020-01-01T00:00:00Z', loc: at(1, 0, 2, 1) }, 1: { name: '/Date(1)/', loc: at(3, 0, 4, 1) } }, f: { 0: 1, 1: 0 } })),
     text('a key given twice: the last value, in the first place', '{"/w/src/b.ts":{"statementMap":{}},"/w/src/a.ts":{"statementMap":{}},"/w/src/b.ts":{"statementMap":{"0":{"start":{"line":1,"column":0},"end":{"line":1,"column":3}}},"s":{"0":1}}}'),
     json('sections that are not objects', { '/w/src/a.ts': { path: '/w/src/a.ts', statementMap: {}, s: [1, 2], f: 'x', fnMap: null, b: 5, branchMap: [] } }),
+    json('sections that are lists where numbers are the keys', {
+      a: { path: 'src/a.ts', statementMap: {}, fnMap: [{ name: 'f', loc: at(1, 0, 1, 5) }], f: { 0: 1 }, branchMap: [{ loc: at(2, 0, 2, 5) }], b: { 0: [1, 0] } },
+      b: { path: 'src/b.ts', statementMap: { 0: at(1, 0, 1, 5) }, s: [1], fnMap: { 0: { name: 'f', loc: at(1, 0, 1, 5) } }, f: [1], branchMap: { 0: { loc: at(2, 0, 2, 5) } }, b: [[1, 0]] },
+    }),
     text('a byte order mark', '\ufeff{"src/a.ts":{"statementMap":{"0":{"start":{"line":1,"column":0},"end":{"line":1,"column":3}}},"s":{"0":1}}}'),
     json('an empty report', {}),
     json('a list', [1, 2]),
@@ -164,6 +173,8 @@ export function lcovCases(): ReportCase[] {
     text('Windows line ends', sample.join('\r\n')),
     text('a byte order mark', `\ufeff${sample.slice(1).join('\n')}`),
     text('names with commas', record('FN:1,a(b,c)', 'FN:3,4,d(e,f)', 'FNDA:5,a(b,c)', 'FNDA:1,d(e,f)', 'FN:7,8', 'FNDA:2,8', 'FN:9,10,', 'FNDA:1,10,', 'FN:11,1x,y')),
+    text('a function on one line, and an end line with a zero', record('FN:3,3,one', 'FN:5,10,two', 'FNDA:1,one', 'FNDA:0,two')),
+    text('functions without a line or without a name do not count', record('FN:0,f', 'FN:4', 'FN:3,f', 'FN:9,f', 'FNDA:2,f', 'FNDA:0,f', 'FNF:2')),
     text('two records of one file are joined', record('DA:1,1', 'DA:2,0', 'BRDA:1,0,0,1', 'FN:1,f', 'FNDA:1,f') + record('DA:2,3', 'DA:4,0', 'BRDA:1,0,0,2', 'FN:1,f', 'FNDA:2,f')),
     text('several blocks on one line keep their arms apart', record('BRDA:5,0,0,1', 'BRDA:5,0,1,0', 'BRDA:5,1,0,-', 'BRDA:5,1,1,4', 'BRDA:6,2,0,1')),
     text('the function tags of lcov 2.2', record('FNL:0,3,8', 'FNA:0,4,add', 'FNL:1,10', 'FNA:1,0,map(a,b)', 'FNA:0,1,add_alias', 'FNA:2,1,no_line', 'FNL:3,20', 'FNL:,5', 'FNA:4,1', 'FNL:5,0', 'FNA:6,2,late', 'FNL:6,30,29')),
@@ -195,6 +206,7 @@ export interface LoadCase { name: string; file: string; text?: string; encoding?
 export function loadCases(): LoadCase[] {
   const lcov = 'TN:\nSF:src/a.js\nDA:1,3\nend_of_record\n';
   const xml = `<?xml version="1.0" encoding="utf-16"?>\n${doc(cls('src/a.js', line(1, 1)), ['.'])}`;
+  const withType = (declaration: string): string => xml.replace('utf-16', 'utf-8').replace('\n', `\n<!DOCTYPE coverage${declaration}>\n`);
   const json = '{"src/a.js":{"statementMap":{"0":{"start":{"line":1,"column":0},"end":{"line":1,"column":3}}},"s":{"0":1}}}';
   const cobertura = 'TestResults/x/coverage.cobertura.xml';
   const istanbul = 'coverage/coverage-final.json';
@@ -207,6 +219,8 @@ export function loadCases(): LoadCase[] {
     { name: 'Cobertura, UTF-16 little endian', file: cobertura, text: xml, encoding: 'utf-16le' },
     { name: 'Cobertura, UTF-16 big endian', file: cobertura, text: xml, encoding: 'utf-16be' },
     { name: 'Cobertura that says it is UTF-16 and is not', file: cobertura, text: xml },
+    { name: 'Cobertura with a document type', file: cobertura, text: withType(' SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd"') },
+    { name: 'Cobertura with a document type that declares its elements', file: cobertura, text: withType(' [\n  <!ELEMENT coverage ANY>\n]') },
     { name: 'Istanbul', file: istanbul, text: json },
     { name: 'Istanbul, UTF-16', file: istanbul, text: json, encoding: 'utf-16le' },
     { name: 'a coverage.py data file', file: '.coverage', text: 'SQLite format 3\0' },
@@ -237,6 +251,7 @@ export function loadCases(): LoadCase[] {
     { name: 'LCOV that starts with the end of a record', file: tracefile, text: 'end_of_record\n' },
     { name: 'LCOV after blank lines', file: 'coverage.lcov', text: '\n\n  SF:src/a.js\nDA:1,1\nend_of_record' },
     { name: 'not LCOV', file: tracefile, text: 'hello world\nSF:src/a.js\n' },
+    { name: 'not LCOV, with a tag inside the first line', file: tracefile, text: 'See TN: below\nSF:src/a.js\nDA:1,1\nend_of_record\n' },
     { name: 'a tag in small letters', file: tracefile, text: 'sf:src/a.js\nend_of_record\n' },
   ];
 }
@@ -292,6 +307,9 @@ export function resolveCases(): ResolveCase[] {
     posix('no root and nowhere', 'b.js', [], { reportDir: '/p/coverage', roots: [], exists: ['/p/a.js'] }),
     posix('a deterministic path is tried upwards before the roots', '/_/src/a.cs', [], { reportDir: '/b/proj/TestResults/x', roots: ['/a', '/b'], exists: ['/a/src/a.cs', '/b/proj/src/a.cs'] }),
     posix('a root whose name starts like another', 'a.js', [], { reportDir: '/w/app2/coverage', roots: ['/w/app', '/w/app2'], exists: ['/w/app/a.js', '/w/a.js'] }),
+    posix('a report in a directory whose name begins with two dots is in the root', 'src/a.js', [], { reportDir: '/w/..x/coverage', roots: ['/w'], exists: ['/w/src/a.js', '/w/..x/src/a.js'] }),
+    posix('a report above the root is outside', 'src/a.js', [], { reportDir: '/w', roots: ['/w/app'], exists: ['/src/a.js', '/w/app/src/a.js'] }),
+    posix('a report next to the root is outside', 'src/a.js', [], { reportDir: '/w/x', roots: ['/w/app'], exists: ['/w/src/a.js', '/w/app/src/a.js'] }),
     windows('backslashes and the case of the drive', 'c:\\w\\src\\a.cs', ['C:\\w'], drive),
     windows('slashes, with a source', 'src/a.cs', ['c:\\w'], drive),
     windows('a deterministic path', '/_/src/a.cs', [], drive),
@@ -299,6 +317,9 @@ export function resolveCases(): ResolveCase[] {
     windows('a deterministic source', 'lib\\b.cs', ['/_1/'], { ...drive, reportDir: 'C:\\r' }),
     windows('the root that holds the report', 'src/calc.js', [], drives),
     windows('the nearest directory above the report', 'src\\calc.js', [], { ...drives, reportDir: 'D:\\b\\pkg\\coverage' }),
+    windows('a report in a directory whose name begins with two dots is in the root', 'src/a.js', [], { reportDir: 'C:\\w\\..x\\coverage', roots: ['C:\\w'], exists: ['C:\\w\\src\\a.js', 'C:\\w\\..x\\src\\a.js'] }),
+    windows('a report above the root is outside', 'src/a.js', [], { reportDir: 'C:\\w', roots: ['C:\\w\\app'], exists: ['C:\\src\\a.js', 'C:\\w\\app\\src\\a.js'] }),
+    windows('a report next to the root is outside', 'src/a.js', [], { reportDir: 'C:\\w\\x', roots: ['C:\\w\\app'], exists: ['C:\\w\\src\\a.js', 'C:\\w\\app\\src\\a.js'] }),
     windows('nowhere, relative', 'src/missing.cs', [], drive),
     windows('nowhere, absolute', 'd:/x/../missing.cs', [], drive),
     windows('a share', '\\\\server\\share\\src\\a.cs', [], { ...drive, exists: ['\\\\server\\share\\src\\a.cs'] }),

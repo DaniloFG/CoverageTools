@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using System.Windows.Automation;
 using EnvDTE80;
@@ -7,6 +8,7 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 /// <summary>
 /// Everything that explains a failure on a machine nobody is looking at: photographs, the windows that are open (a
 /// dialog that nobody answers is the usual cause), what the extension wrote and what Visual Studio wrote about itself.
+/// Whatever was left open is closed on the way.
 /// </summary>
 internal static class FailureReport
 {
@@ -32,9 +34,13 @@ internal static class FailureReport
             Part("text of the other windows of Visual Studio", () => app.Windows()
                 .Where(window => window.Handle != app.MainWindow && window.IsLarge)
                 .SelectMany(window => AutomationElement.FromHandle(window.Handle).DescribeTree(maximumLines: 60).Prepend(window.ToString())));
+
+            // Before the output: Visual Studio answers no call while a dialog is open. The next test needs it closed too.
+            Part("closed", app.CloseDialogs);
             Part("output panes", () => ReadOutputPanes(app));
         }
 
+        Part("parts of the extension that the editor could not compose", () => ReadCompositionErrors(app.Hive));
         Part("errors in the activity log", () => app.ReadActivityLog().Errors.Select(entry => entry.ToString()));
         Part("end of the activity log", () => app.ReadActivityLog().Entries.Reverse().Take(LastEntries).Reverse().Select(entry => entry.ToString()));
     }
@@ -78,16 +84,23 @@ internal static class FailureReport
                 {
                     foreach (EnvDTE.OutputWindowPane pane in dte.ToolWindows.OutputWindow.OutputWindowPanes)
                     {
-                        var document = pane.TextDocument;
-                        lines.Add($"[{pane.Name}]");
-                        lines.AddRange(document.StartPoint.CreateEditPoint().GetText(document.EndPoint)
-                            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                            .Reverse().Take(LastEntries).Reverse());
+                        var text = VisualStudioApp.ReadText(pane).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+                        lines.Add($"[{pane.Name}]{(text.Length == 0 ? " is empty" : "")}");
+                        lines.AddRange(text.Skip(text.Length - LastEntries));
                     }
                 }
 
                 return lines;
             },
             PartLimit);
+    }
+
+    // A margin, for instance, that imports what nobody exports just never shows up: the reason is only written here.
+    private static IEnumerable<string> ReadCompositionErrors(VisualStudioHive hive)
+    {
+        var file = Path.Combine(hive.LocalDirectory, "ComponentModelCache", "Microsoft.VisualStudio.Default.err");
+        return File.Exists(file)
+            ? File.ReadLines(file).Where(line => line.Contains("CoverageTools")).Take(LastEntries)
+            : [$"(there is no {file})"];
     }
 }

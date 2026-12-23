@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { relativeWithin } from '../paths';
 import type { FsReader } from './types';
 
 export type DotnetTestFramework = 'mstest' | 'nunit' | 'xunit' | 'xunit3' | 'tunit';
@@ -207,11 +208,11 @@ function stripCode(source: string): string {
     } else if (c === '"' || ((c === '@' || c === '$') && /^[@$]*"/.test(source.slice(i, i + 4)))) {
       let j = i;
       let verbatim = false;
-      while (source[j] === '@' || source[j] === '$') verbatim ||= source[j++] === '@';
+      for (; source[j] === '@' || source[j] === '$'; j++) if (source[j] === '@') verbatim = true;
       let quotes = 0;
       while (source[j + quotes] === '"') quotes++;
       let stop: number;
-      if (quotes >= 3) {
+      if (quotes >= 3 && !verbatim) { // a raw string: `@"""` opens a verbatim one that begins with a quote
         const end = source.indexOf('"'.repeat(quotes), j + quotes);
         stop = end < 0 ? source.length : end + quotes;
       } else if (quotes === 2) {
@@ -423,8 +424,8 @@ const BUILD_OUTPUT = new Set(['bin', 'obj']);
 /** Whether `file` is a `.cs` file inside `projectDir`, outside `bin/` and `obj/`, that applies test attributes. */
 export async function isTestSourceFile(projectDir: string, file: string, fs: FsReader): Promise<boolean> {
   if (!file.toLowerCase().endsWith('.cs')) return false;
-  const rel = path.relative(projectDir, file);
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  const rel = relativeWithin(projectDir, file);
+  if (!rel) return false;
   if (rel.split(/[\\/]/).slice(0, -1).some(s => BUILD_OUTPUT.has(s.toLowerCase()))) return false;
   const text = await fs.readText(file);
   return text !== undefined && hasTestAttributes(text);

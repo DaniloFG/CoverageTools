@@ -1217,6 +1217,26 @@
       }
     },
     {
+      "name": "branches on no line, fewer covered than the lines show",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"1\" branches-valid=\"3\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.3333\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"100% (2/2)\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [2, 2], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [[1, 0, 0, 1], [1, 0, 1, 1]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [2, 2], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
       "name": "branches on no line, one class",
       "context": "dotnet",
       "text": "<coverage branches-covered=\"3\" branches-valid=\"5\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.6\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"50% (1/2)\"/></lines></class></classes></package></packages></coverage>",
@@ -1280,6 +1300,62 @@
             "declarations": [],
             "names": [],
             "summary": { "statements": [1, 1], "branches": [1, 2], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, and no class whose rate tells where",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"3\" branches-valid=\"4\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.5\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"50% (1/2)\"/></lines></class><class name=\"C\" filename=\"Lib/Greeter.cs\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [1, 2], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [[1, 0, 0, 1], [1, 0, 1, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [1, 2], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, more of one class than are looked for",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"2\" branches-valid=\"219\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0.5\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"Lib/Greeter.cs\" branch-rate=\"0.0045\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
           }
         ]
       }
@@ -1958,6 +2034,36 @@
       }
     },
     {
+      "name": "a branch placed at its first arm, on the first line",
+      "context": "node",
+      "json": {
+        "/w/src/a.ts": {
+          "path": "/w/src/a.ts",
+          "statementMap": {},
+          "fnMap": {},
+          "branchMap": { "0": { "locations": [{ "start": { "line": 1, "column": 5 }, "end": { "line": 1, "column": 9 } }], "line": 9 } },
+          "s": {},
+          "f": {},
+          "b": { "0": [1, 0] }
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [1, 2], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [[1, 5, 0, 1], [1, 5, 1, 0]],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [1, 2], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
       "name": "counters that are not lists, and an entry without counters",
       "context": "node",
       "json": {
@@ -2158,6 +2264,52 @@
         "files": [
           {
             "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "sections that are lists where numbers are the keys",
+      "context": "node",
+      "json": {
+        "a": {
+          "path": "src/a.ts",
+          "statementMap": {},
+          "fnMap": [{ "name": "f", "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } } }],
+          "f": { "0": 1 },
+          "branchMap": [{ "loc": { "start": { "line": 2, "column": 0 }, "end": { "line": 2, "column": 5 } } }],
+          "b": { "0": [1, 0] }
+        },
+        "b": {
+          "path": "src/b.ts",
+          "statementMap": { "0": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } } },
+          "s": [1],
+          "fnMap": { "0": { "name": "f", "loc": { "start": { "line": 1, "column": 0 }, "end": { "line": 1, "column": 5 } } } },
+          "f": [1],
+          "branchMap": { "0": { "loc": { "start": { "line": 2, "column": 0 }, "end": { "line": 2, "column": 5 } } } },
+          "b": [[1, 0]]
+        }
+      },
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [1, 2], "declarations": [1, 1] },
+        "files": [
+          {
+            "path": "/w/src/a.ts",
+            "statements": [],
+            "branches": [[0, 0, 0, 1], [0, 0, 1, 0]],
+            "declarations": [[0, 0, 0, 0, 1, 0]],
+            "names": ["(anonymous_0)"],
+            "summary": { "statements": [0, 0], "branches": [1, 2], "declarations": [1, 1] }
+          },
+          {
+            "path": "/w/src/b.ts",
             "statements": [],
             "branches": [],
             "declarations": [],
@@ -2547,6 +2699,46 @@
             "declarations": [[9, 0, 0, 0, 1, 0], [11, 0, 0, 0, 0, 1], [7, 0, 0, 0, 2, 2], [1, 0, 0, 0, 5, 3], [3, 0, 4, 4294967295, 1, 4]],
             "names": ["10,", "1x,y", "8", "a(b,c)", "d(e,f)"],
             "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [4, 5] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a function on one line, and an end line with a zero",
+      "context": "node",
+      "text": ["SF:src/a.js", "FN:3,3,one", "FN:5,10,two", "FNDA:1,one", "FNDA:0,two", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[3, 0, 3, 4294967295, 1, 0], [5, 0, 10, 4294967295, 0, 1]],
+            "names": ["one", "two"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 2] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "functions without a line or without a name do not count",
+      "context": "node",
+      "text": ["SF:src/a.js", "FN:0,f", "FN:4", "FN:3,f", "FN:9,f", "FNDA:2,f", "FNDA:0,f", "FNF:2", "end_of_record", ""],
+      "expected": {
+        "signature": "",
+        "dropped": 0,
+        "totals": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 2] },
+        "files": [
+          {
+            "path": "/w/src/a.js",
+            "statements": [],
+            "branches": [],
+            "declarations": [[3, 0, 0, 0, 2, 0], [9, 0, 0, 0, 0, 0]],
+            "names": ["f"],
+            "summary": { "statements": [0, 0], "branches": [0, 0], "declarations": [1, 2] }
           }
         ]
       }
@@ -3287,6 +3479,56 @@
       }
     },
     {
+      "name": "Cobertura with a document type",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<!DOCTYPE coverage SYSTEM \"http://cobertura.sourceforge.net/xml/coverage-04.dtd\">",
+        "<coverage><sources><source>.</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/a.js\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cobertura with a document type that declares its elements",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<!DOCTYPE coverage [",
+        "  <!ELEMENT coverage ANY>",
+        "]>",
+        "<coverage><sources><source>.</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/a.js\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
       "name": "Istanbul",
       "file": "coverage/coverage-final.json",
       "text": "{\"src/a.js\":{\"statementMap\":{\"0\":{\"start\":{\"line\":1,\"column\":0},\"end\":{\"line\":1,\"column\":3}}},\"s\":{\"0\":1}}}",
@@ -3534,6 +3776,12 @@
       "name": "not LCOV",
       "file": "coverage/lcov.info",
       "text": ["hello world", "SF:src/a.js", ""],
+      "expected": { "error": { "type": "NotCoverageReportError", "message": "Not an LCOV tracefile" } }
+    },
+    {
+      "name": "not LCOV, with a tag inside the first line",
+      "file": "coverage/lcov.info",
+      "text": ["See TN: below", "SF:src/a.js", "DA:1,1", "end_of_record", ""],
       "expected": { "error": { "type": "NotCoverageReportError", "message": "Not an LCOV tracefile" } }
     },
     {
@@ -3975,6 +4223,39 @@
       "expectedPath": "/w/app/a.js"
     },
     {
+      "name": "a report in a directory whose name begins with two dots is in the root",
+      "rules": "posix",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "/w/..x/coverage",
+      "roots": ["/w"],
+      "exists": ["/w/src/a.js", "/w/..x/src/a.js"],
+      "expected": "/w/..x/src/a.js",
+      "expectedPath": "/w/src/a.js"
+    },
+    {
+      "name": "a report above the root is outside",
+      "rules": "posix",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "/w",
+      "roots": ["/w/app"],
+      "exists": ["/src/a.js", "/w/app/src/a.js"],
+      "expected": "/w/app/src/a.js",
+      "expectedPath": "/w/app/src/a.js"
+    },
+    {
+      "name": "a report next to the root is outside",
+      "rules": "posix",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "/w/x",
+      "roots": ["/w/app"],
+      "exists": ["/w/src/a.js", "/w/app/src/a.js"],
+      "expected": "/w/app/src/a.js",
+      "expectedPath": "/w/app/src/a.js"
+    },
+    {
       "name": "Windows: backslashes and the case of the drive",
       "rules": "windows",
       "raw": "c:\\w\\src\\a.cs",
@@ -4050,6 +4331,39 @@
       "exists": ["C:\\a\\src\\calc.js", "D:\\b\\src\\calc.js", "D:\\b\\pkg\\src\\calc.js"],
       "expected": "D:\\b\\pkg\\src\\calc.js",
       "expectedPath": "C:\\a\\src\\calc.js"
+    },
+    {
+      "name": "Windows: a report in a directory whose name begins with two dots is in the root",
+      "rules": "windows",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "C:\\w\\..x\\coverage",
+      "roots": ["C:\\w"],
+      "exists": ["C:\\w\\src\\a.js", "C:\\w\\..x\\src\\a.js"],
+      "expected": "C:\\w\\..x\\src\\a.js",
+      "expectedPath": "C:\\w\\src\\a.js"
+    },
+    {
+      "name": "Windows: a report above the root is outside",
+      "rules": "windows",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "C:\\w",
+      "roots": ["C:\\w\\app"],
+      "exists": ["C:\\src\\a.js", "C:\\w\\app\\src\\a.js"],
+      "expected": "C:\\w\\app\\src\\a.js",
+      "expectedPath": "C:\\w\\app\\src\\a.js"
+    },
+    {
+      "name": "Windows: a report next to the root is outside",
+      "rules": "windows",
+      "raw": "src/a.js",
+      "sources": [],
+      "reportDir": "C:\\w\\x",
+      "roots": ["C:\\w\\app"],
+      "exists": ["C:\\w\\src\\a.js", "C:\\w\\app\\src\\a.js"],
+      "expected": "C:\\w\\app\\src\\a.js",
+      "expectedPath": "C:\\w\\app\\src\\a.js"
     },
     {
       "name": "Windows: nowhere, relative",

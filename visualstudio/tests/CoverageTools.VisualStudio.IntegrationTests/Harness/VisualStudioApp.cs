@@ -1,7 +1,9 @@
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Automation;
+using System.Windows.Forms;
 using EnvDTE80;
 
 namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
@@ -118,8 +120,7 @@ public sealed class VisualStudioApp : IDisposable
         {
             if (pane.Name == name)
             {
-                var document = pane.TextDocument;
-                return document.StartPoint.CreateEditPoint().GetText(document.EndPoint);
+                return ReadText(pane);
             }
         }
 
@@ -175,8 +176,8 @@ public sealed class VisualStudioApp : IDisposable
     }
 
     /// <summary>
-    /// Selects an item in Solution Explorer, by the names on the way to it from the solution: a project, a folder, a
-    /// file. Without names, selects the solution itself.
+    /// Selects an item in Solution Explorer, by the names on the screen on the way to it from the solution: a project, a
+    /// folder, a file. Without names, selects the solution itself.
     /// </summary>
     public void SelectInSolutionExplorer(params string[] names)
     {
@@ -192,10 +193,12 @@ public sealed class VisualStudioApp : IDisposable
                 var node = dte.ToolWindows.SolutionExplorer.UIHierarchyItems.Item(1);
                 foreach (var name in names)
                 {
-                    var children = node.UIHierarchyItems;
-                    children.Expanded = true;
-                    there = string.Join(", ", children.Cast<EnvDTE.UIHierarchyItem>().Select(child => child.Name));
-                    if (children.Cast<EnvDTE.UIHierarchyItem>().FirstOrDefault(child => child.Name == name) is not { } next)
+                    node.UIHierarchyItems.Expanded = true;
+
+                    // The name of "Dependencies" comes with an asterisk in front that the screen does not show.
+                    var children = node.UIHierarchyItems.Cast<EnvDTE.UIHierarchyItem>().ToLookup(child => child.Name.TrimStart('*'));
+                    there = string.Join(", ", children.Select(child => child.Key));
+                    if (children[name].FirstOrDefault() is not { } next)
                     {
                         return false;
                     }
@@ -226,7 +229,7 @@ public sealed class VisualStudioApp : IDisposable
 
     /// <summary>
     /// Runs the body of a test. If it fails, everything that helps to find out why goes to the log and to the results
-    /// folder, and any dialog left open is closed, so that the next test does not find it in its way.
+    /// folder, and what it left open is closed, so that the next test does not find it in its way.
     /// </summary>
     public void Check(Action test, [CallerMemberName] string name = "")
     {
@@ -239,7 +242,6 @@ public sealed class VisualStudioApp : IDisposable
             catch (Exception error)
             {
                 FailureReport.Write(this, name, error);
-                CloseDialogs();
                 throw;
             }
         });
@@ -291,10 +293,61 @@ public sealed class VisualStudioApp : IDisposable
         tree.Dispose();
     }
 
+    /// <summary>The whole text of a pane. Most of those that nothing was written to yet have no document, and only answer that they failed.</summary>
+    internal static string ReadText(EnvDTE.OutputWindowPane pane)
+    {
+        try
+        {
+            var document = pane.TextDocument;
+            return document.StartPoint.CreateEditPoint().GetText(document.EndPoint);
+        }
+        catch (COMException error) when (error.ErrorCode == NativeMethods.UnspecifiedFailure)
+        {
+            return "";
+        }
+    }
+
     internal static object? FindAutomationObject(int majorVersion, int processId)
     {
         var name = $"!VisualStudio.DTE.{majorVersion}.0:{processId}";
         return RunningObjectTable.Find(candidate => candidate == name);
+    }
+
+    /// <summary>Closes the dialogs and the menus that are open.</summary>
+    /// <returns>What it closed.</returns>
+    internal IEnumerable<string> CloseDialogs()
+    {
+        const int DialogsAtMost = 5;
+        const int MenuLevelsAtMost = 3;
+        var pause = TimeSpan.FromSeconds(1);
+        for (var attempt = 0; attempt < DialogsAtMost && MainWindow != IntPtr.Zero && !NativeMethods.IsWindowEnabled(MainWindow); attempt++)
+        {
+            if (Windows().FirstOrDefault(window => window.IsEnabled && window.Handle != MainWindow && window.Title.Length > 0) is not { } dialog)
+            {
+                yield return "nothing, but the main window is disabled: the dialog is of another program";
+                yield break;
+            }
+
+            NativeMethods.PostMessage(dialog.Handle, NativeMethods.CloseWindow, IntPtr.Zero, IntPtr.Zero);
+            Thread.Sleep(pause);
+            yield return dialog.ToString();
+        }
+
+        // Each level of a menu is a window without a title. One that stays open takes the next click for itself.
+        for (var level = 0; level < MenuLevelsAtMost; level++)
+        {
+            var windows = Windows();
+            if (!windows.Any(window => window.IsForeground) || windows.FirstOrDefault(IsPopup) is not { } menu)
+            {
+                yield break;
+            }
+
+            Input.Press(Keys.Escape);
+            Thread.Sleep(pause);
+            yield return menu.ToString();
+        }
+
+        bool IsPopup(TopLevelWindow window) => window.IsLarge && window.Handle != MainWindow && window.Title.Length == 0;
     }
 
     private void Attach()
@@ -359,21 +412,6 @@ public sealed class VisualStudioApp : IDisposable
         },
         limit ?? ScreenLimit,
         DescribeWindows);
-
-    private void CloseDialogs()
-    {
-        for (var attempt = 0; attempt < 5 && MainWindow != IntPtr.Zero && !NativeMethods.IsWindowEnabled(MainWindow); attempt++)
-        {
-            if (Windows().FirstOrDefault(window => window.IsEnabled && window.Handle != MainWindow && window.Title.Length > 0) is not { } dialog)
-            {
-                return;
-            }
-
-            HarnessLog.Write($"  closing {dialog}");
-            NativeMethods.PostMessage(dialog.Handle, NativeMethods.CloseWindow, IntPtr.Zero, IntPtr.Zero);
-            System.Threading.Thread.Sleep(1000);
-        }
-    }
 
     private string DescribeWindows() =>
         $"Its windows: {string.Join("; ", Windows().Select(window => window.ToString()).DefaultIfEmpty("none"))}.";

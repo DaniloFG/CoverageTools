@@ -354,10 +354,11 @@ against them:
 - **What c8 leaves out** is c8's own choice: its defaults, or the project's c8
   or nyc configuration. By default it counts spec files that are not in a
   `test` or `__tests__` folder; exclude them in `.c8rc.json` if you do not want them.
-- **Very large selections on Windows.** Running a folder with a great many
+- **Very large selections on Windows.** Running a great many .NET or Python
   test files at once can exceed the Windows command-line length limit, because
-  each selected test file is passed on the command line; run the whole project
-  or a smaller folder instead.
+  each one is passed on the command line; run the whole project or a smaller
+  folder instead. A large selection of Jest or Vitest files is split into
+  several runs.
 
 **.NET**
 
