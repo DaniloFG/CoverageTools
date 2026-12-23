@@ -18,6 +18,7 @@ import { readZip } from './visualstudio-zip.mjs';
 export const MAX_PACKAGE_BYTES = 5 * 1024 * 1024;
 
 const IDENTITY = 'DaniloFG.CoverageTools.VisualStudio';
+const EDITION = 'Microsoft.VisualStudio.Community'; // the smallest one: the others take what it takes
 const VISUAL_STUDIO = '[17.0,19.0)'; // 2022 and 2026
 const ARCHITECTURES = ['amd64', 'arm64'];
 const MANIFEST = 'extension.vsixmanifest';
@@ -186,13 +187,25 @@ function manifestProblems(files, { version, publisher }) {
         `"node scripts/visualstudio-version.mjs set ${version}" before the build.`,
     );
   }
+  // The limits of VsixPublisher, which would stop after the merge.
+  const { displayName: DisplayName = '', description: Description = '' } = manifest;
+  for (const [name, text, limit] of [['DisplayName', DisplayName, 80], ['Description', Description, 280]]) {
+    if (text.length >= 1 && text.length <= limit) continue;
+    problems.push(`The ${name} of the manifest has ${text.length} characters: the Marketplace takes from 1 to ${limit}.`);
+  }
   return [...problems, ...targetProblems(manifest.targets), ...referenceProblems(files, manifest)];
 }
 
 function targetProblems(targets) {
   const problems = [];
-  for (const { version = '', architectures } of targets) {
+  for (const { id = '', version = '', architectures } of targets) {
     const names = architectures.length > 0 ? some(architectures) : 'no architecture';
+    if (id !== EDITION) {
+      problems.push(
+        `An InstallationTarget (${names}) is ${JSON.stringify(id)}: with ${EDITION} the extension installs in every ` +
+          'edition.',
+      );
+    }
     if (version.replaceAll(' ', '') !== VISUAL_STUDIO) {
       problems.push(
         `An InstallationTarget (${names}) has the range ${JSON.stringify(version)}: change it to ${VISUAL_STUDIO}, ` +

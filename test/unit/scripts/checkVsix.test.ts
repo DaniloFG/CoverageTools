@@ -118,6 +118,11 @@ test('a right package has no problem', () => {
   expect(problems(GOOD)).toEqual([]);
 });
 
+test('the longest name and description that the Marketplace takes', () => {
+  const longest = MANIFEST.replace('Coverage Tools', 'x'.repeat(80)).replace('Test coverage.', 'x'.repeat(280));
+  expect(problems({ ...GOOD, 'extension.vsixmanifest': longest })).toEqual([]);
+});
+
 test('names escaped the way packages escape them are the same files', () => {
   const escaped = Object.fromEntries(Object.entries(GOOD).map(([name, data]) => [name.replace('@', '%40'), data]));
   expect(Object.keys(escaped).some((name) => name.includes('%40bcoe'))).toBe(true);
@@ -149,6 +154,9 @@ const WRONG: [string, Files, RegExp][] = [
   ['a manifest with a token the build did not replace', withManifest('Path="CoverageTools.VisualStudio.dll"', 'Path="|%CurrentProject%|"'), /"\|%CurrentProject%\|".*not in the package/s],
 
   // Who and what it is.
+  ['no description', withManifest(/<Description>.*<\/Description>/, ''), /Description.*0 characters.*280/s],
+  ['a description too long', withManifest('Test coverage.', 'x'.repeat(281)), /Description.*281 characters.*280/s],
+  ['a name too long', withManifest('Coverage Tools', 'x'.repeat(81)), /DisplayName.*81 characters.*80/s],
   ['another version', withManifest('Version="0.1.2"', 'Version="0.1.0"'), /version "0\.1\.0".*0\.1\.2.*visualstudio-version\.mjs set 0\.1\.2/s],
   ['another identity', withManifest('Id="DaniloFG.CoverageTools.VisualStudio"', 'Id="CoverageTools.Probe"'), /"CoverageTools\.Probe".*DaniloFG\.CoverageTools\.VisualStudio/s],
   ['another publisher', withManifest('Publisher="DaniloFG"', 'Publisher="Someone"'), /publisher "Someone".*DaniloFG/s],
@@ -159,6 +167,8 @@ const WRONG: [string, Files, RegExp][] = [
   ['a range without an end', withManifest(target('amd64'), target('amd64', '[17.0,)')), /"\[17\.0,\)".*\[17\.0,19\.0\)/s],
   ['another range', withManifest(target('arm64'), target('arm64', '[17.4,19.0)')), /"\[17\.4,19\.0\)".*\[17\.0,19\.0\)/s],
   ['32 bits', withManifest(target('arm64'), target('arm64') + target('x86')), /"x86"/],
+  // The runners have the Enterprise edition: an extension that only installs there passes every other test.
+  ['one edition only', withManifest('Id="Microsoft.VisualStudio.Community"', 'Id="Microsoft.VisualStudio.Enterprise"'), /"Microsoft\.VisualStudio\.Enterprise".*Microsoft\.VisualStudio\.Community/s],
 
   // What must stay out.
   ['debug symbols', { ...GOOD, 'CoverageTools.Core.pdb': 'x' }, /"CoverageTools\.Core\.pdb".*IncludeDebugSymbolsInVSIXContainer/s],
