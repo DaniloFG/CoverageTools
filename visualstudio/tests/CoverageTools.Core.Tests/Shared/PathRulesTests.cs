@@ -1,3 +1,5 @@
+using CoverageTools.Core.Tests.Support;
+
 namespace CoverageTools.Core.Tests.Shared;
 
 /// <summary>The expected values are what Node 22 gives for the same arguments.</summary>
@@ -144,6 +146,42 @@ public class PathRulesTests
     [InlineData(@"C:\w", @"D:\w\a", false)]
     public void Windows_knows_what_is_inside(string directory, string path, bool expected) =>
         Assert.Equal(expected, PathRules.Windows.IsWithin(directory, path));
+
+    /// <summary>The cases of <c>within</c>, whose paths are written in more ways than one: the engine normalizes a path when it comes in.</summary>
+    [Fact]
+    public void What_is_inside_a_directory_as_the_VS_Code_extension_has_it()
+    {
+        foreach (var @case in Golden.File("watcher.json")["within"]!)
+        {
+            foreach (var rules in Golden.RulesOf(@case))
+            {
+                var (directory, path) = (rules.Resolve((string)@case["directory"]!), rules.Resolve((string)@case["path"]!));
+                var expected = (bool)@case["expected"]!;
+
+                Assert.True(expected == rules.IsWithin(directory, path), $"IsWithin of {@case}");
+                Assert.True(expected == rules.RelativeWithin(directory, path) is not null, $"RelativeWithin of {@case}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("/w", "/w", "")]
+    [InlineData("/w", "/w/a/b.ts", "a/b.ts")]
+    [InlineData("/w", "/w/..x/b.ts", "..x/b.ts")]
+    [InlineData("/w/a", "/w/a/../a/b.ts", "b.ts")]
+    [InlineData("/w/a", "/w", null)]
+    [InlineData("/w/a", "/w/ab", null)]
+    [InlineData("/w/a", "/w/..x", null)]
+    public void Posix_leads_into_a_directory(string directory, string path, string? expected) =>
+        Assert.Equal(expected, PathRules.Posix.RelativeWithin(directory, path));
+
+    [Theory]
+    [InlineData(@"C:\w", @"c:\W\a\b.ts", @"a\b.ts")]
+    [InlineData(@"C:\w", @"C:\w\..x\b.ts", @"..x\b.ts")]
+    [InlineData(@"C:\w\a", @"C:\w", null)]
+    [InlineData(@"C:\w", @"D:\w\a", null)]
+    public void Windows_leads_into_a_directory(string directory, string path, string? expected) =>
+        Assert.Equal(expected, PathRules.Windows.RelativeWithin(directory, path));
 
     [Fact]
     public void Each_platform_has_its_separators()

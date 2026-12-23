@@ -16,6 +16,9 @@ on:
     paths:
       - 'src/**'
       - 'scripts/**'
+      # These are for the Visual Studio extension.
+      - '!scripts/check-vsix.*'
+      - '!scripts/visualstudio-*'
       - 'package.json'
       - 'package-lock.json'
       - 'esbuild.mjs'

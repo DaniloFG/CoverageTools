@@ -39,7 +39,9 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         remove => throw new NotImplementedException();
     }
 
-    /// <summary>Makes the engine and connects it to the solution, the options, the output pane and the task status center. Called once, by the package.</summary>
+    /// <summary>
+    /// Makes the engine and connects it to the solution, the options, the output pane and the task status center. Called once, by the package.
+    /// </summary>
     public Task StartAsync(AsyncPackage package, CancellationToken cancellationToken) => throw new NotImplementedException();
 
     public bool IsRunnable(string path) => throw new NotImplementedException();

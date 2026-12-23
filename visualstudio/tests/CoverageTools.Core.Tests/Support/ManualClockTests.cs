@@ -1,3 +1,5 @@
+using CoverageTools.Core.Adapters;
+
 namespace CoverageTools.Core.Tests.Support;
 
 public class ManualClockTests
@@ -39,11 +41,11 @@ public class MemoryReaderTests
         Assert.Equal("class A;", files.ReadText(files.At("src/a.cs")));
         Assert.Null(files.ReadText(files.At("src/A.cs")));
         Assert.Equal(
-            [Adapters.PathKind.File, Adapters.PathKind.Directory, Adapters.PathKind.Missing],
+            [PathKind.File, PathKind.Directory, PathKind.Missing],
             new[] { "src/a.cs", "src", "test" }.Select(path => files.KindOf(files.At(path))));
         Assert.Equal([files.At("src/a.cs")], files.Find(files.Root, ["**/*.cs"], ["**/bin/**"]));
 
         files.Remove("src/bin");
-        Assert.Equal(Adapters.PathKind.Missing, files.KindOf(files.At("src/bin/b.cs")));
+        Assert.Equal(PathKind.Missing, files.KindOf(files.At("src/bin/b.cs")));
     }
 }
