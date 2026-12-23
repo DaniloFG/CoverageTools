@@ -21,6 +21,9 @@ public class WatcherGoldenTests
 
     public static TheoryData<string> Sequences => Golden.Names(File, "sequences");
 
+    public static TheoryData<string> SequencesWithRuns =>
+        Golden.Names(File, "sequences", sequence => sequence["events"]!.Any(happening => happening["run"] is not null));
+
     [Theory]
     [MemberData(nameof(Reports))]
     public void Owners(string name)
@@ -113,5 +116,15 @@ public class WatcherGoldenTests
                 WatcherSequence.Play(@case, rules, (clock, coverage) => new PlainRuns(clock, coverage)),
                 rules.IsWindows ? "Windows" : "POSIX");
         }
+    }
+    [Theory]
+    [MemberData(nameof(SequencesWithRuns))]
+    [Trait(Phase.Name, Phase.Integration)]
+    public void Sequences_of_events_with_the_runs_of_the_engine(string name)
+    {
+        var @case = Golden.Case(File, "sequences", name);
+        Golden.Equal(
+            Golden.Expected(@case, PathRules.Current),
+            WatcherSequence.Play(@case, PathRules.Current, (clock, coverage) => new EngineRuns(clock, coverage)));
     }
 }
