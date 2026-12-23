@@ -103,14 +103,11 @@ const TWO = report(lines('two/b.js', 3));
 const LCOV = 'one/coverage/lcov.info';
 const WEB: WatchedProject = { key: 'web', dir: 'one/web', ecosystem: 'node' };
 const API: WatchedProject = { key: 'api', dir: 'one/api', ecosystem: 'dotnet' };
+const SHARED: readonly WatchedProject[] = [{ key: 'python', dir: 'one', ecosystem: 'python' }, { key: 'node', dir: 'one', ecosystem: 'node' }];
 const WEB_LCOV = 'one/web/coverage/lcov.info';
 const WEB_FINAL = 'one/web/coverage/coverage-final.json';
 const web = (...hits: number[]): Report => report(lines('one/web/w.js', ...hits));
 
-/**
- * Left out: a Cobertura report written during a run of a project that shares its directory with one of another ecosystem. This engine takes it in,
- * as the key of such a report is not the project's (`key#cobertura`), and so counts the hits of that run twice.
- */
 export const SEQUENCES: readonly Sequence[] = [
   { name: 'a report is read once it has been quiet for 750 ms', events: [wrote(0, LCOV, A), wrote(500, LCOV, A), wrote(1_249, LCOV, B)] },
   { name: 'a later report replaces the earlier one', events: [wrote(0, LCOV, report({ ...lines('one/a.js', 1, 0), ...lines('one/gone.js', 1) })), wrote(5_000, LCOV, B)] },
@@ -152,7 +149,7 @@ export const SEQUENCES: readonly Sequence[] = [
   { name: 'a report that is deleted', events: [wrote(0, LCOV, A), { at: 2_000, deleted: LCOV }] },
   { name: 'a report without files', events: [wrote(0, LCOV, A), wrote(1_000, LCOV, report({}))] },
   {
-    name: 'Python and Node projects in one directory', projects: [{ key: 'python', dir: 'one', ecosystem: 'python' }, { key: 'node', dir: 'one', ecosystem: 'node' }],
+    name: 'Python and Node projects in one directory', projects: SHARED,
     events: [wrote(0, LCOV, A), wrote(0, 'one/coverage.xml', report(lines('one/b.py', 1))), wrote(2_000, 'one/coverage.xml', report(lines('one/c.py', 1))), wrote(4_000, 'one/coverage/coverage-final.json', B)],
   },
   { name: 'the nearest project', projects: [{ key: 'root', dir: 'one', ecosystem: 'node' }, WEB], events: [wrote(0, WEB_LCOV, web(1)), wrote(0, LCOV, A), wrote(0, 'two/coverage/lcov.info', TWO)] },
@@ -161,6 +158,14 @@ export const SEQUENCES: readonly Sequence[] = [
     name: 'while a project is run its reports are left alone, those of the others are not', projects: [WEB, API],
     events: [runs(0, 3_000, 'web', 'full', web(1, 1)), wrote(1_000, WEB_LCOV, web(9)), wrote(1_000, 'one/api/coverage.xml', report(lines('one/api/1.cs', 1))), wrote(1_000, 'two/coverage/lcov.info', TWO)],
   },
+  {
+    name: 'two projects in one directory: a report that may be of either is left alone while one of them is run', projects: SHARED,
+    events: [
+      runs(0, 1_000, 'python', 'full', report(lines('one/b.py', 1))), wrote(500, 'one/coverage.xml', report(lines('one/b.py', 9))),
+      runs(10_000, 11_000, 'node', 'full', A), wrote(12_000, 'one/coverage.xml', report(lines('one/b.py', 9))), wrote(13_000, 'one/coverage.xml', report(lines('one/c.py', 1))),
+    ],
+  },
+  { name: 'two projects in one directory: a report that can only be of the one that is not run is read', projects: SHARED, events: [runs(0, 3_000, 'python', 'full', report(lines('one/b.py', 1))), wrote(500, LCOV, A)] },
   { name: 'reports written less than two seconds after a run are left alone', projects: [WEB], events: [runs(0, 1_000, 'web', 'full', web(1)), wrote(2_999, WEB_FINAL, web(8)), wrote(3_000, WEB_LCOV, web(9))] },
   {
     name: 'a second run before those two seconds are over', projects: [WEB],

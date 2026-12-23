@@ -1478,6 +1478,18 @@
       "expected": [{ "name": "N.Texts", "generic": false }, { "name": "N.Later", "generic": false }]
     },
     {
+      "name": "verbatim interpolated texts, the prefix in either order",
+      "source": [
+        "",
+        "namespace N;",
+        "class A { [Fact] void T() { var s = @$\"c:\\{1} \"\"}\"\" {{\\\"; } }",
+        "class B { [Fact] void T() { var s = $@\"c:\\{1} \"\"}\"\" {{\\\"; var e = @$\"\"; } }",
+        "class C { [Fact] void T() { } }",
+        ""
+      ],
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "N.B", "generic": false }, { "name": "N.C", "generic": false }]
+    },
+    {
       "name": "a text that is not closed ends with its line",
       "source": [
         "namespace N;",

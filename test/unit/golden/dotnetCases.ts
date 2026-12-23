@@ -140,7 +140,7 @@ export const FACTS: ReadonlyArray<{ name: string; files: Files }> = [
   underMtp('the test SDK, a library', properties('<OutputType>Library</OutputType>') + packages(TEST_SDK)),
 ];
 
-// None has `@$"…"`: `stripCode` never returns from a source that does. It must read as `$@"…"`; add the case when it is fixed.
+// Left out: a verbatim text that begins with a quote, such as `@""""`. This engine takes it for a raw one and loses the code after it; add the case when it is fixed.
 export const SOURCES: ReadonlyArray<{ name: string; source: string }> = [
   { name: 'a file-scoped namespace', source: 'namespace A.B;\npublic class CalcTests { [Fact] public void T() {} }' },
   {
@@ -221,6 +221,15 @@ class Texts
     [Test] void T() { }
 }
 class Later { [Test] void T() { } }
+`,
+  },
+  {
+    name: 'verbatim interpolated texts, the prefix in either order',
+    source: `
+namespace N;
+class A { [Fact] void T() { var s = @$"c:\\{1} ""}"" {{\\"; } }
+class B { [Fact] void T() { var s = $@"c:\\{1} ""}"" {{\\"; var e = @$""; } }
+class C { [Fact] void T() { } }
 `,
   },
   {

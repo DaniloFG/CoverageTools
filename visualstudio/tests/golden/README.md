@@ -149,7 +149,7 @@ Pure functions, the same on every platform.
 
 ## What is not here
 
-- Two cases that the TypeScript engine gets wrong, so that the port does not have to do the same. The comments at `SOURCES` in `test/unit/golden/dotnetCases.ts` and at `SEQUENCES` in `test/unit/golden/watcherCases.ts` say what they are. Once they are corrected, they belong here.
+- One case that the TypeScript engine gets wrong, so that the port does not have to do the same: C# texts such as `@""""`, verbatim ones that begin with a quote, are taken for raw ones. Once it is corrected, the case belongs in `SOURCES` of `test/unit/golden/dotnetCases.ts`.
 - The conversion of the `.coverage` files of Python: the Visual Studio extension leaves these files alone.
 - Running: processes, outcomes, run modes and what is said at the end of a run. Each engine has its own tests for that.
 - What only one of the two editors has: its settings, commands and views.
