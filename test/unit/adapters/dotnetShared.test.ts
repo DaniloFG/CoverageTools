@@ -330,6 +330,13 @@ public class Generic<T> where T : class { [Fact] public void T1() {} }
   expect(testClassesIn(source)).toEqual(['Calc.Tests.Outer', 'Calc.Tests.Outer+Inner', 'Calc.Tests.Generic']);
 });
 
+test('testClassesIn reads a verbatim interpolated string whichever way its prefix is written', () => {
+  for (const prefix of ['$@', '@$']) {
+    const source = `class A { [Fact] public void T() { var s = ${prefix}"c:\\{1} ""}"" {{"; } }\nclass B { [Fact] public void T() {} }`;
+    expect(testClassesIn(source), prefix).toEqual(['A', 'B']);
+  }
+});
+
 test('testClassesIn falls back to every class when attributes cannot be placed in one', () => {
   // The attribute is outside any class body (e.g. after a parse it does not understand).
   expect(testClassesIn('[Fact]\nnamespace N;\npublic class A {}\npublic class B {}')).toEqual(['N.A', 'N.B']);

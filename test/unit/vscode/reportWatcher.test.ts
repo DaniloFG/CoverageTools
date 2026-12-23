@@ -243,6 +243,25 @@ test('a report inside a discovered project is stored under its key, and ignored 
   expect(logs).toEqual([`Loaded ${n('/w/one/web/coverage/lcov.info')} (1 file(s)).`]);
 });
 
+test('a report that may be of either of two projects at one root is ignored while the extension runs one of them', async () => {
+  const mk = (file: string, ecosystem: Project['ecosystem']): Project => ({
+    key: `project:${n('/w/one/' + file)}`, adapter: 'custom', ecosystem, dir: n('/w/one'), definingFile: n('/w/one/' + file), name: file, supportsPartial: false, meta: {},
+  });
+  projects = [mk('package.json', 'node'), mk('Api.csproj', 'dotnet')];
+  for (const project of projects) {
+    suppressed.add(project.key);
+    fire(n('/w/one/TestResults/1/coverage.cobertura.xml'));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(parse, project.name).not.toHaveBeenCalled();
+    suppressed.clear();
+  }
+  // The format tells whose this one is, and that project is not being run.
+  suppressed.add(projects[1].key);
+  fire(n('/w/one/coverage/lcov.info'));
+  await vi.advanceTimersByTimeAsync(750);
+  expect(parse).toHaveBeenCalledTimes(1);
+});
+
 test('a file that matches no report glob is not read; a created extension-less path costs one stat and no search', async () => {
   fire(n('/w/one/src/a.js'));
   fire(n('/w/one/README'));
