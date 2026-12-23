@@ -1,14 +1,18 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 
 /// <summary>A picture of the screen or of one window, saved in the results folder.</summary>
 public sealed class Photo
 {
+    private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(250);
+
     private Photo(string path, Bitmap bitmap)
     {
         Path = path;
@@ -32,18 +36,21 @@ public sealed class Photo
     }
 
     /// <summary>One window, as it is on the screen: with the menus and tips that are over it.</summary>
-    public static Photo OfWindow(string name, IntPtr window)
+    /// <param name="name">The name of the file, without extension.</param>
+    /// <param name="window">Its handle.</param>
+    /// <param name="patience">How long to wait for it to be still: a menu, for instance, fades in after it is open.</param>
+    public static Photo OfWindow(string name, IntPtr window, TimeSpan patience = default)
     {
         var bounds = VisibleBounds(window);
-        Bitmap bitmap;
-        try
+        var clock = Stopwatch.StartNew();
+        var bitmap = Take(window, bounds);
+        for (var still = false; !still && clock.Elapsed < patience;)
         {
-            bitmap = Copy(bounds);
-        }
-        catch (Win32Exception)
-        {
-            // Without a desktop to copy from, for example under a locked screen, the window can still draw itself.
-            bitmap = Draw(window, bounds.Size);
+            Thread.Sleep(Interval);
+            var next = Take(window, bounds);
+            still = Pixels(next).SequenceEqual(Pixels(bitmap));
+            bitmap.Dispose();
+            bitmap = next;
         }
 
         return Save(name, bitmap);
@@ -61,6 +68,19 @@ public sealed class Photo
         var bounds = Rectangle.FromLTRB(frame.Left, frame.Top, frame.Right, frame.Bottom);
         bounds.Intersect(System.Windows.Forms.SystemInformation.VirtualScreen);
         return bounds.Width > 0 && bounds.Height > 0 ? bounds : throw new InvalidOperationException("The window is not on the screen.");
+    }
+
+    private static Bitmap Take(IntPtr window, Rectangle bounds)
+    {
+        try
+        {
+            return Copy(bounds);
+        }
+        catch (Win32Exception)
+        {
+            // Without a desktop to copy from, for example under a locked screen, the window can still draw itself.
+            return Draw(window, bounds.Size);
+        }
     }
 
     private static Bitmap Copy(Rectangle bounds)
@@ -104,6 +124,21 @@ public sealed class Photo
             var path = System.IO.Path.Combine(HarnessSettings.ResultsDirectory, $"{safe}.png");
             bitmap.Save(path, ImageFormat.Png);
             return new Photo(path, bitmap);
+        }
+    }
+
+    private static byte[] Pixels(Bitmap bitmap)
+    {
+        var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size), ImageLockMode.ReadOnly, bitmap.PixelFormat);
+        try
+        {
+            var pixels = new byte[data.Stride * data.Height];
+            Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+            return pixels;
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
         }
     }
 
