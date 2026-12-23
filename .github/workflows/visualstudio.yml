@@ -1,0 +1,78 @@
+name: Visual Studio
+
+on:
+  push:
+    paths:
+      - 'visualstudio/**'
+      - '.github/workflows/visualstudio.yml'
+      - 'package-lock.json'
+  pull_request:
+    paths:
+      - 'visualstudio/**'
+      - '.github/workflows/visualstudio.yml'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  # Which image and which Visual Studio stand behind each label.
+  labels:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2025-vs2026]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - name: Visual Studio
+        shell: pwsh
+        run: |
+          "ImageOS=$env:ImageOS ImageVersion=$env:ImageVersion"
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -all -prerelease -products * -format json
+
+  explore:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      RESULTS: ${{ github.workspace }}\results
+    steps:
+      - uses: actions/checkout@v4
+      - name: Environment and first start
+        shell: powershell
+        timeout-minutes: 18
+        run: |
+          Copy-Item visualstudio\probe\Sample $env:RUNNER_TEMP\Sample -Recurse
+          visualstudio\probe\explore\environment.ps1 -Results $env:RESULTS -Solution $env:RUNNER_TEMP\Sample\Sample.sln
+      - name: Images
+        if: always()
+        shell: powershell
+        timeout-minutes: 3
+        run: visualstudio\probe\explore\show-images.ps1 -Results $env:RESULTS
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      RESULTS: ${{ github.workspace }}\results
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, install and open
+        shell: powershell
+        timeout-minutes: 30
+        run: |
+          Copy-Item visualstudio\probe\Sample $env:RUNNER_TEMP\Sample -Recurse
+          visualstudio\probe\explore\build.ps1 -Results $env:RESULTS -Probe visualstudio\probe -Solution $env:RUNNER_TEMP\Sample\Sample.sln
+      - name: Images
+        if: always()
+        shell: powershell
+        timeout-minutes: 3
+        run: visualstudio\probe\explore\show-images.ps1 -Results $env:RESULTS

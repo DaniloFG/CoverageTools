@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+    <Extern href="stdidcmd.h" />
+    <Extern href="vsshlids.h" />
+    <Include href="KnownImageIds.vsct" />
+
+    <Commands package="guidProbePackage">
+        <Menus>
+            <Menu guid="guidProbeCommands" id="ProbeMenu" priority="0x0100" type="Menu">
+                <Parent guid="guidProbeCommands" id="ExtensionsGroup" />
+                <Strings>
+                    <ButtonText>Coverage Tools Probe</ButtonText>
+                </Strings>
+            </Menu>
+        </Menus>
+
+        <Groups>
+            <Group guid="guidProbeCommands" id="ExtensionsGroup" priority="0x0600">
+                <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_EXTENSIONS" />
+            </Group>
+            <Group guid="guidProbeCommands" id="MenuGroup" priority="0x0100">
+                <Parent guid="guidProbeCommands" id="ProbeMenu" />
+            </Group>
+            <Group guid="guidProbeCommands" id="SolutionGroup" priority="0x0100">
+                <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_SOLNNODE" />
+            </Group>
+            <Group guid="guidProbeCommands" id="ProjectGroup" priority="0x0100">
+                <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_PROJNODE" />
+            </Group>
+            <Group guid="guidProbeCommands" id="FolderGroup" priority="0x0100">
+                <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_FOLDERNODE" />
+            </Group>
+            <Group guid="guidProbeCommands" id="ItemGroup" priority="0x0100">
+                <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ITEMNODE" />
+            </Group>
+        </Groups>
+
+        <Buttons>
+            <Button guid="guidProbeCommands" id="WriteCommand" priority="0x0100" type="Button">
+                <Parent guid="guidProbeCommands" id="MenuGroup" />
+                <Icon guid="ImageCatalogGuid" id="Output" />
+                <CommandFlag>IconIsMoniker</CommandFlag>
+                <Strings>
+                    <ButtonText>Write to Output</ButtonText>
+                    <LocCanonicalName>.CoverageToolsProbe.Write</LocCanonicalName>
+                </Strings>
+            </Button>
+            <Button guid="guidProbeCommands" id="ShowWindowCommand" priority="0x0200" type="Button">
+                <Parent guid="guidProbeCommands" id="MenuGroup" />
+                <Icon guid="ImageCatalogGuid" id="CodeCoverage" />
+                <CommandFlag>IconIsMoniker</CommandFlag>
+                <Strings>
+                    <ButtonText>Coverage Tools Probe</ButtonText>
+                    <LocCanonicalName>.CoverageToolsProbe.ShowWindow</LocCanonicalName>
+                </Strings>
+            </Button>
+            <Button guid="guidProbeCommands" id="ItemCommand" priority="0x0100" type="Button">
+                <Parent guid="guidProbeCommands" id="ItemGroup" />
+                <Icon guid="ImageCatalogGuid" id="CodeCoverage" />
+                <CommandFlag>IconIsMoniker</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <Strings>
+                    <ButtonText>Probe This Item</ButtonText>
+                    <LocCanonicalName>.CoverageToolsProbe.Item</LocCanonicalName>
+                </Strings>
+            </Button>
+        </Buttons>
+    </Commands>
+
+    <CommandPlacements>
+        <CommandPlacement guid="guidProbeCommands" id="ShowWindowCommand" priority="0x0600">
+            <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
+        </CommandPlacement>
+        <CommandPlacement guid="guidProbeCommands" id="ItemCommand" priority="0x0100">
+            <Parent guid="guidProbeCommands" id="SolutionGroup" />
+        </CommandPlacement>
+        <CommandPlacement guid="guidProbeCommands" id="ItemCommand" priority="0x0100">
+            <Parent guid="guidProbeCommands" id="ProjectGroup" />
+        </CommandPlacement>
+        <CommandPlacement guid="guidProbeCommands" id="ItemCommand" priority="0x0100">
+            <Parent guid="guidProbeCommands" id="FolderGroup" />
+        </CommandPlacement>
+    </CommandPlacements>
+
+    <Symbols>
+        <GuidSymbol name="guidProbePackage" value="{3f0b6d3c-52a7-4f0e-9d5a-8f1f1f0a2c11}" />
+        <GuidSymbol name="guidProbeCommands" value="{9b3d6a52-0f6e-4f43-8f0a-2f6a2a1b7c22}">
+            <IDSymbol name="ProbeMenu" value="0x1000" />
+            <IDSymbol name="ExtensionsGroup" value="0x1010" />
+            <IDSymbol name="MenuGroup" value="0x1011" />
+            <IDSymbol name="SolutionGroup" value="0x1012" />
+            <IDSymbol name="ProjectGroup" value="0x1013" />
+            <IDSymbol name="FolderGroup" value="0x1014" />
+            <IDSymbol name="ItemGroup" value="0x1015" />
+            <IDSymbol name="WriteCommand" value="0x0100" />
+            <IDSymbol name="ShowWindowCommand" value="0x0101" />
+            <IDSymbol name="ItemCommand" value="0x0102" />
+        </GuidSymbol>
+    </Symbols>
+</CommandTable>

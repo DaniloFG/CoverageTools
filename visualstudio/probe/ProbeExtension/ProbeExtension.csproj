@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>CoverageTools.Probe</AssemblyName>
+    <RootNamespace>CoverageTools.Probe</RootNamespace>
+    <Version>0.0.1</Version>
+    <!-- The menu compiler and the packager are .NET Framework programs: elsewhere only the C# is compiled. -->
+    <VSSDKBuildToolsAutoSetup Condition="'$(OS)' == 'Windows_NT'">true</VSSDKBuildToolsAutoSetup>
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="$(NetFrameworkReferencesVersion)" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="$(VisualStudioSdkVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="$(VssdkBuildToolsVersion)" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Design" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="UIAutomationProvider" />
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <VSCTCompile Include="ProbePackage.vsct" ResourceName="Menus.ctmenu" />
+    <!-- Loose content, the way the product ships c8: from a folder of the project and from one outside it. -->
+    <Content Include="tools\**\*" IncludeInVSIX="true" />
+    <Content Include="..\loose\c8\**\*" Link="c8\%(RecursiveDir)%(Filename)%(Extension)" IncludeInVSIX="true" />
+  </ItemGroup>
+
+</Project>
