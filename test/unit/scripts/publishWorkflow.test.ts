@@ -53,6 +53,8 @@ test('triggers on push to main, on v* tags and manually with a version input', (
   expect(workflow.on.push.paths).toEqual([
     'src/**',
     'scripts/**',
+    '!scripts/check-vsix.*',
+    '!scripts/visualstudio-*',
     'package.json',
     'package-lock.json',
     'esbuild.mjs',
