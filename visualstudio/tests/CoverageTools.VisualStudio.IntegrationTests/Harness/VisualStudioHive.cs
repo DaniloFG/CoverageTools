@@ -1,0 +1,160 @@
+using System.Diagnostics;
+using System.IO;
+using System.Xml.Linq;
+using Microsoft.Win32;
+
+namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
+
+/// <summary>
+/// A world of its own inside an installed Visual Studio, selected with /rootSuffix: settings, registry and extensions
+/// that no other instance sees. What is installed and changed here stays here.
+/// </summary>
+public sealed class VisualStudioHive
+{
+    private static readonly TimeSpan InstallLimit = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan FirstStartLimit = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan RegistryLimit = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Lingering = TimeSpan.FromSeconds(30);
+
+    // "dotnet test" leaves its own MSBuild in the environment, and Visual Studio would load the projects with it.
+    private static readonly string[] VariablesOfTheTestRun = ["MSBUILD", "DOTNET_HOST_PATH", "DOTNET_ROOT", "DOTNET_CLI_", "VSTEST_"];
+
+    public VisualStudioHive(VisualStudioInstance instance, string rootSuffix)
+    {
+        if (string.IsNullOrWhiteSpace(rootSuffix) || !rootSuffix.All(char.IsLetterOrDigit))
+        {
+            // Without a suffix this would be the Visual Studio of whoever runs the tests.
+            throw new ArgumentException("The hive needs a name of letters and digits.", nameof(rootSuffix));
+        }
+
+        Instance = instance;
+        RootSuffix = rootSuffix;
+        var name = $"{instance.Version.Major}.0_{instance.InstanceId}{rootSuffix}";
+        LocalDirectory = Folder(Environment.SpecialFolder.LocalApplicationData, name);
+        RoamingDirectory = Folder(Environment.SpecialFolder.ApplicationData, name);
+    }
+
+    public VisualStudioInstance Instance { get; }
+
+    public string RootSuffix { get; }
+
+    public string LocalDirectory { get; }
+
+    public string RoamingDirectory { get; }
+
+    /// <summary>Throws the hive away: the next start is a first start.</summary>
+    public void Delete()
+    {
+        foreach (var directory in new[] { LocalDirectory, RoamingDirectory }.Where(Directory.Exists))
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Installs a .vsix, without a window, and makes sure that it is there.</summary>
+    /// <returns>The folder that it was installed in.</returns>
+    public string Install(string vsixPath, string extensionId)
+    {
+        if (!File.Exists(vsixPath))
+        {
+            throw new FileNotFoundException("There is no .vsix to install.", vsixPath);
+        }
+
+        // The installer only takes a name, and appends to a file that exists.
+        var log = Path.Combine(Path.GetTempPath(), $"CoverageTools-{Guid.NewGuid():N}.log");
+        var (exitCode, _) = ProcessTree.Run(
+            Instance.VsixInstallerPath,
+            CommandLine.Join("/quiet", $"/instanceIds:{Instance.InstanceId}", $"/rootSuffix:{RootSuffix}", $"/logFile:{Path.GetFileName(log)}", vsixPath),
+            InstallLimit);
+        var story = File.Exists(log) ? File.ReadAllText(log) : "(the installer wrote no log)";
+        File.WriteAllText(Path.Combine(HarnessSettings.ResultsDirectory, "VSIXInstaller.log"), story);
+        if (exitCode != 0 || FindExtension(extensionId) is not { } folder)
+        {
+            throw new InvalidOperationException(
+                $"VSIXInstaller ended with {exitCode} and {extensionId} is not installed in {LocalDirectory}. Its log:{Environment.NewLine}{story}");
+        }
+
+        return folder;
+    }
+
+    /// <summary>The folder of an installed extension, by the Id of its manifest; null when it is not installed.</summary>
+    public string? FindExtension(string extensionId)
+    {
+        var extensions = Path.Combine(LocalDirectory, "Extensions");
+        return Directory.Exists(extensions)
+            ? Directory.EnumerateFiles(extensions, "extension.vsixmanifest", SearchOption.AllDirectories)
+                .Where(manifest => XDocument.Load(manifest).Descendants().Any(element =>
+                    element.Name.LocalName == "Identity" && (string?)element.Attribute("Id") == extensionId))
+                .Select(Path.GetDirectoryName)
+                .FirstOrDefault()
+            : null;
+    }
+
+    /// <summary>Goes through the first start on its own, and turns off everything that would talk to the user or to the network.</summary>
+    public void Prepare()
+    {
+        var clock = Stopwatch.StartNew();
+
+        // Settings that would come from the cloud, notices of new versions, and the dialog for errors of the editor.
+        Set(@"ApplicationPrivateSettings\Microsoft\VisualStudio", "RoamingEnabled", "string", "1*System.Boolean*False");
+        Set(@"FeatureFlags\Setup\BackgroundDownload", "Value", "dword", "0");
+        Set("Text Editor", "Report Exceptions", "dword", "0");
+
+        // The switch of the targeted notices is read from the user's registry, outside the hive.
+        using (var remote = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\VisualStudio\RemoteSettings"))
+        {
+            remote.SetValue("TurnOffSwitch", 1, RegistryValueKind.DWord);
+        }
+
+        HarnessLog.Write($"settings written in {clock.Elapsed.TotalSeconds:0.0} s");
+
+        // Resetting the settings answers the questions of the first start: the account, the theme, the kind of developer.
+        using var tree = StartDevenv(null, "/resetsettings", "General.vssettings", "/command", "File.Exit");
+        using var watch = new WindowWatch(tree);
+        Wait.Until(
+            "the first start to end",
+            () => tree.Root.HasExited || watch.WithoutWindow > Lingering,
+            FirstStartLimit,
+            () => string.Join("; ", TopLevelWindow.FindAll(tree.Root.Id).Select(window => window.ToString())));
+        if (tree.Root.HasExited && tree.Root.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"The first start of {this} ended with {tree.Root.ExitCode}.");
+        }
+
+        HarnessLog.Write(tree.Root.HasExited ? "the first start ended" : "the first start closed its window and did not end");
+    }
+
+    /// <summary>Starts Visual Studio in this hive, with a solution or with none.</summary>
+    internal ProcessTree StartDevenv(string? solutionPath, params string[] switches)
+    {
+        string[] solution = solutionPath is null ? [] : [solutionPath];
+        var arguments = CommandLine.Join([.. solution, "/rootSuffix", RootSuffix, .. switches]);
+        var start = new ProcessStartInfo(Instance.DevenvPath, arguments) { UseShellExecute = false };
+        foreach (var name in start.EnvironmentVariables.Keys.Cast<string>().ToArray())
+        {
+            if (VariablesOfTheTestRun.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            {
+                start.EnvironmentVariables.Remove(name);
+            }
+        }
+
+        return ProcessTree.Start(start);
+    }
+
+    public override string ToString() => $"{Instance} /rootSuffix {RootSuffix}";
+
+    private static string Folder(Environment.SpecialFolder root, string name) =>
+        Path.Combine(Environment.GetFolderPath(root), "Microsoft", "VisualStudio", name);
+
+    private void Set(string key, string name, string type, string value)
+    {
+        var (exitCode, output) = ProcessTree.Run(
+            Instance.RegistryEditorPath,
+            CommandLine.Join("set", Instance.InstallationPath, RootSuffix, "HKCU", key, name, type, value),
+            RegistryLimit);
+        if (exitCode != 0)
+        {
+            throw new InvalidOperationException($"VsRegEdit could not set {key}\\{name}: {exitCode} {output}");
+        }
+    }
+}
