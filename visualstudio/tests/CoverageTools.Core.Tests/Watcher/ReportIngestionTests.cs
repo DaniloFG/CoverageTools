@@ -5,7 +5,7 @@ namespace CoverageTools.Core.Tests.Watcher;
 
 public class ReportIngestionTests
 {
-    private readonly Recorder _coverage = new();
+    private readonly RecordingSink _coverage = new();
     private readonly List<string> _log = [];
 
     [Fact]
@@ -28,14 +28,5 @@ public class ReportIngestionTests
 
         Assert.Equal([("a", 0), ("b", 1)], _coverage.Replaced);
         Assert.Empty(_log);
-    }
-
-    private sealed class Recorder : ICoverageSink
-    {
-        public List<(string Key, int Files)> Replaced { get; } = [];
-
-        public void Replace(string key, IReadOnlyList<FileCoverage> files) => Replaced.Add((key, files.Count));
-
-        public void Union(string key, IReadOnlyList<FileCoverage> files) => throw new NotSupportedException();
     }
 }

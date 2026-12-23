@@ -1,4 +1,5 @@
 using CoverageTools.Core.Adapters;
+using Newtonsoft.Json.Linq;
 
 namespace CoverageTools.Core.Tests.Watcher;
 
@@ -20,6 +21,9 @@ internal static class WatcherProject
         Name = key,
         SupportsPartial = true,
     };
+
+    /// <summary>The project a golden case has.</summary>
+    public static Project Of(JToken project) => Of((string)project["key"]!, (string)project["dir"]!, (string)project["ecosystem"]!);
 
     public static Project At(string directory) => Of(Project.KeyOf(directory), directory);
 }
