@@ -174,8 +174,8 @@ public static class DotnetSource
         || source.IndexOf("Theory", StringComparison.Ordinal) >= 0;
 
     /// <summary>
-    /// Where the attribute sections with a test attribute begin. A bracket opens a section only where a declaration can start: at the start
-    /// of the code, after <c>;</c>, <c>{</c> or <c>}</c>, or after another section.
+    /// Where the attribute sections with a test attribute begin. A bracket opens a section only where a declaration can start: at the start of the
+    /// code, after <c>;</c>, <c>{</c> or <c>}</c>, or after another section.
     /// </summary>
     private static IEnumerable<int> TestAttributesIn(string code)
     {
@@ -187,85 +187,70 @@ public static class DotnetSource
             if (c == '[' && canDeclare)
             {
                 var start = i;
-                if (IsTestSection(code, ref i)) yield return start;
+                i = EndOfSection(code, i);
+                if (IsTestSection(code, start + 1, i)) yield return start;
                 continue;
             }
             canDeclare = c is ';' or '{' or '}';
         }
     }
 
-    /// <summary>
-    /// Goes from the bracket that opens a section to the one that closes it, or to the end, and tells whether it has a test attribute.
-    /// </summary>
-    private static bool IsTestSection(string code, ref int i)
+    /// <summary>The bracket that closes the section whose bracket is here, or the end of the code.</summary>
+    private static int EndOfSection(string code, int i)
     {
-        i++;
+        for (var open = 0; i < code.Length; i++)
+        {
+            if (code[i] == '[') open++;
+            else if (code[i] == ']' && --open == 0) break;
+        }
+        return i;
+    }
+
+    /// <summary>Whether one of the attributes from here to the end of the section is one of a test.</summary>
+    private static bool IsTestSection(string code, int i, int end)
+    {
         SkipTarget(code, ref i);
-        var isTest = IsTestAttribute(code, i);
-        // Only square brackets tell where it ends, so that a parenthesis that is missing does not take what follows with it.
-        var square = 0;
-        var brackets = 0;
-        // Those of type arguments. In the arguments of an attribute they may be operators.
-        var angles = 0;
-        for (; i < code.Length; i++)
+        if (IsTestAttribute(code, i, end)) return true;
+        for (var open = 0; i < end; i++)
         {
             var c = code[i];
-            if (c == ']' && square-- == 0) break;
-            if (c == '[') square++;
-            if (c is '(' or '[' or '{') brackets++;
-            else if (c is ')' or ']' or '}') brackets--;
-            else if (brackets != 0) continue;
-            else if (c == '<') angles++;
-            else if (c == '>') angles--;
-            else if (c == ',' && angles == 0) isTest |= IsTestAttribute(code, i + 1);
+            if (c is '(' or '[' or '{') open++;
+            else if (c is ')' or ']' or '}') open--;
+            else if (c == ',' && open == 0 && IsTestAttribute(code, i + 1, end)) return true;
         }
-        return isTest;
+        return false;
     }
 
     /// <summary>The target of a section, as in <c>[method: Test]</c>.</summary>
     private static void SkipTarget(string code, ref int i)
     {
-        var end = i;
-        SkipBlanks(code, ref end);
-        if (!SkipName(code, ref end)) return;
-        SkipBlanks(code, ref end);
-        if (end < code.Length && code[end] == ':' && !(end + 1 < code.Length && code[end + 1] == ':')) i = end + 1;
+        var next = i;
+        SkipBlanks(code, ref next);
+        if (!SkipName(code, ref next)) return;
+        SkipBlanks(code, ref next);
+        if (IsAt(code, next, ':') && !IsAt(code, next + 1, ':')) i = next + 1;
     }
 
-    /// <summary>Whether the attribute that begins here is one of a test, qualified or not.</summary>
-    private static bool IsTestAttribute(string code, int i)
+    /// <summary>Whether the attribute that begins here is one of a test, whatever qualifies its name.</summary>
+    private static bool IsTestAttribute(string code, int i, int end)
     {
-        SkipBlanks(code, ref i);
-        var start = i;
-        if (!SkipName(code, ref i)) return false;
-        if (IsWord(code, start, i, "global"))
-        {
-            var after = i;
-            SkipBlanks(code, ref after);
-            if (after + 1 < code.Length && code[after] == ':' && code[after + 1] == ':')
-            {
-                i = after + 2;
-                SkipBlanks(code, ref i);
-                start = i;
-                if (!SkipName(code, ref i)) return false;
-            }
-        }
-        var end = i;
+        const string Suffix = "Attribute";
+        int name, nameEnd;
         while (true)
         {
             SkipBlanks(code, ref i);
-            if (i == code.Length || code[i] != '.') break;
-            i++;
-            SkipBlanks(code, ref i);
-            start = i;
+            name = i;
             if (!SkipName(code, ref i)) return false;
-            end = i;
+            nameEnd = i;
+            SkipBlanks(code, ref i);
+            if (IsAt(code, i, '.')) i++;
+            else if (IsAt(code, i, ':') && IsAt(code, i + 1, ':')) i += 2;
+            else break;
         }
-        const string Suffix = "Attribute";
-        if (end - start > Suffix.Length && IsWord(code, end - Suffix.Length, end, Suffix)) end -= Suffix.Length;
-        // Of all of them only this one may have type arguments: [TestCase<int>(1)].
-        if (i < code.Length && code[i] == '<') return IsWord(code, start, end, "TestCase");
-        return (i == code.Length || code[i] is '(' or ',' or ']') && TestAttributes.Any(name => IsWord(code, start, end, name));
+        if (nameEnd - name > Suffix.Length && IsWord(code, nameEnd - Suffix.Length, nameEnd, Suffix)) nameEnd -= Suffix.Length;
+        // Only one of them may have type arguments: [TestCase<int>(1)].
+        if (IsAt(code, i, '<')) return IsWord(code, name, nameEnd, "TestCase");
+        return (i == end || code[i] is '(' or ',') && TestAttributes.Any(attribute => IsWord(code, name, nameEnd, attribute));
     }
 
     /// <summary>
@@ -324,6 +309,8 @@ public static class DotnetSource
     {
         while (i < code.Length && DotnetCode.IsBlank(code[i])) i++;
     }
+
+    private static bool IsAt(string code, int i, char c) => i < code.Length && code[i] == c;
 
     private static bool IsWord(string code, int start, int end, string word) =>
         end - start == word.Length && string.CompareOrdinal(code, start, word, 0, word.Length) == 0;

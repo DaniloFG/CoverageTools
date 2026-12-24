@@ -161,6 +161,7 @@ public class DotnetSourceTests
     [InlineData("[TestCase<int>(1)]")]
     [InlineData("[TestCase<Dictionary<string, int[]>, (int, int)>(1), Category]")]
     [InlineData("[global :: NUnit . Framework . Test]")]
+    [InlineData("[X::Fact]")]
     [InlineData("[method : Fact]")]
     [InlineData("[method: global::Xunit.Fact]")]
     [InlineData("[Fact(DisplayName = \"a, [b\")]")]
