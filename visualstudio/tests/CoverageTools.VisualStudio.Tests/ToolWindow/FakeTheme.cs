@@ -47,30 +47,39 @@ internal sealed class FakeTheme : ResourceDictionary
         var plain = new ButtonKeys(
             EnvironmentColors.ToolWindowBackgroundBrushKey, EnvironmentColors.ToolWindowTextBrushKey, EnvironmentColors.ToolWindowTextBrushKey);
         this[VsResourceKeys.ButtonStyleKey] = Theme.FlatButton(plain, plain, plain, EnvironmentColors.ToolWindowTextBrushKey);
-        this[VsResourceKeys.TextBoxStyleKey] = StyleOf(typeof(TextBox), new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost"));
-        this[typeof(ScrollBar)] = StyleOf(typeof(ScrollBar), null);
+        this[VsResourceKeys.TextBoxStyleKey] = StyleOf(typeof(TextBox), new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost"), frame: 1);
+        var scrollBar = StyleOf(typeof(ScrollBar), null, frame: 0);
+        scrollBar.Setters.Add(new Setter(FrameworkElement.WidthProperty, 17d));
+        this[typeof(ScrollBar)] = scrollBar;
+        // Those of the dialogs, which get theirs without asking.
+        this[typeof(Button)] = this[VsResourceKeys.ButtonStyleKey];
+        this[typeof(CheckBox)] =
+            new Style(typeof(CheckBox)) { Setters = { Theme.Setter(Control.ForegroundProperty, EnvironmentColors.ToolWindowTextBrushKey) } };
     }
 
     /// <summary>About as the dark theme of Visual Studio, for the photographs.</summary>
-    public static FakeTheme Dark() => ToLookAt("#252526", "#F1F1F1", "#007ACC", "#3F3F46", "#3399FF");
+    public static FakeTheme Dark(double fontSize = 12) => ToLookAt("#252526", "#F1F1F1", "#007ACC", "#3F3F46", "#3399FF", fontSize);
 
     /// <summary>About as the light theme of Visual Studio, for the photographs.</summary>
-    public static FakeTheme Light() => ToLookAt("#F5F5F5", "#1E1E1E", "#007ACC", "#CCCEDB", "#0E70C0");
+    public static FakeTheme Light(double fontSize = 12) => ToLookAt("#F5F5F5", "#1E1E1E", "#007ACC", "#CCCEDB", "#0E70C0", fontSize);
 
     /// <summary>A colour of its own for each key.</summary>
     public static FakeTheme WithAColorPerKey() => new(key => ColorOf(Array.IndexOf(AllKeys, key)), 12);
 
-    private static Color ColorOf(int number) => Color.FromRgb((byte)(255 - number % 256), (byte)(number % 256), (byte)(number / 256));
+    /// <summary>Those of two numbers are easy to tell apart. There are 4,096, and about two thousand keys.</summary>
+    private static Color ColorOf(int number) => Color.FromRgb((byte)(number % 16 * 16), (byte)(number / 16 % 16 * 16), (byte)(number / 256 * 16));
 
-    private static FakeTheme ToLookAt(string back, string text, string active, string inactive, string bar) => new(ColorFrom(back), ColorFrom(text))
-    {
-        [TreeViewColors.SelectedItemActiveBrushKey] = new SolidColorBrush(ColorFrom(active)),
-        [TreeViewColors.SelectedItemActiveTextBrushKey] = new SolidColorBrush(Colors.White),
-        [TreeViewColors.SelectedItemInactiveBrushKey] = new SolidColorBrush(ColorFrom(inactive)),
-        [HeaderColors.SeparatorLineBrushKey] = new SolidColorBrush(ColorFrom(inactive)),
-        [InfoBarColors.InfoBarBorderBrushKey] = new SolidColorBrush(ColorFrom(inactive)),
-        [ProgressBarColors.IndicatorFillBrushKey] = new SolidColorBrush(ColorFrom(bar)),
-    };
+    private static FakeTheme ToLookAt(string back, string text, string active, string inactive, string bar, double fontSize) =>
+        new(ColorFrom(back), ColorFrom(text), fontSize)
+        {
+            [TreeViewColors.FocusVisualBorderBrushKey] = new SolidColorBrush(ColorFrom(text)),
+            [TreeViewColors.SelectedItemActiveBrushKey] = new SolidColorBrush(ColorFrom(active)),
+            [TreeViewColors.SelectedItemActiveTextBrushKey] = new SolidColorBrush(Colors.White),
+            [TreeViewColors.SelectedItemInactiveBrushKey] = new SolidColorBrush(ColorFrom(inactive)),
+            [HeaderColors.SeparatorLineBrushKey] = new SolidColorBrush(ColorFrom(inactive)),
+            [InfoBarColors.InfoBarBorderBrushKey] = new SolidColorBrush(ColorFrom(inactive)),
+            [ProgressBarColors.IndicatorFillBrushKey] = new SolidColorBrush(ColorFrom(bar)),
+        };
 
     private static Color ColorFrom(string text) => (Color)ColorConverter.ConvertFromString(text);
 
@@ -78,13 +87,15 @@ internal sealed class FakeTheme : ResourceDictionary
         key.KeyType is ThemeResourceKeyType.ForegroundBrush or ThemeResourceKeyType.ForegroundColor
         || new[] { "Text", "Glyph", "IndicatorFill" }.Any(word => key.Name.Contains(word));
 
-    private static Style StyleOf(Type type, FrameworkElementFactory? content)
+    private static Style StyleOf(Type type, FrameworkElementFactory? content, double frame)
     {
-        var frame = new FrameworkElementFactory(typeof(Border));
-        frame.SetResourceReference(Border.BackgroundProperty, EnvironmentColors.ToolWindowBackgroundBrushKey);
-        if (content is not null) frame.AppendChild(content);
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BorderThicknessProperty, new Thickness(frame));
+        border.SetResourceReference(Border.BorderBrushProperty, EnvironmentColors.ToolWindowTextBrushKey);
+        border.SetResourceReference(Border.BackgroundProperty, EnvironmentColors.ToolWindowBackgroundBrushKey);
+        if (content is not null) border.AppendChild(content);
         var style = new Style(type);
-        style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(type) { VisualTree = frame }));
+        style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(type) { VisualTree = border }));
         style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(EnvironmentColors.ToolWindowTextBrushKey)));
         return style;
     }

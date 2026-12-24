@@ -127,7 +127,8 @@ public class CoverageControlTests(ITestOutputHelper output)
     [WpfFact]
     public async Task The_focus_goes_from_the_button_to_the_text_and_to_the_list_as_a_run_goes_by()
     {
-        using var scene = await WindowScene.OpenAsync([]);
+        using var scene = await WindowScene.OpenAsync([], theme: FakeTheme.Light());
+        scene.Photograph("window-empty");
         Assert.Equal("There is no coverage to show yet.", ((TextBlock)scene.Find(AutomationIds.EmptyText)).Text);
         Assert.False(scene.List.IsVisible, "The list is there without rows.");
 
