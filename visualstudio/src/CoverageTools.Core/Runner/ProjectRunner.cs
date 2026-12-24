@@ -128,7 +128,8 @@ public sealed class ProjectRunner : IProjectRunner
 
         var reports = ReportSearch.In(plan.ReportSearchDirectory, cancellationToken).Except(earlier).ToArray();
         if (reports.Length == 0) return new RunOutcome(RunStatus.NoReport, Hint: plan.Hint);
-        if (plan.UnionReports) reports = reports.Where(report => report.Format == reports[0].Format).ToArray();
+        var best = reports[0].Format;
+        if (plan.UnionReports) reports = reports.Where(report => report.Format == best).ToArray();
 
         IReadOnlyList<FileCoverage>? files = null;
         var loaded = 0;
@@ -200,7 +201,7 @@ public sealed class ProjectRunner : IProjectRunner
         {
             try
             {
-                Directory.Delete(directory, recursive: true);
+                Remove(new DirectoryInfo(directory));
                 return;
             }
             catch (DirectoryNotFoundException)
@@ -213,6 +214,23 @@ public sealed class ProjectRunner : IProjectRunner
             }
             if (attempt < RemovalAttempts) await Task.Delay(RemovalPause).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>With the files that are read-only, for which Windows alone would leave the directory. What links in it lead to stays.</summary>
+    private static void Remove(DirectoryInfo directory)
+    {
+        foreach (var entry in directory.GetFileSystemInfos())
+        {
+            var isLink = (entry.Attributes & FileAttributes.ReparsePoint) != 0;
+            if (entry is DirectoryInfo inner && !isLink)
+            {
+                Remove(inner);
+                continue;
+            }
+            if (!isLink && (entry.Attributes & FileAttributes.ReadOnly) != 0) entry.Attributes &= ~FileAttributes.ReadOnly;
+            entry.Delete();
+        }
+        directory.Delete();
     }
 
     /// <summary>The end of what the steps print, where they say why they failed.</summary>

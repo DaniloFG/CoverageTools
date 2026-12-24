@@ -295,6 +295,16 @@ public sealed class ProcessRunnerTests : IDisposable
         Assert.Matches(@"^[0-9]+\.[0-9]+\.[0-9]+", Output);
     }
 
+    /// <summary>A pipe of Windows gives nothing then, as it does at its end.</summary>
+    [WindowsFact]
+    public async Task Writing_nothing_is_not_the_end_of_the_output()
+    {
+        const string Script = "const write = text => require('fs').writeSync(1, text);"
+            + "write('a'); setTimeout(() => write(''), 50); setTimeout(() => write('b'), 100)";
+        Assert.Equal(0, await RunAsync(Node(Script)));
+        Assert.Equal("ab", Output);
+    }
+
     [WindowsFact]
     public async Task Only_its_own_outputs_are_inherited()
     {

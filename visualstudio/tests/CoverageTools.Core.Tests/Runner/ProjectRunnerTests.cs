@@ -486,6 +486,26 @@ public sealed class ProjectRunnerTests : IDisposable
         Assert.Equal(["suppress project:web", "plan", "step1", "step2", "release"], _events);
     }
 
+    [Fact]
+    public async Task What_is_read_only_is_removed_too_and_what_a_link_leads_to_stays()
+    {
+        var kept = _folder.Write("elsewhere/kept.txt", "");
+        File.SetAttributes(kept, FileAttributes.ReadOnly);
+        PlanSteps(context =>
+        [
+            Writes(context, "lcov.info", "a.js 1", then: _ =>
+            {
+                Write(context, "deep/er/asset.png", "");
+                File.SetAttributes(Path.Combine(context.TempDirectory, "deep", "er", "asset.png"), FileAttributes.ReadOnly);
+                Links.Make(Path.Combine(context.TempDirectory, "deep", "link"), Path.GetDirectoryName(kept)!);
+            }),
+        ]);
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync());
+        AssertNothingIsLeft();
+        Assert.True((File.GetAttributes(kept) & FileAttributes.ReadOnly) != 0);
+        File.SetAttributes(kept, FileAttributes.Normal);
+    }
+
     /// <summary>As Windows does for an instant after a process was killed, or while something looks for viruses.</summary>
     [WindowsFact]
     public async Task A_folder_that_something_still_holds_is_removed_a_moment_later()

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using CoverageTools.Core.Parsers;
 using CoverageTools.Core.Runner;
 using CoverageTools.Core.Tests.Support;
@@ -68,8 +67,8 @@ public sealed class ReportSearchTests : IDisposable
     {
         _folder.Write("project/coverage/lcov.info", "");
         _folder.Write("elsewhere/lcov.info", "");
-        Link("project/other", "elsewhere");
-        Link("project/coverage/loop", "project");
+        Links.Make(_folder.At("project/other"), _folder.At("elsewhere"));
+        Links.Make(_folder.At("project/coverage/loop"), _folder.At("project"));
         Assert.Equal(["project/coverage/lcov.info"], Found("project"));
     }
 
@@ -108,22 +107,4 @@ public sealed class ReportSearchTests : IDisposable
     private string Relative(string path) => Path.GetRelativePath(_folder.Path, path).Replace('\\', '/');
 
     private void Write(string relative, DateTime written, string text = "") => File.SetLastWriteTimeUtc(_folder.Write(relative, text), written);
-
-    private void Link(string relative, string target)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            Directory.CreateSymbolicLink(_folder.At(relative), _folder.At(target));
-            return;
-        }
-        // Whoever runs the tests may not be allowed to make a symbolic link; a junction is for everyone.
-        using var mklink = Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c mklink /J \"{_folder.At(relative)}\" \"{_folder.At(target)}\"")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-        })!;
-        mklink.StandardOutput.ReadToEnd();
-        mklink.WaitForExit();
-        Assert.Equal(0, mklink.ExitCode);
-    }
 }
