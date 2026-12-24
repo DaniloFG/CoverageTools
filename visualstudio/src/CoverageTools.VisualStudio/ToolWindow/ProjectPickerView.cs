@@ -54,9 +54,14 @@ internal sealed class ProjectPickerView : UserControl
             .Themed(TextElement.ForegroundProperty, ThemedDialogColors.ListBoxTextBrushKey);
         // In a narrow window they take more than one line.
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { mode, runAll, run, cancel } };
-        DockPanel.SetDock(hint, Dock.Top);
-        DockPanel.SetDock(buttons, Dock.Bottom);
-        Content = new DockPanel { Margin = new Thickness(12), Children = { hint, buttons, list } };
+        Grid.SetRow(list, 1);
+        Grid.SetRow(buttons, 2);
+        Content = new Grid
+        {
+            Margin = new Thickness(12),
+            RowDefinitions = { new() { Height = GridLength.Auto }, new(), new() { Height = GridLength.Auto } },
+            Children = { hint, list, buttons },
+        };
         Loaded += OnLoaded;
     }
 

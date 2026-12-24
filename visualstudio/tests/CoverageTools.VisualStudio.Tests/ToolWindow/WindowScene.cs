@@ -37,6 +37,8 @@ internal abstract class Scene : IDisposable
     protected Scene(FrameworkElement content, FakeTheme theme, double width, double height)
     {
         _dispatcher.UnhandledException += OnUnhandledException;
+        // The thread of the test framework has one, which would end with its last window and take the thread along.
+        if (Application.Current is { } application && application.CheckAccess()) application.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         Content = content;
         Window = new Window
         {
@@ -103,6 +105,8 @@ internal abstract class Scene : IDisposable
     /// <summary>Presses and releases these keys, one after the other.</summary>
     public async Task PressAsync(params Key[] keys)
     {
+        // WPF draws the frame around what has the focus when the last thing used was the keyboard. It counts only the keys that come from there.
+        typeof(InputManager).GetProperty(nameof(InputManager.MostRecentInputDevice))!.SetValue(InputManager.Current, Keyboard.PrimaryDevice);
         foreach (var key in keys)
         {
             foreach (var routedEvent in new[] { Keyboard.PreviewKeyDownEvent, Keyboard.PreviewKeyUpEvent })
@@ -145,15 +149,38 @@ internal abstract class Scene : IDisposable
         return SettleAsync();
     }
 
+    /// <summary>Gives the content this width. A window has a least one of its own.</summary>
+    public Task ResizeAsync(double width)
+    {
+        Content.HorizontalAlignment = HorizontalAlignment.Left;
+        Content.Width = width;
+        return SettleAsync();
+    }
+
     /// <summary>
-    /// Saves what the window looks like next to the photographs of the tests in Visual Studio, when the run has a folder for them. For people: no test looks
+    /// Lays out what there is as for a screen with this scale. What comes later is laid out as before, as a process that is not aware of the scale of each
+    /// screen, as that of the tests, does not pass it on.
+    /// </summary>
+    public Task ScaleAsync(double scale)
+    {
+        VisualTreeHelper.SetRootDpi(Window, new DpiScale(scale, scale));
+        foreach (var element in All<UIElement>(Window))
+        {
+            element.InvalidateMeasure();
+            element.InvalidateVisual();
+        }
+        return SettleAsync();
+    }
+
+    /// <summary>
+    /// Saves what the content looks like next to the photographs of the tests in Visual Studio, when the run has a folder for them. For people: no test looks
     /// at it.
     /// </summary>
-    public void Photograph(string name)
+    public void Photograph(string name, double scale = 1)
     {
         if (Environment.GetEnvironmentVariable("COVERAGE_TOOLS_TEST_RESULTS") is not { Length: > 0 } folder) return;
         Directory.CreateDirectory(folder);
-        Picture.Of(Content, scale: 2).Save(Path.Combine(folder, $"control-{name}.png"));
+        Picture.Of(Content, scale).Save(Path.Combine(folder, $"control-{name}.png"));
     }
 
     /// <summary>The element in sight with this id.</summary>
@@ -178,7 +205,7 @@ internal abstract class Scene : IDisposable
         }
     }
 
-    /// <summary>What a screen reader finds from here down, in order: what is out of sight is not there.</summary>
+    /// <summary>What a screen reader finds from here down, in order: what is hidden is not there.</summary>
     public static IReadOnlyList<AutomationPeer> PeersIn(UIElement root)
     {
         var peers = new List<AutomationPeer>();
@@ -188,7 +215,7 @@ internal abstract class Scene : IDisposable
         void Add(AutomationPeer peer)
         {
             peer.ResetChildrenCache();
-            if (peer.IsControlElement()) peers.Add(peer);
+            if (peer.IsControlElement() && peer is not UIElementAutomationPeer { Owner.IsVisible: false }) peers.Add(peer);
             foreach (var child in peer.GetChildren() ?? []) Add(child);
         }
     }
@@ -222,7 +249,8 @@ internal sealed class WindowScene : Scene
 
     private readonly JoinableTaskCollection _tasks;
 
-    private WindowScene(CoverageControl control, CoverageViewModel viewModel, FakeCoverageToolsService service, JoinableTaskCollection tasks, FakeTheme theme, Size size)
+    private WindowScene(
+        CoverageControl control, CoverageViewModel viewModel, FakeCoverageToolsService service, JoinableTaskCollection tasks, FakeTheme theme, Size size)
         : base(control, theme, size.Width, size.Height)
     {
         Control = control;
@@ -318,12 +346,12 @@ internal sealed class WindowScene : Scene
 
     private static CoverageSnapshot SnapshotOf(long version, IEnumerable<CoveredFile> files) =>
         new(version, files.OrderBy(file => file.Path, StringComparer.Ordinal).ToArray(), [], PathRules.Posix);
+}
 
-    /// <summary>What is typed in a test is typed at once.</summary>
-    private sealed class StoppedClock : IClock
-    {
-        public DateTime UtcNow => new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+/// <summary>What is typed in a test is typed at once.</summary>
+internal sealed class StoppedClock : IClock
+{
+    public DateTime UtcNow => new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        public IDisposable After(TimeSpan delay, Action callback) => throw new NotSupportedException();
-    }
+    public IDisposable After(TimeSpan delay, Action callback) => throw new NotSupportedException();
 }
