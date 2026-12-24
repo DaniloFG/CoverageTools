@@ -93,7 +93,7 @@ Read the diff before you commit it: it is what changes for the users of both ext
 - `cobertura`, `istanbul`, `lcov`: a report, which is a file of the repository (`report`), a `text`, or a value whose JSON is the text (`json`; its members are to be kept in order). `context` names the entry of `contexts` that says where the report is (`reportDir`), the roots, and all the files that exist. Expected: `signature`, `dropped`, `totals` (the summaries of the files added up) and `files`; or the error.
 - `load`: a report on the disk, in a directory `${root}` that also holds `src/a.js` and is the only root. `file` is where it is, `text` what it holds (left out: there is no such file) and `encoding` how: `utf-8` when left out, `utf-8-bom`, `utf-16le` or `utf-16be`, the last three with a byte order mark.
 - `formatOf`: a path and the format its name says. `formatPriority`: the formats, the best first.
-- `resolve`: a path as a report has it (`raw`), the `sources` of the report, and which existing file it is (`expected`), or where it would be (`expectedPath`).
+- `resolve`: a path as a report has it (`raw`), the `sources` of the report, and which existing file it is (`expected`), or where it would be (`expectedPath`). `realRoots`, when it is there, is where each root really is, in the order of `roots`.
 
 ### `dotnet.json`
 

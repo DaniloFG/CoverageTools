@@ -7,9 +7,10 @@ public static class ReportPaths
     private const int MaxAncestorsOutsideRoots = 8;
 
     /// <summary>
-    /// The existing file a path of a report names; null when there is none. An absolute path is taken as it is. A relative one is tried
-    /// under each source, under the directory of the report and its ancestors, and under each root, in this order. What follows the prefix
-    /// of a deterministic build (<c>/_/</c>) is tried in the same directories.
+    /// The existing file a path of a report names; null when there is none. An absolute path is taken as it is, or under the root as it was
+    /// opened when the path is where the root really is. A relative one is tried under each source, under the directory of the report and its
+    /// ancestors, and under each root, in this order. What follows the prefix of a deterministic build (<c>/_/</c>) is tried in the same
+    /// directories.
     /// </summary>
     /// <param name="sources">The <c>&lt;source&gt;</c> directories of the report.</param>
     public static string? Resolve(string raw, IReadOnlyList<string> sources, ParseContext context) =>
@@ -25,13 +26,13 @@ public static class ReportPaths
         if (rules.IsAbsolute(raw))
         {
             // On Windows it may lack a drive, and the one of the process has nothing to do with the report.
-            if (Existing(rules.Resolve(context.ReportDirectory, raw)) is { } found) return found;
+            if (Existing(AsOpened(rules.Resolve(context.ReportDirectory, raw), context)) is { } found) return found;
         }
         else
         {
             foreach (var source in sources)
             {
-                if (Existing(rules.Resolve(context.ReportDirectory, source, raw)) is { } found) return found;
+                if (Existing(AsOpened(rules.Resolve(context.ReportDirectory, source, raw), context)) is { } found) return found;
                 if (DeterministicRemainder(source) is { } ofSource) remainders.Add(rules.Join(ofSource, raw));
             }
             foreach (var directory in directories)
@@ -55,11 +56,36 @@ public static class ReportPaths
     public static string Expected(string raw, IReadOnlyList<string> sources, ParseContext context)
     {
         var rules = context.Rules;
-        if (rules.IsAbsolute(raw)) return rules.Canonical(raw);
+        if (rules.IsAbsolute(raw)) return AsOpened(raw, context);
         var directory = sources.Count > 0 ? rules.Resolve(context.ReportDirectory, sources[0])
             : context.Roots.Count > 0 ? context.Roots[0]
             : context.ReportDirectory;
-        return rules.Canonical(rules.Join(directory, raw));
+        return AsOpened(rules.Join(directory, raw), context);
+    }
+
+    /// <summary>An absolute path that a tool wrote, as the workspace names it: some tools write where the folder really is.</summary>
+    private static string AsOpened(string path, ParseContext context)
+    {
+        var rules = context.Rules;
+        var canonical = rules.Canonical(ShortForm(rules.Normalize(path)));
+        if (context.RealRoots is not { } real || context.Roots.Any(root => rules.IsWithin(root, canonical))) return canonical;
+        for (var i = 0; i < real.Value.Count; i++)
+            if (rules.RelativeWithin(real.Value[i], canonical) is { } relative) return rules.Canonical(rules.Join(context.Roots[i], relative));
+        return canonical;
+    }
+
+    /// <summary>
+    /// A normalized Windows path in one of the two long forms that have a short one, in that one: <c>\\?\C:\w</c> and
+    /// <c>\\?\UNC\server\share</c>. Anything else that begins with <c>\\?\</c> or <c>\\.\</c> is a device.
+    /// </summary>
+    internal static string ShortForm(string path)
+    {
+        const string Long = @"\\?\";
+        const string OfShare = @"\\?\UNC\";
+        if (!path.StartsWith(Long, StringComparison.Ordinal)) return path;
+        if (path.StartsWith(OfShare, StringComparison.OrdinalIgnoreCase)) return @"\\" + path.Substring(OfShare.Length);
+        var isDrive = path.Length > 6 && path[4] is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') && path[5] == ':' && path[6] == '\\';
+        return isDrive ? path.Substring(Long.Length) : path;
     }
 
     /// <summary>

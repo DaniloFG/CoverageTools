@@ -43,7 +43,14 @@ public static class ReportFormats
 /// <param name="Roots">Relative paths are tried against each: the owning project's first.</param>
 /// <param name="FileExists">Asked with a normalized absolute path.</param>
 /// <param name="Rules">The rules of all these paths.</param>
-public sealed record ParseContext(string ReportDirectory, IReadOnlyList<string> Roots, Func<string, bool> FileExists, PathRules Rules);
+public sealed record ParseContext(string ReportDirectory, IReadOnlyList<string> Roots, Func<string, bool> FileExists, PathRules Rules)
+{
+    /// <summary>
+    /// Where each of <see cref="Roots"/> really is, in their order: a tool may write that for one that was opened by the letter of a network drive, or
+    /// through a link.
+    /// </summary>
+    public Lazy<IReadOnlyList<string>>? RealRoots { get; init; }
+}
 
 /// <summary>What a report says.</summary>
 /// <param name="Files">One entry per source file, in ordinal order of path.</param>
