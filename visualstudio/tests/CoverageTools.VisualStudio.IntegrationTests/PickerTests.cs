@@ -39,11 +39,15 @@ public sealed class PickerTests(ExtensionFixture fixture) : ExtensionTest(fixtur
             Assert.Equal(expected.Row("money.js", "web/src/money.js"), after.Single(row => row.Path == Shop.PathOf("web/src/money.js")).Text);
             Assert.Equal(before.Where(IsOfTheOthers), after.Where(IsOfTheOthers));
 
-            // The next time it proposes the same.
-            ChooseInMenu("Run Coverage...");
-            Eventually.Equal([(Shop.Orders, false), (Shop.Shipping, false), (Shop.Web, true)], () => picker.Projects);
-            picker.Tick(Shop.Orders);
-            App.Screenshot("page-picker");
+            PhotographForPage("page-picker", () =>
+            {
+                App.OpenDocument(Shop.PathOf("src/Shop.Orders/Discounts.cs"), line: 14);
+
+                // The next time it proposes the same.
+                ChooseInMenu("Run Coverage...");
+                Eventually.Equal([(Shop.Orders, false), (Shop.Shipping, false), (Shop.Web, true)], () => picker.Projects);
+                picker.Tick(Shop.Orders);
+            });
             picker.Cancel();
             Eventually.True("the dialog to close", () => AutomationElement.FromHandle(App.MainWindow).Current.IsEnabled);
             Assert.False(Runs.IsRunning);

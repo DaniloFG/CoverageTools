@@ -71,7 +71,11 @@ public sealed class Report(IReadOnlyDictionary<string, IReadOnlyList<ReportedLin
             file => file.Key,
             file => (IReadOnlyList<ReportedLine>)file
                 .GroupBy(line => line.Number)
-                .Select(line => new ReportedLine(line.Key, line.Sum(record => record.Hits), line.Sum(record => record.CoveredBranches), line.Sum(record => record.Branches)))
+                .Select(line => new ReportedLine(
+                    line.Key,
+                    line.Sum(record => record.Hits),
+                    line.Sum(record => record.CoveredBranches),
+                    line.Sum(record => record.Branches)))
                 .OrderBy(line => line.Number)
                 .ToArray(),
             StringComparer.OrdinalIgnoreCase));

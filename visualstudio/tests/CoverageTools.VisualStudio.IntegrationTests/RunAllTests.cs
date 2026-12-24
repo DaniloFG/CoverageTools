@@ -50,9 +50,11 @@ public sealed class RunAllTests(ExtensionFixture fixture) : ExtensionTest(fixtur
         Assert.Matches(@"(?m)^> node --test --experimental-test-coverage", output);
         Assert.Matches(@"(?m)^.* pass 2\r?$", output);
 
-        Window.Enlarge(480);
-        App.OpenDocument(Shop.PathOf("src/Shop.Orders/Discounts.cs"));
-        Eventually.Equal(Expected.Margin("src/Shop.Orders/Discounts.cs"), () => Editor.MarginText);
-        App.Screenshot("page-window");
+        PhotographForPage("page-window", () =>
+        {
+            Window.SetHeight(380);
+            App.OpenDocument(Shop.PathOf("src/Shop.Orders/Discounts.cs"), line: 14);
+            Eventually.Equal(Expected.Margin("src/Shop.Orders/Discounts.cs"), () => Editor.MarginText);
+        });
     });
 }

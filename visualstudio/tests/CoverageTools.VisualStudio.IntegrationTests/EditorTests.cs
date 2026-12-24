@@ -31,8 +31,7 @@ public sealed class EditorTests(ExtensionFixture fixture) : ExtensionTest(fixtur
         }
 
         var partial = tips.Last(line => line.Value.Mark == Mark.PartiallyCovered);
-        Eventually.Equal(partial.Value.Tip, () => Editor.ReadTip(partial.Key));
-        App.Screenshot("page-editor");
+        PhotographForPage("page-editor", () => Eventually.Equal(partial.Value.Tip, () => Editor.ReadTip(partial.Key)));
     });
 
     [Fact]

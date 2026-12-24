@@ -11,7 +11,9 @@ public sealed class CoverageRuns(VisualStudioApp app)
 
     public bool IsRunning => app.IsCommandAvailable(Ids.CommandSet, CommandIds.Stop);
 
-    /// <summary>The processes of the runs: the tools, which are told to leave their reports in a folder of the extension, and all that came from them.</summary>
+    /// <summary>
+    /// The processes of the runs: the tools, which are told to leave their reports in a folder of the extension, and all that came from them.
+    /// </summary>
     public IReadOnlyList<RunningProcess> Processes
     {
         get

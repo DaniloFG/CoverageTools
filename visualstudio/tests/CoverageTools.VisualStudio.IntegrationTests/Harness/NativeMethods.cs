@@ -25,6 +25,8 @@ internal static class NativeMethods
     internal const int UnspecifiedFailure = unchecked((int)0x80004005);
     internal const int OwnerWindow = 4;
     internal const int RootWindow = 2;
+    internal const int ShowNormal = 1;
+    internal const int ShowMaximized = 3;
 
     // Positions on the screen are read and given in real pixels, whatever the scale of the display.
     static NativeMethods() => SetProcessDPIAware();
@@ -45,6 +47,14 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern int GetWindowThreadProcessId(IntPtr window, out int processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool ShowWindow(IntPtr window, int command);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, [MarshalAs(UnmanagedType.Bool)] bool repaint);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     internal static extern int GetWindowText(IntPtr window, StringBuilder text, int capacity);

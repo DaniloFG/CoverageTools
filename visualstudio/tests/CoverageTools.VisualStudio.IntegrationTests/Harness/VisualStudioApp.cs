@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -249,6 +250,30 @@ public sealed class VisualStudioApp : IDisposable
 
     /// <summary>Photographs the window of Visual Studio, once it is still; the photo goes to the results folder.</summary>
     public Photo Screenshot(string name) => Photo.OfWindow(name, MainWindow, PhotoPatience);
+
+    /// <summary>
+    /// Photographs the window with another size, and maximizes it again: a page shows a photo smaller than it is, and the letters of one as large as the
+    /// screen are too small there.
+    /// </summary>
+    /// <param name="name">The name of the file, without extension.</param>
+    /// <param name="size">In pixels. The window is never taller than the screen.</param>
+    /// <param name="arrange">Puts in sight what the photo is of, once the window has its size.</param>
+    public Photo Screenshot(string name, Size size, Action arrange)
+    {
+        // At the right end of the screen, where a menu that has no room beside the mouse opens over the window, as it does when that is maximized.
+        var screen = SystemInformation.WorkingArea;
+        NativeMethods.ShowWindow(MainWindow, NativeMethods.ShowNormal);
+        NativeMethods.MoveWindow(MainWindow, screen.Right - size.Width, screen.Top, size.Width, Math.Min(size.Height, screen.Height), repaint: true);
+        try
+        {
+            arrange();
+            return Screenshot(name);
+        }
+        finally
+        {
+            NativeMethods.ShowWindow(MainWindow, NativeMethods.ShowMaximized);
+        }
+    }
 
     /// <summary>The visible windows of Visual Studio, the one in front first.</summary>
     public IReadOnlyList<TopLevelWindow> Windows() => TopLevelWindow.FindAll(ProcessId);

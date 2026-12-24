@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Windows.Automation;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
 using CoverageTools.VisualStudio.IntegrationTests.Support;
@@ -57,18 +58,36 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
     public void The_menu_of_a_test_project_has_the_command() => App.Check(() =>
     {
         EnsureCoverage();
-        App.OpenDocument(Shop.PathOf("src/Shop.Orders/Discounts.cs"));
-        RightClick("tests", Shop.Orders);
         try
         {
-            App.FindElement(ControlType.MenuItem, "Run Coverage");
-            App.Screenshot("page-context-menu");
+            // The menu is taller than the window of the other photos.
+            PhotographForPage("page-context-menu", PointAtTheCommand, height: 1080);
         }
         finally
         {
             foreach (var closed in App.CloseDialogs()) HarnessLog.Write($"closed {closed}");
         }
     });
+
+    /// <summary>Opens the menu of the tests of the orders, over a file with marks, and rests the mouse on the command.</summary>
+    private void PointAtTheCommand()
+    {
+        // Wide enough for the name of the project to be seen beside the menu.
+        var tree = App.FindElement("SolutionExplorer");
+        DockedWindow.SetWidth(tree.Bounds(), () => tree.Bounds().Width, 530);
+
+        // An item is shown in the editor a moment after it is selected, in front of what was there.
+        App.SelectInSolutionExplorer("tests", Shop.Orders);
+        Thread.Sleep(TimeSpan.FromSeconds(2));
+        App.OpenDocument(Shop.PathOf("src/Shop.Orders/Discounts.cs"));
+        RightClick("tests", Shop.Orders);
+
+        // The menu opens with the mouse over some other command, which may open a menu of its own.
+        App.FindElement(ControlType.MenuItem, "Run Coverage").Hover();
+        var isOpen = new PropertyCondition(ExpandCollapsePattern.ExpandCollapseStateProperty, ExpandCollapseState.Expanded);
+        Eventually.True("the menus of the other commands to close", () => !App.Windows().Any(window =>
+            window.Handle != App.MainWindow && AutomationElement.FromHandle(window.Handle).FindFirst(TreeScope.Subtree, isOpen) is not null));
+    }
 
     private void ChooseOn(string command, params string[] names)
     {

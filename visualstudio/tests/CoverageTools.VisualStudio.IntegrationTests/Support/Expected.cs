@@ -39,7 +39,8 @@ public sealed class Expected(Shop shop, Report report)
     public string Margin(string file)
     {
         var marks = Marks(file).Values.ToLookup(line => line.Mark);
-        return $"Coverage: {marks[Mark.Covered].Count()} covered, {marks[Mark.PartiallyCovered].Count()} partially covered, {marks[Mark.NotCovered].Count()} not covered";
+        return $"Coverage: {marks[Mark.Covered].Count()} covered, {marks[Mark.PartiallyCovered].Count()} partially covered, "
+            + $"{marks[Mark.NotCovered].Count()} not covered";
     }
 
     private static string Describe(string name, IReadOnlyCollection<ReportedLine> lines)

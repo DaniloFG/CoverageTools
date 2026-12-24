@@ -24,6 +24,11 @@ public static class UiAutomation
     public static string Text(this AutomationElement element) =>
         element.TryGetCurrentPattern(ValuePattern.Pattern, out var value) ? ((ValuePattern)value).Current.Value : element.Current.Name;
 
+    /// <summary>Where the element is on the screen; empty when it is not there.</summary>
+    public static Rectangle Bounds(this AutomationElement element) => element.Current.BoundingRectangle is { IsEmpty: false } bounds
+        ? Rectangle.FromLTRB((int)bounds.Left, (int)bounds.Top, (int)bounds.Right, (int)bounds.Bottom)
+        : Rectangle.Empty;
+
     /// <summary>Does what a click does, without the mouse: presses, switches, selects or expands.</summary>
     public static void Click(this AutomationElement element)
     {
@@ -57,6 +62,9 @@ public static class UiAutomation
 
     /// <summary>Clicks twice with the real mouse on a place of the screen, where the element has to be in sight.</summary>
     public static void DoubleClick(this AutomationElement element, Point place) => Input.Click(Reach(element, () => place), MouseButtons.Left, times: 2);
+
+    /// <summary>Rests the real mouse on the element.</summary>
+    public static void Hover(this AutomationElement element) => element.HoverAt(Reach(element));
 
     /// <summary>Rests the real mouse on a place of the screen, where the element has to be in sight: what opens then is a tip.</summary>
     public static void HoverAt(this AutomationElement element, Point place)

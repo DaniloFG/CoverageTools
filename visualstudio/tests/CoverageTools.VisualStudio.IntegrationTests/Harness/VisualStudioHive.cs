@@ -84,7 +84,8 @@ public sealed class VisualStudioHive
         // In the log and not in the message, which every test of the run would repeat.
         HarnessLog.Write($"the log of the installer:{Environment.NewLine}{story}");
         throw new InvalidOperationException(
-            $"VSIXInstaller {(exitCode is null ? "did not end" : $"ended with {exitCode}")}, and {extensionId} is {(folder is null ? "not " : "")}installed in {LocalDirectory}.");
+            $"VSIXInstaller {(exitCode is null ? "did not end" : $"ended with {exitCode}")}, "
+            + $"and {extensionId} is {(folder is null ? "not " : "")}installed in {LocalDirectory}.");
     }
 
     /// <summary>The folder of an installed extension, by the Id of its manifest; null when it is not installed.</summary>

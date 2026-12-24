@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Windows.Automation;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
 using CoverageTools.VisualStudio.IntegrationTests.Support;
@@ -50,6 +51,12 @@ public abstract class ExtensionTest(ExtensionFixture fixture)
     /// <param name="moved">How many lines were inserted above them.</param>
     protected IReadOnlyList<(int Line, Mark Mark)> MarksOf(string file, int moved = 0) =>
         Expected.Marks(file).OrderBy(line => line.Key).Select(line => (line.Key + moved, line.Value.Mark)).ToArray();
+
+    /// <summary>Photographs Visual Studio for the page of the extension, where the photo is some 800 pixels wide.</summary>
+    /// <param name="name">The name of the file, without extension.</param>
+    /// <param name="arrange">Puts in sight what the photo is of, once the window has its size.</param>
+    /// <param name="height">That of the window.</param>
+    protected void PhotographForPage(string name, Action arrange, int height = 800) => App.Screenshot(name, new Size(1280, height), arrange);
 
     /// <summary>Visual Studio has written of no error of the extension.</summary>
     protected void AssertNoErrors()

@@ -120,7 +120,7 @@ public sealed class CoverageWindowTests(ExtensionFixture fixture) : ExtensionTes
     {
         const string File = "src/Shop.Orders/Discounts.cs";
         EnsureCoverage();
-        Window.Enlarge(480);
+        Window.SetHeight(480);
         var all = Window.ReadRows();
 
         Press("src/Shop.Orders", Keys.Home);

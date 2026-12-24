@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Automation;
 using System.Windows.Forms;
@@ -25,7 +24,8 @@ public sealed class CoverageWindow(VisualStudioApp app)
     public string? Notice => Content.Find(AutomationIds.Notice)?.Text();
 
     /// <summary>What the row with the keyboard says; null when no row has it.</summary>
-    public string? FocusedRow => AutomationElement.FocusedElement is { } focused && focused.Current.ControlType == ControlType.ListItem ? focused.Current.Name : null;
+    public string? FocusedRow =>
+        AutomationElement.FocusedElement is { } focused && focused.Current.ControlType == ControlType.ListItem ? focused.Current.Name : null;
 
     private AutomationElement Content =>
         app.FindElement("the Coverage window", new PropertyCondition(AutomationElement.ClassNameProperty, "CoverageControl"));
@@ -116,46 +116,23 @@ public sealed class CoverageWindow(VisualStudioApp app)
     public void Click(string button) => (Content.Find(ControlType.Button, button)
         ?? throw new InvalidOperationException($"The window has no button \"{button}\".")).Click();
 
-    /// <summary>
-    /// Makes the window about as tall as asked, by the edge that it shares with the editor: Visual Studio opens it at the bottom, with room for few rows, and
-    /// takes no height for a window that is docked.
-    /// </summary>
-    public void Enlarge(int height)
+    /// <summary>Gives the window a height, without its title and its buttons. Visual Studio opens it with room for few rows.</summary>
+    public void SetHeight(int height)
     {
         Open();
 
         // The outermost of what it is in that starts with its title, and not above it.
-        var content = Content.Current.BoundingRectangle;
+        var content = Content.Bounds();
         var frame = content;
         for (var holder = TreeWalker.RawViewWalker.GetParent(Content);
-            holder.Current.BoundingRectangle is var bounds && (bounds.IsEmpty || bounds.Top > content.Top - 100);
+            holder.Bounds() is var bounds && (bounds.IsEmpty || bounds.Top > content.Top - 100);
             holder = TreeWalker.RawViewWalker.GetParent(holder))
         {
             frame = bounds.IsEmpty ? frame : bounds;
         }
 
-        for (var above = 1; !IsAbout(height); above += 2)
-        {
-            if (above > 11)
-            {
-                throw new InvalidOperationException($"No edge above {frame} makes the window larger than {Height} px.");
-            }
-
-            var edge = new Point((int)(frame.Left + (frame.Width / 3)), (int)frame.Top - above);
-            Input.Drag(edge, new Point(edge.X, edge.Y - (height - Height)));
-            var clock = Stopwatch.StartNew();
-            while (!IsAbout(height) && clock.Elapsed < TimeSpan.FromSeconds(2))
-            {
-                Thread.Sleep(TimeSpan.FromMilliseconds(100));
-            }
-
-            HarnessLog.Write($"dragged the edge at {edge}, and the window has {Height} px");
-        }
+        DockedWindow.SetHeight(frame, () => Content.Bounds().Height, height);
     }
-
-    private int Height => (int)Content.Current.BoundingRectangle.Height;
-
-    private bool IsAbout(int height) => Height >= height * 9 / 10;
 
     private static double MiddleOf(System.Windows.Rect bounds) => bounds.Top + (bounds.Height / 2);
 
