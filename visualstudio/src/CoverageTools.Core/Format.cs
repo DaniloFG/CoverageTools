@@ -69,7 +69,7 @@ public static class CoverageFormat
 
     /// <summary>
     /// How the place of a project reads: the name of the innermost folder that holds it and the path inside it, with forward slashes. A place
-    /// outside every folder reads as itself.
+    /// outside every folder reads as itself, and so does one in the root of a disk, a folder without a name.
     /// </summary>
     public static string ProjectLabel(string location, IReadOnlyList<NamedFolder> folders, PathRules? rules = null)
     {
@@ -85,7 +85,7 @@ public static class CoverageFormat
             name = folder.Name;
             path = inside;
         }
-        if (name is null) return location;
+        if (name is null or "") return location;
         return path.Length == 0 ? name : name + "/" + path.Replace(rules.Separator, '/');
     }
 

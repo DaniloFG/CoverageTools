@@ -368,6 +368,13 @@
     },
     { "name": "no folder is open", "rules": "posix", "location": "/repo/a", "folders": [], "expected": "/repo/a" },
     {
+      "name": "the folder is the root of a disk, which has no name",
+      "rules": "posix",
+      "location": "/",
+      "folders": [{ "name": "", "fsPath": "/" }],
+      "expected": "/"
+    },
+    {
       "name": "c:\\work\\api\\Api.Tests\\Api.Tests.csproj",
       "rules": "windows",
       "location": "c:\\work\\api\\Api.Tests\\Api.Tests.csproj",

@@ -34,6 +34,7 @@ const POSIX_LOCATIONS = [
   '/tmp/ws/samples/python-pytest', '/tmp/ws/samples/node-jest/package.json', '/repo/api/Api.Tests/Api.Tests.csproj', '/repo/packages/inner/package.json', '/repo/packages/inner',
   '/repo/packages/inner2/package.json', '/repo-other/package.json', '/elsewhere/coverage', '/repo/..x/package.json', '/Repo/a', '/',
 ];
+const DISK = { name: '', fsPath: '/' };
 const WINDOWS_FOLDERS = [{ name: 'api', fsPath: 'C:\\Work\\Api' }, { name: 'web', fsPath: 'C:\\Work\\Api\\Web' }];
 const WINDOWS_LOCATIONS = ['c:\\work\\api\\Api.Tests\\Api.Tests.csproj', 'C:\\Work\\Api', 'C:\\Work\\Api\\WEB\\package.json', 'D:\\Work\\Api\\x', 'C:\\Work\\Apis\\x', 'C:\\Work'];
 
@@ -55,6 +56,7 @@ export function formatSuite({ posix, windows }: Engines): object {
     projectLabel: [
       ...POSIX_LOCATIONS.map(location => ({ name: location, rules: 'posix', location, folders: POSIX_FOLDERS, expected: posix.format.projectLabel(location, POSIX_FOLDERS) })),
       { name: 'no folder is open', rules: 'posix', location: '/repo/a', folders: [], expected: posix.format.projectLabel('/repo/a', []) },
+      { name: 'the folder is the root of a disk, which has no name', rules: 'posix', location: '/', folders: [DISK], expected: posix.format.projectLabel('/', [DISK]) },
       ...WINDOWS_LOCATIONS.map(location => ({ name: location, rules: 'windows', location, folders: WINDOWS_FOLDERS, expected: windows.format.projectLabel(location, WINDOWS_FOLDERS) })),
     ],
   };

@@ -258,6 +258,90 @@
       ]
     },
     {
+      "name": "the root of a disk, which has no name, is headed by its path",
+      "rules": "posix",
+      "projects": [
+        {
+          "key": "project:/cli/package.json",
+          "adapter": "jest",
+          "dir": "/cli",
+          "definingFile": "/cli/package.json",
+          "name": "cli",
+          "workspaceFolder": "/"
+        },
+        {
+          "key": "project:/w/web/package.json",
+          "adapter": "jest",
+          "dir": "/w/web",
+          "definingFile": "/w/web/package.json",
+          "name": "web-app",
+          "workspaceFolder": "/w/web"
+        }
+      ],
+      "folders": [{ "name": "", "fsPath": "/" }, { "name": "Web (front)", "fsPath": "/w/web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "/" },
+        {
+          "kind": "project",
+          "project": "project:/cli/package.json",
+          "label": "cli",
+          "description": "cli/package.json · Jest",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:/w/web/package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "the root of a disk that is not open",
+      "rules": "posix",
+      "projects": [
+        {
+          "key": "project:/cli/package.json",
+          "adapter": "jest",
+          "dir": "/cli",
+          "definingFile": "/cli/package.json",
+          "name": "cli",
+          "workspaceFolder": "/"
+        },
+        {
+          "key": "project:/w/web/package.json",
+          "adapter": "jest",
+          "dir": "/w/web",
+          "definingFile": "/w/web/package.json",
+          "name": "web-app",
+          "workspaceFolder": "/w/web"
+        }
+      ],
+      "folders": [{ "name": "Web (front)", "fsPath": "/w/web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "/" },
+        {
+          "kind": "project",
+          "project": "project:/cli/package.json",
+          "label": "cli",
+          "description": "cli/package.json · Jest",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:/w/web/package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        }
+      ]
+    },
+    {
       "name": "a project without a workspace folder",
       "rules": "posix",
       "projects": [
@@ -600,6 +684,90 @@
           "project": "project:C:\\w\\api\\Api.Tests\\Api.Tests.csproj",
           "label": "Api.Tests",
           "description": "Api.Tests/Api.Tests.csproj · .NET",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\web\\package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "the root of a disk, which has no name, is headed by its path (windows)",
+      "rules": "windows",
+      "projects": [
+        {
+          "key": "project:C:\\cli\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\cli",
+          "definingFile": "C:\\cli\\package.json",
+          "name": "cli",
+          "workspaceFolder": "C:\\"
+        },
+        {
+          "key": "project:C:\\w\\web\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\w\\web",
+          "definingFile": "C:\\w\\web\\package.json",
+          "name": "web-app",
+          "workspaceFolder": "C:\\w\\web"
+        }
+      ],
+      "folders": [{ "name": "", "fsPath": "C:\\" }, { "name": "Web (front)", "fsPath": "C:\\w\\web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "C:\\" },
+        {
+          "kind": "project",
+          "project": "project:C:\\cli\\package.json",
+          "label": "cli",
+          "description": "cli/package.json · Jest",
+          "picked": false
+        },
+        { "kind": "folder", "label": "Web (front)" },
+        {
+          "kind": "project",
+          "project": "project:C:\\w\\web\\package.json",
+          "label": "web-app",
+          "description": "package.json · Jest",
+          "picked": false
+        }
+      ]
+    },
+    {
+      "name": "the root of a disk that is not open (windows)",
+      "rules": "windows",
+      "projects": [
+        {
+          "key": "project:C:\\cli\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\cli",
+          "definingFile": "C:\\cli\\package.json",
+          "name": "cli",
+          "workspaceFolder": "C:\\"
+        },
+        {
+          "key": "project:C:\\w\\web\\package.json",
+          "adapter": "jest",
+          "dir": "C:\\w\\web",
+          "definingFile": "C:\\w\\web\\package.json",
+          "name": "web-app",
+          "workspaceFolder": "C:\\w\\web"
+        }
+      ],
+      "folders": [{ "name": "Web (front)", "fsPath": "C:\\w\\web" }],
+      "remembered": [],
+      "expected": [
+        { "kind": "folder", "label": "C:\\" },
+        {
+          "kind": "project",
+          "project": "project:C:\\cli\\package.json",
+          "label": "cli",
+          "description": "cli/package.json · Jest",
           "picked": false
         },
         { "kind": "folder", "label": "Web (front)" },

@@ -22,6 +22,8 @@ function cases({ path, windows }: Engine): PickerCase[] {
   const app = project(web, '', 'jest', 'web-app', 'package.json');
   const cart = project(web, 'packages/cart', 'vitest', 'cart', 'package.json');
   const jobs = project(web, 'jobs', 'python', 'jobs');
+  const disk = path.parse(web).root;
+  const cli = project(disk, 'cli', 'jest', 'cli', 'package.json');
   const folders = [{ name: 'api', fsPath: api }, { name: 'Web (front)', fsPath: web }];
   return [
     { name: 'one folder: no heading', projects: [apiTests, core], folders: [folders[0]], remembered: [] },
@@ -29,6 +31,8 @@ function cases({ path, windows }: Engine): PickerCase[] {
     { name: 'a folder is headed again when its projects are not together', projects: [apiTests, app, core], folders, remembered: [] },
     { name: 'the projects run last time are picked, one that is gone is ignored', projects: [apiTests, core, app], folders, remembered: [core.key, `project:${at('gone')}`, app.key] },
     { name: 'a folder that is not open is headed by its own name', projects: [apiTests, app], folders: [folders[1]], remembered: [] },
+    { name: 'the root of a disk, which has no name, is headed by its path', projects: [cli, app], folders: [{ name: '', fsPath: disk }, folders[1]], remembered: [] },
+    { name: 'the root of a disk that is not open', projects: [cli, app], folders: [folders[1]], remembered: [] },
     { name: 'a project without a workspace folder', projects: [project(undefined, 'tools', 'custom', 'tools'), app], folders, remembered: [] },
     ...ADAPTERS.map(adapter => ({ name: `the folder itself, ${adapter}`, projects: [project(at('x'), '', adapter, 'x')], folders: [], remembered: [] })),
     { name: 'no project', projects: [], folders, remembered: [apiTests.key] },
