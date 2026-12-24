@@ -125,6 +125,8 @@ public sealed class WindowTests(SampleFixture fixture)
 | Run a tool as in a terminal | `ProcessTree.Run(file, arguments, limit, directory)` |
 | Ask anything else of the automation object | `app.Dte(dte => …)`. Let values out of it, never objects of Visual Studio: outside that thread nothing repeats the calls that it refuses |
 | Photograph | `app.Screenshot("name")`: the file and a line in the log |
+| Photograph a smaller window | `app.Screenshot("name", new Size(1280, 800), arrange)`. `arrange` opens what the photo is of, once the window has that size. For a page, where the letters of a window as large as the screen are too small |
+| Make a docked window larger or smaller | `DockedWindow.SetHeight` and `SetWidth`, in `Support/`, which drag the edge between it and the editor |
 
 ## The commands that work
 
@@ -185,6 +187,8 @@ The first three and the last are what the tests of Roslyn set, and nothing was t
 - A list of WPF keeps the row that has the keyboard when it is scrolled out of sight, and UI Automation gives it in no particular place: only what is inside the list, by its height on the screen, is what a person sees.
 - A row of a property grid, as in Tools > Options, is a `TreeItem` with an edge to drag in its middle. Two clicks on its name, at the left, change a value that is on or off.
 - Menus are windows of their own. One that a failed test leaves open takes the next click, so the report closes it with Escape.
+- A menu that has no room opens with the mouse over any of its commands, and if that one has a menu, it opens too, half a second later.
+- An item of Solution Explorer is shown in the editor a moment after it gets selected, in front of the file that was there.
 
 **The machine**
 

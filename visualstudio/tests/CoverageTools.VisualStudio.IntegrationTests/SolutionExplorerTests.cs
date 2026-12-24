@@ -1,4 +1,3 @@
-using System.Threading;
 using System.Windows.Automation;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
 using CoverageTools.VisualStudio.IntegrationTests.Support;
@@ -76,10 +75,12 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
         var tree = App.FindElement("SolutionExplorer");
         DockedWindow.SetWidth(tree.Bounds(), () => tree.Bounds().Width, 530);
 
-        // An item is shown in the editor a moment after it is selected, in front of what was there.
+        // An item is shown in the editor a moment after it gets selected, in front of what was there. The right button does not select it again.
+        App.SelectInSolutionExplorer();
+        OpenFile();
         App.SelectInSolutionExplorer("tests", Shop.Orders);
-        Thread.Sleep(TimeSpan.FromSeconds(2));
-        App.OpenDocument(Shop.PathOf("src/Shop.Orders/Discounts.cs"));
+        Eventually.True("the project to be in the editor", () => !Editor.HasMargin);
+        OpenFile();
         RightClick("tests", Shop.Orders);
 
         // The menu opens with the mouse over some other command, which may open a menu of its own.
@@ -87,6 +88,13 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
         var isOpen = new PropertyCondition(ExpandCollapsePattern.ExpandCollapseStateProperty, ExpandCollapseState.Expanded);
         Eventually.True("the menus of the other commands to close", () => !App.Windows().Any(window =>
             window.Handle != App.MainWindow && AutomationElement.FromHandle(window.Handle).FindFirst(TreeScope.Subtree, isOpen) is not null));
+
+        void OpenFile()
+        {
+            const string File = "src/Shop.Orders/Discounts.cs";
+            App.OpenDocument(Shop.PathOf(File));
+            Eventually.Equal(Expected.Margin(File), () => Editor.MarginText);
+        }
     }
 
     private void ChooseOn(string command, params string[] names)
