@@ -47,6 +47,12 @@ public sealed record DiscoveryState
 
     /// <summary>What it was found with; null for a state made by hand, which cannot be refreshed.</summary>
     internal DiscoveryRequest? Request { get; init; }
+
+    /// <summary>The rules of its paths, for what is asked of it without a reader.</summary>
+    internal PathRules Rules { get; init; } = PathRules.Current;
+
+    /// <summary>The Python tests that no project lists, as those that a command runs. They make projects, or leave others out, like any other.</summary>
+    internal IReadOnlyList<string> OtherPythonTests { get; init; } = [];
 }
 
 /// <param name="State">The new state, or the same object when nothing changed.</param>
