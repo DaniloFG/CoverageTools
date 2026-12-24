@@ -55,6 +55,14 @@ public static class UiAutomation
     /// <summary>Clicks twice with the real mouse.</summary>
     public static void DoubleClick(this AutomationElement element) => Input.Click(Reach(element), MouseButtons.Left, times: 2);
 
+    /// <summary>Rests the real mouse on a place of the screen, where the element has to be in sight: what opens then is a tip.</summary>
+    public static void HoverAt(this AutomationElement element, Point place)
+    {
+        // Only a mouse that moves is noticed, and it may be there already.
+        Input.MoveTo(new Point(place.X, place.Y - 1));
+        Input.MoveTo(Reach(element, () => place));
+    }
+
     /// <summary>Gives the element the focus, and then presses the keys, one after the other, on the real keyboard.</summary>
     public static void Press(this AutomationElement element, params Keys[] keys)
     {
@@ -127,23 +135,28 @@ public static class UiAutomation
         }
     }
 
+    private static Point Reach(AutomationElement element) => Reach(element, () =>
+    {
+        // An item of a tree can be as wide as the tree and as tall as all that is below it: its text is what is sure to answer.
+        var target = element.FindFirst(TreeScope.Subtree, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)) ?? element;
+        var bounds = target.Current.BoundingRectangle;
+        return bounds.IsEmpty ? null : new Point((int)(bounds.Left + (bounds.Width / 2)), (int)(bounds.Top + (bounds.Height / 2)));
+    });
+
     // The mouse acts on whatever is in front, and not at all on a window that a dialog disables: both pass, or explain the failure.
-    private static Point Reach(AutomationElement element)
+    private static Point Reach(AutomationElement element, Func<Point?> find)
     {
         var place = Point.Empty;
         Wait.Until(
             $"the mouse to reach {Describe(element)}",
             () =>
             {
-                // An item of a tree can be as wide as the tree and as tall as all that is below it: its text is what is sure to answer.
-                var target = element.FindFirst(TreeScope.Subtree, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)) ?? element;
-                var bounds = target.Current.BoundingRectangle;
-                if (bounds.IsEmpty)
+                if (find() is not { } found)
                 {
                     return false;
                 }
 
-                place = new Point((int)(bounds.Left + (bounds.Width / 2)), (int)(bounds.Top + (bounds.Height / 2)));
+                place = found;
                 return TopLevelWindow.At(place)?.Handle == WindowOf(element);
             },
             ReachLimit,

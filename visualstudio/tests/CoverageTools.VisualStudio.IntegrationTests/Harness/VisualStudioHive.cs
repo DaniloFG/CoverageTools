@@ -17,9 +17,6 @@ public sealed class VisualStudioHive
     private static readonly TimeSpan RegistryLimit = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan Lingering = TimeSpan.FromSeconds(30);
 
-    // "dotnet test" leaves its own MSBuild in the environment, and Visual Studio would load the projects with it.
-    private static readonly string[] VariablesOfTheTestRun = ["MSBUILD", "DOTNET_HOST_PATH", "DOTNET_ROOT", "DOTNET_CLI_", "VSTEST_"];
-
     public VisualStudioHive(VisualStudioInstance instance, string rootSuffix)
     {
         if (string.IsNullOrWhiteSpace(rootSuffix) || !rootSuffix.All(char.IsLetterOrDigit))
@@ -168,16 +165,7 @@ public sealed class VisualStudioHive
     {
         string[] solution = solutionPath is null ? [] : [solutionPath];
         var arguments = CommandLine.Join([.. solution, "/rootSuffix", RootSuffix, .. switches]);
-        var start = new ProcessStartInfo(Instance.DevenvPath, arguments) { UseShellExecute = false };
-        foreach (var name in start.EnvironmentVariables.Keys.Cast<string>().ToArray())
-        {
-            if (VariablesOfTheTestRun.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-            {
-                start.EnvironmentVariables.Remove(name);
-            }
-        }
-
-        return ProcessTree.Start(start);
+        return ProcessTree.Start(new ProcessStartInfo(Instance.DevenvPath, arguments) { UseShellExecute = false });
     }
 
     public override string ToString() => $"{Instance} /rootSuffix {RootSuffix}";

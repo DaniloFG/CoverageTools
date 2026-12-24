@@ -11,6 +11,7 @@ public static class HarnessSettings
     public const string MajorVersionVariable = "COVERAGE_TOOLS_VS_MAJOR";
     public const string ResultsVariable = "COVERAGE_TOOLS_TEST_RESULTS";
     public const string ScreenVariable = "COVERAGE_TOOLS_SCREEN";
+    public const string SolutionsVariable = "COVERAGE_TOOLS_SOLUTIONS";
 
     private static readonly Lazy<string> Results = new(() => Directory.CreateDirectory(
         Read(ResultsVariable) ?? Path.Combine(Path.GetTempPath(), "CoverageTools.IntegrationTests")).FullName);
@@ -24,6 +25,12 @@ public static class HarnessSettings
 
     /// <summary>Where logs and photographs go.</summary>
     public static string ResultsDirectory => Results.Value;
+
+    /// <summary>
+    /// Where the copy of the solution goes, in a folder of its own name that must not be there yet: for photographs, which show it. Null for a new
+    /// temporary folder.
+    /// </summary>
+    public static string? SolutionsDirectory => Read(SolutionsVariable);
 
     /// <summary>The screen size to ask Windows for, as "1920x1080". Null leaves the screen alone: only a build machine sets it.</summary>
     public static Size? Screen

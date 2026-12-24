@@ -9,10 +9,15 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 /// </summary>
 public abstract class VisualStudioFixture : IDisposable
 {
+    private readonly string solution;
+    private VisualStudioApp app;
+    private int openings;
+
     /// <param name="extensionId">The Id in the manifest of the .vsix.</param>
     /// <param name="rootSuffix">The name of the hive. It is deleted before each run.</param>
     /// <param name="solutionPath">The solution to open. A copy of its folder is what Visual Studio sees and changes.</param>
-    protected VisualStudioFixture(string extensionId, string rootSuffix, string solutionPath)
+    /// <param name="prepareSolution">What to do in the folder of the copy before it is open, while the extension is installed.</param>
+    protected VisualStudioFixture(string extensionId, string rootSuffix, string solutionPath, Action<string>? prepareSolution = null)
     {
         if (HarnessSettings.Screen is { } screen)
         {
@@ -22,12 +27,13 @@ public abstract class VisualStudioFixture : IDisposable
         Hive = new VisualStudioHive(VisualStudioInstance.Find(HarnessSettings.MajorVersion), rootSuffix);
         HarnessLog.Write($"using {Hive}");
         SolutionDirectory = CopyFolder(Path.GetDirectoryName(Path.GetFullPath(solutionPath))!);
+        solution = Path.Combine(SolutionDirectory, Path.GetFileName(solutionPath));
+        var preparation = Task.Run(() => HarnessLog.Time("prepare the solution", () => prepareSolution?.Invoke(SolutionDirectory)));
         HarnessLog.Time("delete the hive", Hive.Delete);
         ExtensionDirectory = HarnessLog.Time("install the extension", () => Hive.Install(HarnessSettings.VsixPath, extensionId));
         HarnessLog.Time("prepare the profile", Hive.Prepare);
-        App = HarnessLog.Time(
-            "open the solution",
-            () => VisualStudioApp.Start(Hive, Path.Combine(SolutionDirectory, Path.GetFileName(solutionPath))));
+        preparation.GetAwaiter().GetResult();
+        app = Open();
     }
 
     public VisualStudioHive Hive { get; }
@@ -38,17 +44,36 @@ public abstract class VisualStudioFixture : IDisposable
     /// <summary>The folder of the copy of the solution.</summary>
     public string SolutionDirectory { get; }
 
-    public VisualStudioApp App { get; }
+    /// <summary>Visual Studio with the solution open. One that ended, as a test may want, is opened again.</summary>
+    public VisualStudioApp App
+    {
+        get
+        {
+            if (!app.IsRunning)
+            {
+                app.Dispose();
+                app = Open();
+            }
+
+            return app;
+        }
+    }
 
     public void Dispose()
     {
-        HarnessLog.Time("close Visual Studio", App.Dispose);
+        HarnessLog.Time("close Visual Studio", app.Dispose);
         GC.SuppressFinalize(this);
     }
 
     private static string CopyFolder(string source)
     {
-        var target = Path.Combine(Path.GetTempPath(), "CoverageTools", Guid.NewGuid().ToString("N").Substring(0, 8));
+        var parent = HarnessSettings.SolutionsDirectory ?? Path.Combine(Path.GetTempPath(), "CoverageTools", Guid.NewGuid().ToString("N").Substring(0, 8));
+        var target = Path.Combine(parent, Path.GetFileName(source));
+        if (Directory.Exists(target))
+        {
+            throw new InvalidOperationException($"{target} is already there: the solution is copied to a new folder.");
+        }
+
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
             var copy = Path.Combine(target, file.Substring(source.Length + 1));
@@ -59,5 +84,12 @@ public abstract class VisualStudioFixture : IDisposable
         // The temporary folder may come in its short form (RUNNER~1), and Visual Studio answers with the long one.
         var full = new StringBuilder(1024);
         return NativeMethods.GetLongPathName(target, full, full.Capacity) > 0 ? full.ToString() : target;
+    }
+
+    private VisualStudioApp Open()
+    {
+        openings++;
+        var log = openings == 1 ? "ActivityLog.xml" : $"ActivityLog-{openings}.xml";
+        return HarnessLog.Time("open the solution", () => VisualStudioApp.Start(Hive, solution, log));
     }
 }

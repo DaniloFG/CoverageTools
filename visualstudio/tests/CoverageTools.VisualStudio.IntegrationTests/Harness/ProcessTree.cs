@@ -11,6 +11,9 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 /// </summary>
 public sealed class ProcessTree : IDisposable
 {
+    // "dotnet test" leaves its own MSBuild in the environment, and whatever loads or builds a project would do it with that one.
+    private static readonly string[] VariablesOfTheTestRun = ["MSBUILD", "DOTNET_HOST_PATH", "DOTNET_ROOT", "DOTNET_CLI_", "VSTEST_"];
+
     private IntPtr job;
 
     private ProcessTree(IntPtr job, Process root)
@@ -57,6 +60,14 @@ public sealed class ProcessTree : IDisposable
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not create the job that holds the process.");
         }
 
+        foreach (var name in start.EnvironmentVariables.Keys.Cast<string>().ToArray())
+        {
+            if (VariablesOfTheTestRun.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            {
+                start.EnvironmentVariables.Remove(name);
+            }
+        }
+
         HarnessLog.Write($"start \"{start.FileName}\" {start.Arguments}");
         var process = Process.Start(start) ?? throw new InvalidOperationException($"{start.FileName} did not start.");
         if (!NativeMethods.AssignProcessToJobObject(job, process.Handle) && !process.HasExited)
@@ -71,15 +82,20 @@ public sealed class ProcessTree : IDisposable
     }
 
     /// <summary>Runs a program to its end, and ends whatever it left running.</summary>
+    /// <param name="file">The program: a path, or a name that is in the PATH.</param>
+    /// <param name="arguments">Its command line.</param>
+    /// <param name="limit">How long it may take.</param>
+    /// <param name="directory">The folder to run it in; null for that of the tests.</param>
     /// <returns>Its exit code and what it wrote.</returns>
     /// <exception cref="TimeoutException">It did not end in time; it was killed, with what it had started.</exception>
-    public static (int ExitCode, string Output) Run(string file, string arguments, TimeSpan limit)
+    public static (int ExitCode, string Output) Run(string file, string arguments, TimeSpan limit, string? directory = null)
     {
         var clock = Stopwatch.StartNew();
         Task<string[]> output;
         int exitCode;
         using (var tree = Start(new ProcessStartInfo(file, arguments)
         {
+            WorkingDirectory = directory ?? "",
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
@@ -98,7 +114,7 @@ public sealed class ProcessTree : IDisposable
 
         // Only now: a program that outlives its parent holds the parent's output open.
         var text = output.Wait(TimeSpan.FromSeconds(10)) ? string.Concat(output.Result).Trim() : "";
-        HarnessLog.Write($"  exit code {exitCode} after {clock.Elapsed.TotalSeconds:0.0} s");
+        HarnessLog.Write($"  exit code {exitCode} of {System.IO.Path.GetFileName(file)} after {clock.Elapsed.TotalSeconds:0.0} s");
         return (exitCode, text);
     }
 

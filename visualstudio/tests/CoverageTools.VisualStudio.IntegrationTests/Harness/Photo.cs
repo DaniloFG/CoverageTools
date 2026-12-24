@@ -56,6 +56,16 @@ public sealed class Photo
         return Save(name, bitmap);
     }
 
+    /// <summary>The colours that are on the screen now, one for each place.</summary>
+    public static IReadOnlyList<Color> ColorsAt(IReadOnlyCollection<Point> places)
+    {
+        var area = places.Aggregate(Rectangle.Empty, (all, place) => all.IsEmpty ? PixelAt(place) : Rectangle.Union(all, PixelAt(place)));
+        using var bitmap = Copy(area);
+        return places.Select(place => bitmap.GetPixel(place.X - area.X, place.Y - area.Y)).ToArray();
+
+        static Rectangle PixelAt(Point place) => new(place, new Size(1, 1));
+    }
+
     // A maximized window is a few pixels larger than the screen, and every window has an invisible frame around it.
     private static Rectangle VisibleBounds(IntPtr window)
     {

@@ -28,10 +28,10 @@ public sealed class VisualStudioApp : IDisposable
     private readonly WindowWatch watch;
     private DTE2? automation;
 
-    private VisualStudioApp(VisualStudioHive hive, string solutionPath)
+    private VisualStudioApp(VisualStudioHive hive, string solutionPath, string activityLog)
     {
         Hive = hive;
-        ActivityLogPath = Path.Combine(HarnessSettings.ResultsDirectory, "ActivityLog.xml");
+        ActivityLogPath = Path.Combine(HarnessSettings.ResultsDirectory, activityLog);
         File.Delete(ActivityLogPath);
 
         // The file of /log is the last thing on the line: Visual Studio reads what follows the switch as its name.
@@ -52,10 +52,16 @@ public sealed class VisualStudioApp : IDisposable
     /// <summary>False from the moment it is closed, or dies.</summary>
     public bool IsRunning => !tree.Root.HasExited;
 
+    /// <summary>The processes that Visual Studio and what it started have running, itself included.</summary>
+    public IReadOnlyList<int> ProcessIds => tree.ProcessIds;
+
     /// <summary>Opens a solution, and returns when it is loaded and the window is maximized.</summary>
-    public static VisualStudioApp Start(VisualStudioHive hive, string solutionPath)
+    /// <param name="hive">The world to open it in.</param>
+    /// <param name="solutionPath">The solution.</param>
+    /// <param name="activityLog">The name of the file, in the results folder, for what Visual Studio writes about itself.</param>
+    public static VisualStudioApp Start(VisualStudioHive hive, string solutionPath, string activityLog = "ActivityLog.xml")
     {
-        var app = new VisualStudioApp(hive, solutionPath);
+        var app = new VisualStudioApp(hive, solutionPath, activityLog);
         try
         {
             app.Attach();
@@ -224,6 +230,13 @@ public sealed class VisualStudioApp : IDisposable
     public AutomationElement FindElement(ControlType type, string name, TimeSpan? limit = null) =>
         FindElement($"the {type.ProgrammaticName} \"{name}\"", window => window.Find(type, name), limit);
 
+    /// <summary>Waits for a control that is neither known by its AutomationId nor by its name.</summary>
+    /// <param name="what">What it is, for the message when it does not come.</param>
+    /// <param name="condition">What tells it from the others.</param>
+    /// <param name="limit">How long to wait.</param>
+    public AutomationElement FindElement(string what, Condition condition, TimeSpan? limit = null) =>
+        FindElement(what, window => window.FindFirst(TreeScope.Subtree, condition), limit);
+
     /// <summary>Photographs the window of Visual Studio, once it is still; the photo goes to the results folder.</summary>
     public Photo Screenshot(string name) => Photo.OfWindow(name, MainWindow, PhotoPatience);
 
@@ -391,7 +404,7 @@ public sealed class VisualStudioApp : IDisposable
                 ThrowIfExited("loading the solution");
                 return Dte(dte =>
                 {
-                    var projects = dte.Solution.Projects.Cast<EnvDTE.Project>().ToArray();
+                    var projects = ProjectsOf(dte).ToArray();
                     state = $"Open: {dte.Solution.IsOpen}. Projects: {string.Join(", ", projects.Select(project => $"{project.Name} ({project.Kind})"))}.";
                     return dte.Solution.IsOpen && projects.Length > 0
                         && projects.All(project => project.Kind != EnvDTE.Constants.vsProjectKindUnmodeled);
@@ -399,6 +412,29 @@ public sealed class VisualStudioApp : IDisposable
             },
             SolutionLimit,
             () => $"{state} {DescribeWindows()}"));
+    }
+
+    // The projects in a folder of the solution are items of that folder.
+    private static IEnumerable<EnvDTE.Project> ProjectsOf(DTE2 dte)
+    {
+        var pending = new Stack<EnvDTE.Project>(dte.Solution.Projects.Cast<EnvDTE.Project>());
+        while (pending.Count > 0)
+        {
+            var project = pending.Pop();
+            if (project.Kind != ProjectKinds.vsProjectKindSolutionFolder)
+            {
+                yield return project;
+                continue;
+            }
+
+            foreach (EnvDTE.ProjectItem item in project.ProjectItems)
+            {
+                if (item.SubProject is { } inside)
+                {
+                    pending.Push(inside);
+                }
+            }
+        }
     }
 
     private AutomationElement FindElement(string what, Func<AutomationElement, AutomationElement?> find, TimeSpan? limit) => Wait.For(
