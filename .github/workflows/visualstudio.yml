@@ -1,7 +1,9 @@
 name: Visual Studio
 
+# A branch is tested through its pull request: with both events, each push to it would run everything twice.
 on:
   push:
+    branches: [main]
     paths:
       - 'visualstudio/**'
       - '.github/workflows/visualstudio.yml'
