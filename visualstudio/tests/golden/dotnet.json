@@ -1398,11 +1398,7 @@
         "public abstract class Global { [TestMethod] public void T() {} }",
         ""
       ],
-      "expected": [
-        { "name": "A.B.C.First", "generic": false },
-        { "name": "A.Second", "generic": false },
-        { "name": "Global", "generic": false }
-      ]
+      "expected": [{ "name": "A.B.C.First", "generic": false }, { "name": "A.Second", "generic": false }]
     },
     {
       "name": "nested, partial and generic classes, comments, interpolated and verbatim texts",
@@ -1682,7 +1678,323 @@
       "source": "namespace N { class A { [Fact] void T() { } } } } } class B { [Fact] void T() { } }",
       "expected": [{ "name": "N.A", "generic": false }, { "name": "B", "generic": false }]
     },
-    { "name": "nothing", "source": "", "expected": [] }
+    { "name": "nothing", "source": "", "expected": [] },
+    {
+      "name": "a text in a hole",
+      "source": ["class A { [Fact] public void T() { var s = $\"{(on ? \"{\" : \"a\")}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a verbatim text in the hole of a verbatim one",
+      "source": ["class A { [Fact] public void T() { var s = $@\"{F(@\"{\"\"\")}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a raw text in the hole of a raw one",
+      "source": [
+        "class A { [Fact] public void T() { var s = $\"\"\"{F(\"\"\"{\"\"\")}\"\"\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a raw text in a hole of two braces",
+      "source": [
+        "class A { [Fact] public void T() { var s = $$\"\"\"{ {{F(\"\"\"}} {\"\"\")}} \"\"\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "fewer braces than dollars open no hole",
+      "source": [
+        "class A { [Fact] public void T() { var s = $$$$\"\"\"{{{ \" {{{{F(\"\"\"{\"\"\")}}}} \"\"\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "two braces open no hole, a third one does",
+      "source": [
+        "class A { [Fact] public void T() { var s = $\"{{ \"; var t = $\"{{{F(\"{\")}}}\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "texts in the holes of texts in holes",
+      "source": ["class A { [Fact] public void T() { var s = $\"{F($\"{F(\"{\")}\")}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a character in a hole",
+      "source": ["class A { [Fact] public void T() { var s = $\"{(c == '\"' ? 1 : 2)}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "comments and a line end in a hole",
+      "source": [
+        "class A { [Fact] public void T() { var s = $\"{x /* \" { */ + // \" {",
+        " 1}\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "brackets in a hole",
+      "source": [
+        "class A { [Fact] public void T() { var s = $\"{F(new { X = \"a\" }, \"{\")}\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a format in a hole",
+      "source": ["class A { [Fact] public void T() { var s = $\"{d:HH\\\"h\\\"mm}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "every line end of C#",
+      "source": [
+        "class A { [Fact] public void T() { } } // {",
+        "class B { [Fact] public void T() { } } // {\rclass C { [Fact] public void T() { } } // {\u0085class D { [Fact] public void T() { } } // {\u2028class E { [Fact] public void T() { } } // {\u2029"
+      ],
+      "expected": [
+        { "name": "A", "generic": false },
+        { "name": "B", "generic": false },
+        { "name": "C", "generic": false },
+        { "name": "D", "generic": false },
+        { "name": "E", "generic": false }
+      ]
+    },
+    {
+      "name": "escapes, an at sign and an invisible character in names",
+      "source": "namespace N.\\u0041 { class Tes\\U00000074s { [Fact] public void T() { } } class @where { [Fact] public void T() { } } class C\u00adD { [Fact] public void T() { } class wh\\u0065re { [Fact] public void T() { } } } }",
+      "expected": [
+        { "name": "N.A.Tests", "generic": false },
+        { "name": "N.A.where", "generic": false },
+        { "name": "N.A.CD", "generic": false },
+        { "name": "N.A.CD+where", "generic": false }
+      ]
+    },
+    {
+      "name": "blanks that are not ASCII",
+      "source": "class\u00a0A　{ \ufeff[Fact] public void T() { } }",
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "a region whose name looks like code",
+      "source": ["namespace N {", "  #region } /* \"", "class A { [Fact] public void T() { } }", "# endregion", "}"],
+      "expected": [{ "name": "N.A", "generic": false }]
+    },
+    {
+      "name": "text that is never compiled",
+      "source": [
+        "#if false // for now",
+        "It's } not \"\"\" code /*",
+        "#if X",
+        "#else",
+        "#endif",
+        "class Not { [Fact] public void T() { }",
+        "#endif",
+        "class A { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "code beside text that is never compiled",
+      "source": [
+        "#if false",
+        "/*",
+        "#else",
+        "class A { [Fact] public void T() { } }",
+        "#endif",
+        "#if X",
+        "class B { [Fact] public void T() { } }",
+        "#elif (false)",
+        "/*",
+        "#endif",
+        "class C { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }, { "name": "C", "generic": false }]
+    },
+    {
+      "name": "a class that every branch opens",
+      "source": [
+        "#if X",
+        "class A : One {",
+        "#elif Y",
+        "class A : Two {",
+        "#else",
+        "class A {",
+        "#endif",
+        "[Fact] public void T() { } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a class that every branch closes",
+      "source": [
+        "namespace N {",
+        "class A {",
+        "#if X",
+        "[Fact] public void T() { } }",
+        "#else",
+        "}",
+        "#endif",
+        "class B { [Fact] public void T() { } }",
+        "}"
+      ],
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "N.B", "generic": false }]
+    },
+    {
+      "name": "a class that every branch names: the last one counts",
+      "source": ["#if X", "class A<T>", "#elif Y", "abstract class B", "#else", "class C", "#endif", "{ [Fact] public void T() { } }"],
+      "expected": [{ "name": "C", "generic": false }]
+    },
+    {
+      "name": "an attribute that every branch ends",
+      "source": ["class A {", "[Fact", "#if X", "(Skip = \"x\")]", "#else", "]", "#endif", "public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "branches of no condition",
+      "source": ["#else", "class A { [Fact] public void T() { } }", "#endif", "#elif X", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "braces and semicolons in the header of a class",
+      "source": [
+        "class A(int x) : Base(new[] { x }, () => { F(); }) { [Fact] public void T() { } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a class with two constraints",
+      "source": ["class A<T, U> where T : class where U : struct { [Fact] public void T() { } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": true }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "words that declare no class that inherits tests",
+      "source": [
+        "class A",
+        "{",
+        "    void M<T, U>() where T : class where U : XTests { var record = on ? new Other() : new XTests(); }",
+        "    bool N => record.On ? new Other() : new XTests();",
+        "    void O() { F(record as Other); using var x = a < b ? c : new XTests { }; }",
+        "    string P => @class A : XTests;",
+        "}",
+        "class BTests : X { }"
+      ],
+      "expected": [{ "name": "BTests", "generic": false }]
+    },
+    {
+      "name": "another name for a test attribute",
+      "source": [
+        "using Caso = Xunit.FactAttribute;",
+        "using Outro = System.ObsoleteAttribute;",
+        "class A { [Caso] void T() { } }",
+        "class B { [Outro] void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "classes named like test classes, with a base class",
+      "source": "class ATest : X { } class BTests : X { } class CSpec : X { } class DSpecs : X { } class Contest : X { } class TestsOf : X { } class Tests { }",
+      "expected": [
+        { "name": "ATest", "generic": false },
+        { "name": "BTests", "generic": false },
+        { "name": "CSpec", "generic": false },
+        { "name": "DSpecs", "generic": false }
+      ]
+    },
+    {
+      "name": "base classes named like test classes",
+      "source": "class A : XTest { } class B : XTests { } class C : XSpec { } class D : XSpecs { } class E : TestsBase { } class F : XSpecBase { } class G : Contest { } class H : Base { } class I : TestsOf { }",
+      "expected": [
+        { "name": "A", "generic": false },
+        { "name": "B", "generic": false },
+        { "name": "C", "generic": false },
+        { "name": "D", "generic": false },
+        { "name": "E", "generic": false },
+        { "name": "F", "generic": false }
+      ]
+    },
+    {
+      "name": "the ways to write a base class",
+      "source": "namespace N; class A : M.XTests<int, Other> { } class B : global::M.XTests { } class C(int x) : XTests(x), IOther { } class D<T> : XTests<T> where T : Other { } record E : XTests; class F() : XTests; record class G : @XTests { } class H : Outer<int>.XTests { }",
+      "expected": [
+        { "name": "N.A", "generic": false },
+        { "name": "N.B", "generic": false },
+        { "name": "N.C", "generic": false },
+        { "name": "N.D", "generic": true },
+        { "name": "N.E", "generic": false },
+        { "name": "N.F", "generic": false },
+        { "name": "N.G", "generic": false },
+        { "name": "N.H", "generic": false }
+      ]
+    },
+    {
+      "name": "test classes that are not the base class",
+      "source": "class A : Other<XTests> { } class B : Other(new XTests()) { } class C : Other, XTests { } class D<T> where T : XTests { } class E<T> : Other where T : XTests { } class F(XTests x) { }",
+      "expected": []
+    },
+    {
+      "name": "an interface is not a base class",
+      "source": "class ATests : IDisposable { } class B : IStorageTests { } class CTests : IÁrvore { } class D : IOTests { } class E : IntegrationTests { }",
+      "expected": [{ "name": "D", "generic": false }, { "name": "E", "generic": false }]
+    },
+    {
+      "name": "only classes inherit tests, and not the abstract and the static ones",
+      "source": "public abstract class ATests : XTests { } static class BTests : XTests { } struct CTests : X { } record struct DTests : X { } interface ETests : X { }",
+      "expected": []
+    },
+    {
+      "name": "nested classes that inherit tests",
+      "source": "class Outer { abstract class ATests : XTests { } class BTests : XTests { } }",
+      "expected": [{ "name": "Outer+BTests", "generic": false }]
+    },
+    {
+      "name": "an abstract class leaves its tests to the classes that derive from it",
+      "source": ["abstract class XTests { [Fact] public void T() { } public abstract int X { get; } }", "class A : XTests { }"],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "only an abstract class",
+      "source": ["public abstract class XTests { [Fact] public void T() { } }", "class Helper { }"],
+      "expected": []
+    },
+    {
+      "name": "a class that is abstract in one of its parts",
+      "source": [
+        "partial class A { [Fact] public void T() { } }",
+        "abstract partial class A { }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "B", "generic": false }]
+    },
+    {
+      "name": "a generic abstract class, and a class of the same name",
+      "source": ["abstract class XTests<T> { [Fact] public void T() { } }", "class XTests : XTests<int> { }"],
+      "expected": [{ "name": "XTests", "generic": false }]
+    },
+    {
+      "name": "an abstract member does not make the next class abstract",
+      "source": "abstract class X { public abstract void M(); class A { [Fact] public void T() { } } }",
+      "expected": [{ "name": "X+A", "generic": false }]
+    },
+    {
+      "name": "a static class runs its own tests",
+      "source": "static class A { [Fact] public void T() { } }",
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "a class and a generic one of the same name",
+      "source": ["class A { [Fact] public void T() { } }", "class A<T> { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": true }]
+    }
   ],
   "hasTestAttributes": [
     { "name": "public class C { [Fact] public void T() {} }", "expected": true },
@@ -1708,7 +2020,7 @@
     { "name": "public class C { [Category(\"x\"),\n   Test] public void T() {} }", "expected": true },
     { "name": "public class C { \n#if DEBUG\n  [Test]\n#endif\n  public void T() {} }", "expected": true },
     { "name": "public class C { [Fact(Skip = \"no\")] public void T() {} }", "expected": true },
-    { "name": "public class C { [Fact<int>] public void T() {} }", "expected": false },
+    { "name": "public class C { [Fact<int>] public void T() {} }", "expected": true },
     { "name": "public class C { [fact] public void T() {} }", "expected": false },
     { "name": "public class C { [Facts] public void T() {} }", "expected": false },
     { "name": "public class C { [TestFixture] public void T() {} }", "expected": false },
@@ -1718,12 +2030,32 @@
     { "name": "public class C { [InlineData(1, Test)] public void T() {} }", "expected": false },
     { "name": "public class C { [Test.Other] public void T() {} }", "expected": false },
     { "name": "public class C { [Obsolete(\"[Test]\")] public void T() {} }", "expected": false },
-    { "name": "public class C { [MyFact] public void T() {} }", "expected": false },
-    { "name": "public class C { [My_Test] public void T() {} }", "expected": false },
+    { "name": "public class C { [MyFact] public void T() {} }", "expected": true },
+    { "name": "public class C { [My_Test] public void T() {} }", "expected": true },
     { "name": "public class C { [Test1] public void T() {} }", "expected": false },
-    { "name": "public class C { [ÉTest] public void T() {} }", "expected": false },
+    { "name": "public class C { [ÉTest] public void T() {} }", "expected": true },
     { "name": "public class C { [return: NotNull] public void T() {} }", "expected": false },
     { "name": "public class C { [] public void T() {} }", "expected": false },
+    { "name": "public class C { [SkippableFact] public void T() {} }", "expected": true },
+    { "name": "public class C { [StaFactAttribute] public void T() {} }", "expected": true },
+    { "name": "public class C { [Wpf.WpfTheory] public void T() {} }", "expected": true },
+    { "name": "public class C { [RetryFact(3)] public void T() {} }", "expected": true },
+    { "name": "public class C { [STATestMethod] public void T() {} }", "expected": true },
+    { "name": "public class C { [TestCase<int>(1)] public void T() {} }", "expected": true },
+    { "name": "public class C { [TestCase<(int, List<string>)>(1), Other] public void T() {} }", "expected": true },
+    { "name": "public class C { [X::Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [@Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [F\\u0061ct] public void T() {} }", "expected": true },
+    { "name": "public class C { [Other(1 < 2), Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [Other<int[]>, Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [Latest] public void T() {} }", "expected": false },
+    { "name": "public class C { [Contest] public void T() {} }", "expected": false },
+    { "name": "public class C { [Protest(1)] public void T() {} }", "expected": false },
+    { "name": "public class C { [Artifact] public void T() {} }", "expected": false },
+    { "name": "public class C { [Other<Fact>] public void T() {} }", "expected": false },
+    { "name": "public class C { [Other(typeof(Fact))] public void T() {} }", "expected": false },
+    { "name": "public class C { [Attribute] public void T() {} }", "expected": false },
+    { "name": "public class C { [FactAttributes] public void T() {} }", "expected": false },
     { "name": "// [Fact]\npublic class C {}", "expected": false },
     { "name": "/* [Test] */ class C {}", "expected": false },
     { "name": "class C { string s = \"[Fact]\"; }", "expected": false },
@@ -1760,7 +2092,14 @@
       "tests/Calc.Tests/Deep/OBJ/OldTests.cs": ["namespace N;", "public class UpperObj { [Fact] public void T() { } }", ""],
       "tests/Calc.Tests/obj/OldTests.cs": ["namespace N;", "public class OldObj { [Fact] public void T() { } }", ""],
       "tests/Calc.Tests/bin.cs": ["namespace N;", "public class Bin { [Fact] public void T() { } }", ""],
-      "tests/Calc.Tests.Other/OtherTests.cs": ["namespace N;", "public class OtherTests { [Fact] public void T() { } }", ""]
+      "tests/Calc.Tests.Other/OtherTests.cs": ["namespace N;", "public class OtherTests { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Contracts/StorageContract.cs": [
+        "namespace N;",
+        "public abstract class StorageContract { [Fact] public void Reads() { } }",
+        ""
+      ],
+      "tests/Calc.Tests/Contracts/SqlStorageTests.cs": ["namespace N;", "public class SqlStorageTests : StorageContract { }", ""],
+      "tests/Calc.Tests/Contracts/SqlStorage.cs": ["namespace N;", "public class SqlStorage : Storage { }", ""]
     }
   },
   "testFiles": [
@@ -1776,7 +2115,10 @@
     { "name": "tests/Calc.Tests.Other/OtherTests.cs", "expected": false },
     { "name": "tests/Calc.Tests/Gone.cs", "expected": false },
     { "name": "tests/Calc.Tests", "expected": false },
-    { "name": "tests/Calc.Tests/Deep", "expected": false }
+    { "name": "tests/Calc.Tests/Deep", "expected": false },
+    { "name": "tests/Calc.Tests/Contracts/StorageContract.cs", "expected": true },
+    { "name": "tests/Calc.Tests/Contracts/SqlStorageTests.cs", "expected": true },
+    { "name": "tests/Calc.Tests/Contracts/SqlStorage.cs", "expected": false }
   ],
   "selections": [
     {
@@ -1812,6 +2154,7 @@
       "exclude": [],
       "expected": [
         { "name": "N.AddTests", "generic": false },
+        { "name": "N.SqlStorageTests", "generic": false },
         { "name": "N.GeneratedTests", "generic": false },
         { "name": "N.UpperObj", "generic": false },
         { "name": "N.SubTests", "generic": false },
@@ -1835,7 +2178,25 @@
       "exclude": [],
       "expected": []
     },
-    { "name": "nothing", "paths": [], "exclude": [], "expected": [] }
+    { "name": "nothing", "paths": [], "exclude": [], "expected": [] },
+    {
+      "name": "an abstract class: its tests run with the classes that derive from it",
+      "paths": ["tests/Calc.Tests/Contracts/StorageContract.cs"],
+      "exclude": [],
+      "expected": []
+    },
+    {
+      "name": "a class that inherits its tests",
+      "paths": ["tests/Calc.Tests/Contracts/SqlStorageTests.cs"],
+      "exclude": [],
+      "expected": [{ "name": "N.SqlStorageTests", "generic": false }]
+    },
+    {
+      "name": "the directory of an abstract class and of one that derives from it",
+      "paths": ["tests/Calc.Tests/Contracts"],
+      "exclude": [],
+      "expected": [{ "name": "N.SqlStorageTests", "generic": false }]
+    }
   ],
   "filters": [
     {

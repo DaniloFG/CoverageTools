@@ -37,6 +37,23 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `@$"`.
 - Running a C# test file or a folder with coverage no longer leaves out the
   test classes that come after a string such as `@""""`.
+- These C# test classes were left out of such a run too, without a word, and no
+  longer are:
+  - Those after a string with another one in its braces, as
+    `$"{(on ? "{" : "a")}"`, and those after text that looks like code in an
+    `#if false` or in the name of a `#region`.
+  - Those whose first line is there twice, on both sides of an `#if`, and those
+    with braces or two constraints before their body, as
+    `class A() : Base(new[] { 1 })`.
+  - Those whose tests have an attribute such as `[SkippableFact]`, `[StaFact]`
+    or `[TestCase<int>(1)]`: every attribute whose name ends in `Fact`,
+    `Theory`, `Test`, `TestCase`, `TestCaseSource` or `TestMethod` counts now.
+  - Those that only inherit their tests. A class with a base class counts as a
+    test class, in the menu too, when its name or the name of its base class
+    ends in `Test`, `Tests`, `Spec` or `Specs`.
+- Running only the file of an abstract C# test class with coverage now says that
+  its tests run with the classes that derive from it. It used to build the
+  project and run no test.
 - In a folder with projects of different stacks (say a `package.json` next to
   a `pyproject.toml` or a `.csproj`), each report now counts for the project
   whose tool wrote it, which the extension tells by the name of the report:

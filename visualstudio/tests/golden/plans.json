@@ -15445,7 +15445,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         },
         {
@@ -15453,7 +15453,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         }
       ]
@@ -16118,7 +16118,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         },
         {
@@ -16126,7 +16126,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         }
       ]
@@ -16388,7 +16388,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         },
         {
@@ -16396,7 +16396,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         }
       ]
@@ -16658,7 +16658,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         },
         {
@@ -16666,7 +16666,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         }
       ]
@@ -16926,7 +16926,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         },
         {
@@ -16934,7 +16934,7 @@
           "expected": {
             "steps": [],
             "reportSearchDir": "${tmp}",
-            "hint": "No test classes were found in the selected files, so there is nothing to run."
+            "hint": "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes."
           }
         }
       ]

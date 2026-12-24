@@ -1,9 +1,13 @@
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { hasTestAttributes, projectsInSolution, readProjectFacts, testClassesIn, testTypesIn } from '../../../src/adapters/dotnetShared';
+import {
+  hasTestAttributes, isTestSourceFile, projectsInSolution, readProjectFacts, testClassesIn, testTypesIn, testTypesOf,
+} from '../../../src/adapters/dotnetShared';
 import { dotnetMtpAdapter } from '../../../src/adapters/dotnetMtp';
 import { dotnetVstestAdapter } from '../../../src/adapters/dotnetVstest';
 import type { FsReader } from '../../../src/adapters/types';
+import { DEFAULT_SETTINGS } from '../../../src/settings';
+import { READING } from '../golden/dotnetCases';
 import { memoryFs } from './memoryFs';
 
 const root = path.resolve('/repo');
@@ -299,7 +303,7 @@ namespace A
 }
 public static class Helpers { public static void H() {} }
 [TestClass]
-public abstract class Global { [TestMethod] public void T() {} }
+public class Global { [TestMethod] public void T() {} }
 `)).toEqual(['A.B.C.First', 'A.Second', 'Global']);
 });
 
@@ -359,13 +363,15 @@ test('testClassesIn falls back to every class when attributes cannot be placed i
   expect(testClassesIn('public class A {}')).toEqual([]);
 });
 
-test('hasTestAttributes recognises Fact, Theory, Test, TestCase, TestMethod and DataTestMethod', () => {
-  for (const attr of ['[Fact]', '[Theory]', '[Test]', '[TestCase(1, 2)]', '[TestMethod]', '[DataTestMethod]',
+test('hasTestAttributes recognises an attribute by the end of its name: Fact, Theory, Test, TestCase, TestCaseSource and TestMethod', () => {
+  for (const attr of ['[SkippableFact]', '[StaFactAttribute]', '[Wpf.WpfTheory]', '[RetryFact(3)]', '[STATestMethod]', '[MyTest]', '[TestCase<int>(1)]',
+    '[TestCase<(int, List<string>)>(1), Other]', '[X::Fact]', '[@Fact]', '[F\\u0061ct]', '[Other(1 < 2), Fact]', '[Other<int[]>, Fact]', '[Fact]', '[Theory]', '[Test]', '[TestCase(1, 2)]', '[TestMethod]', '[DataTestMethod]',
     '[Xunit.Fact]', '[FactAttribute]', '[Category("x"), Test]', '[ Test ]', '[TestCaseSource(nameof(Cases))]']) {
     expect(hasTestAttributes(`public class C { ${attr} public void T() {} }`), attr).toBe(true);
   }
   for (const text of ['public class C { [Obsolete] public void T() {} }', '// [Fact]\npublic class C {}',
-    '/* [Test] */ class C {}', 'class C { string s = "[Fact]"; }', 'class C { [TestFixture] void T() {} }', '[Testing] class C {}']) {
+    '/* [Test] */ class C {}', 'class C { string s = "[Fact]"; }', 'class C { [TestFixture] void T() {} }', '[Testing] class C {}',
+    ...['[Latest]', '[Contest]', '[Protest(1)]', '[Artifact]', '[Other<Fact>]', '[Other(typeof(Fact))]', '[Attribute]', '[FactAttributes]'].map(a => `class C { ${a} void T() {} }`)]) {
     expect(hasTestAttributes(text), text).toBe(false);
   }
 });
@@ -409,6 +415,62 @@ test('a test attribute after a comma counts only inside an attribute section', (
     expect(hasTestAttributes(text), text).toBe(false);
   }
   expect(testClassesIn('namespace N; public class Helper { void T() { M(a, Test); } }')).toEqual([]);
+});
+
+test.each(READING.map(c => [c.name, c] as const))('testClassesIn: %s', (_name, { source, classes }) => {
+  expect(testClassesIn(source)).toEqual(classes);
+});
+
+test('testTypesIn takes a name for generic when one of the test classes that have it is', () => {
+  expect(testTypesIn('class A { [Test] void T() {} }\nclass A<T> { [Test] void T() {} }')).toEqual([{ name: 'A', generic: true }]);
+  expect(testTypesIn('class A { [Test] void T() {} }\nclass A<T> { }')).toEqual([{ name: 'A', generic: false }]);
+});
+
+test('a class that inherits its tests has a test file, and so does an abstract class that only its heirs run', async () => {
+  const at = (name: string) => path.join(dir, 'Contracts', name);
+  const fs = memoryFs({
+    [csproj]: project('<ItemGroup><PackageReference Include="Microsoft.NET.Test.Sdk" /></ItemGroup>'),
+    [at('StorageContract.cs')]: 'namespace N;\npublic abstract class StorageContract { [Fact] public void Reads() { } }',
+    [at('SqlStorageTests.cs')]: 'namespace N;\npublic class SqlStorageTests : StorageContract { }',
+    [at('SqlStorage.cs')]: 'namespace N;\npublic class SqlStorage : Storage { }',
+  });
+  expect(await isTestSourceFile(dir, at('StorageContract.cs'), fs)).toBe(true);
+  expect(await isTestSourceFile(dir, at('SqlStorageTests.cs'), fs)).toBe(true);
+  expect(await isTestSourceFile(dir, at('SqlStorage.cs'), fs)).toBe(false);
+  expect(await testTypesOf([path.join(dir, 'Contracts')], [], fs)).toEqual([{ name: 'N.SqlStorageTests', generic: false }]);
+  expect(await testTypesOf([at('StorageContract.cs')], [], fs)).toEqual([]);
+
+  // Such a class runs nothing by itself: the run says so instead of starting.
+  const found = (await dotnetVstestAdapter.detect(csproj, fs))!;
+  const ctx = { tmpDir: path.join(root, 'tmp'), fs, settings: DEFAULT_SETTINGS, c8Bin: '', probe: async () => ({ code: 1, stdout: '' }) };
+  expect(await dotnetVstestAdapter.plan(found, { kind: 'partial', paths: [at('StorageContract.cs')] }, ctx)).toEqual({
+    steps: [], reportSearchDir: ctx.tmpDir,
+    hint: 'The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes.',
+  });
+});
+
+/** 400 KB of the same text, after this one. */
+const many = (text: string, before = ''): string => before + text.repeat(400_000 / text.length);
+
+test.each<[string, string]>([
+  ['holes in holes', many('$"{')], ['holes in the holes of verbatim strings', many('$@"{')], ['holes in the holes of raw strings', many('$$"""{{')],
+  ['holes and formats', many('$"{:}')], ['brackets in a hole', many('(', '$"{')], ['closing braces after a hole', many('}', '$"{')],
+  ['quotes', many('"')], ['quotes after an at sign', many('"', '@')], ['quotes in a raw string', many('""x', '"""')], ['open strings', many('"\n')], ['open raw strings', many('$""" ')],
+  ['apostrophes', many("'")], ['dollars', many('$')], ['at signs', many('@')], ['backslashes', many('\\')], ['backslashes in a string', many('\\', '"')], ['escapes', many('\\u0041')],
+  ['braces in a raw string', many('{', '$$"""')], ['one brace at a time in a raw string', many('{ ', '$$"""')], ['open comments', many('/*')], ['slashes', many('/ ')],
+  ['conditions', many('#if X\n')], ['branches', many('#if X\nclass A {\n#else\n{\n')], ['branches of one condition', many('#else\nclass A { [Fact]\n', '#if X\n')],
+  ['conditions that are never met', many('#if false\n')], ['branches that are never compiled', many('#elif false\n', '#if X\n')], ['hash signs', many('#')], ['a long directive', many('(', '#if ')],
+  ['blanks', many(' ')], ['blank lines', many('\r\n')], ['one name', many('a')], ['one name that is not ASCII', many('\u00e9')], ['names', many('class ')], ['one attribute name', many('Test', '[')],
+  ['open sections', many('[')], ['open attributes', many('[Fact')], ['attributes', many('Fact,', '[')], ['sections in blocks', many('{[Fact]')],
+  ['nested test classes', many('class A{[Fact]')], ['nested classes that inherit tests', many('class A:XTests{')], ['nested namespaces', many('namespace A{')],
+  ['a namespace of many names, and its classes', many('.A', 'namespace A') + many(';class A:XTests')], ['open headers', many('class A(')], ['type parameters', many('T,', 'class A<')], ['open type parameters', many('<', 'class A')],
+  ['open blocks', many('{')], ['closing braces', many('}')], ['names for attributes', many('using A=Fact;')],
+])('400 KB of %s are read in no time', (_name, source) => {
+  const start = performance.now();
+  const types = testTypesIn(source);
+  expect(performance.now() - start).toBeLessThan(2_000);
+  // The names in the filter do not grow with the nesting either.
+  expect(Math.max(0, ...types.slice(-5).map(t => t.name.length))).toBeLessThan(1_100);
 });
 
 test('projectsInSolution reads .sln and .slnx and resolves backslash paths', () => {

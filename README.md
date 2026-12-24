@@ -368,9 +368,12 @@ against them:
   also pick up a same-named class in another namespace (for example
   `Tests.CalcTests` and `UnitTests.CalcTests`).
 - **Generic and inherited test classes.** A partial run of a generic test
-  class can also run another class whose name starts the same, and tests
-  declared in an abstract base class run only when you run the file of the
-  derived class.
+  class can also run another class whose name starts the same. The tests of an
+  abstract class run with the classes that derive from it: run the files of
+  those classes, or their folder. A class that declares no test of its own
+  counts as a test class when it has a base class and its name ends in `Test`,
+  `Tests`, `Spec` or `Specs`, or when the name of its base class does
+  (`StorageTestsBase` too); any other runs with the whole project only.
 - **TUnit and the global namespace.** With TUnit, a partial run that includes
   a test class in the global namespace also runs same-named classes in every
   namespace.
