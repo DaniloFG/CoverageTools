@@ -10955,6 +10955,189 @@
       ]
     },
     {
+      "name": "node --import \"./a --test b.mjs\" --test c",
+      "files": { "package.json": "{\"scripts\":{\"test\":\"node --import \\\"./a --test b.mjs\\\" --test c\"}}" },
+      "probes": { "node": { "code": 0, "stdout": "object" } },
+      "adapter": "node-generic",
+      "runs": [
+        {
+          "target": "full",
+          "expected": {
+            "steps": [
+              {
+                "command": "node --import \"./a --test b.mjs\" --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=${tmp}/lcov.info --test-reporter=spec --test-reporter-destination=stdout c",
+                "args": [],
+                "cwd": "${root}",
+                "env": { "PATH": "${root}/node_modules/.bin:/node_modules/.bin:${PATH}" },
+                "shell": true
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Node.js wrote no coverage report. Check that the test script runs with \"--experimental-test-coverage\".",
+            "probed": ["node"]
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "node --import \"./a --test b.mjs\" --test --experimental-test-coverage --test-reporter=lcov \"--test-reporter-destination=${tmp}\\lcov.info\" --test-reporter=spec --test-reporter-destination=stdout c",
+                "args": [],
+                "cwd": "${root}",
+                "env": { "PATH": "${root}\\node_modules\\.bin;C:\\node_modules\\.bin;${PATH}" },
+                "shell": true
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Node.js wrote no coverage report. Check that the test script runs with \"--experimental-test-coverage\".",
+            "probed": ["node"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A=\"x --test y\" node --test",
+      "files": { "package.json": "{\"scripts\":{\"test\":\"A=\\\"x --test y\\\" node --test\"}}" },
+      "probes": { "node": { "code": 0, "stdout": "object" } },
+      "adapter": "node-generic",
+      "runs": [
+        {
+          "target": "full",
+          "expected": {
+            "steps": [
+              {
+                "command": "A=\"x --test y\" node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=${tmp}/lcov.info --test-reporter=spec --test-reporter-destination=stdout",
+                "args": [],
+                "cwd": "${root}",
+                "env": { "PATH": "${root}/node_modules/.bin:/node_modules/.bin:${PATH}" },
+                "shell": true
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Node.js wrote no coverage report. Check that the test script runs with \"--experimental-test-coverage\".",
+            "probed": ["node"]
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "A=\"x --test y\" node --test --experimental-test-coverage --test-reporter=lcov \"--test-reporter-destination=${tmp}\\lcov.info\" --test-reporter=spec --test-reporter-destination=stdout",
+                "args": [],
+                "cwd": "${root}",
+                "env": { "PATH": "${root}\\node_modules\\.bin;C:\\node_modules\\.bin;${PATH}" },
+                "shell": true
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Node.js wrote no coverage report. Check that the test script runs with \"--experimental-test-coverage\".",
+            "probed": ["node"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "node -r --test --test c",
+      "files": { "package.json": "{\"scripts\":{\"test\":\"node -r --test --test c\"}}" },
+      "probes": { "node": { "code": 0, "stdout": "object" } },
+      "adapter": "node-generic",
+      "runs": [
+        {
+          "target": "full",
+          "expected": {
+            "steps": [
+              {
+                "command": "node -r --test --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=${tmp}/lcov.info --test-reporter=spec --test-reporter-destination=stdout c",
+                "args": [],
+                "cwd": "${root}",
+                "env": { "PATH": "${root}/node_modules/.bin:/node_modules/.bin:${PATH}" },
+                "shell": true
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Node.js wrote no coverage report. Check that the test script runs with \"--experimental-test-coverage\".",
+            "probed": ["node"]
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "node -r --test --test --experimental-test-coverage --test-reporter=lcov \"--test-reporter-destination=${tmp}\\lcov.info\" --test-reporter=spec --test-reporter-destination=stdout c",
+                "args": [],
+                "cwd": "${root}",
+                "env": { "PATH": "${root}\\node_modules\\.bin;C:\\node_modules\\.bin;${PATH}" },
+                "shell": true
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Node.js wrote no coverage report. Check that the test script runs with \"--experimental-test-coverage\".",
+            "probed": ["node"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "node \"--test\" --test",
+      "files": { "package.json": "{\"scripts\":{\"test\":\"node \\\"--test\\\" --test\"}}" },
+      "probes": { "node": { "code": 0, "stdout": "object" } },
+      "adapter": "node-generic",
+      "runs": [
+        {
+          "target": "full",
+          "expected": {
+            "steps": [
+              {
+                "command": "node",
+                "args": ["${c8}", "--reporter=json", "--reports-dir=${tmp}", "--temp-directory=${tmp}/v8", "npm", "run", "test"],
+                "cwd": "${root}"
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "No coverage report was produced. Coverage for this project is collected with c8, which needs Node.js 18 or later."
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "node",
+                "args": ["${c8}", "--reporter=json", "--reports-dir=${tmp}", "--temp-directory=${tmp}\\v8", "npm", "run", "test"],
+                "cwd": "${root}"
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "No coverage report was produced. Coverage for this project is collected with c8, which needs Node.js 18 or later."
+          }
+        }
+      ]
+    },
+    {
+      "name": "node --te'st' c",
+      "files": { "package.json": "{\"scripts\":{\"test\":\"node --te'st' c\"}}" },
+      "probes": { "node": { "code": 0, "stdout": "object" } },
+      "adapter": "node-generic",
+      "runs": [
+        {
+          "target": "full",
+          "expected": {
+            "steps": [
+              {
+                "command": "node",
+                "args": ["${c8}", "--reporter=json", "--reports-dir=${tmp}", "--temp-directory=${tmp}/v8", "npm", "run", "test"],
+                "cwd": "${root}"
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "No coverage report was produced. Coverage for this project is collected with c8, which needs Node.js 18 or later."
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "node",
+                "args": ["${c8}", "--reporter=json", "--reports-dir=${tmp}", "--temp-directory=${tmp}\\v8", "npm", "run", "test"],
+                "cwd": "${root}"
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "No coverage report was produced. Coverage for this project is collected with c8, which needs Node.js 18 or later."
+          }
+        }
+      ]
+    },
+    {
       "name": "node --test a && node --test b",
       "files": { "package.json": "{\"scripts\":{\"test\":\"node --test a && node --test b\"}}" },
       "probes": { "node": { "code": 0, "stdout": "object" } },

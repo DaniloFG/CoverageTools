@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { localBin, NODE_TEST_FILE, packageManagerOf, scriptCommand, scriptCommandWords, scriptInvokes, scriptTailCalls, selectedTestFiles, workspaceFolderOf } from '../../../src/adapters/nodeShared';
+import { localBin, NODE_TEST_FILE, nodeTestLine, packageManagerOf, scriptCommand, scriptCommandWords, scriptInvokes, scriptTailCalls, selectedTestFiles, workspaceFolderOf } from '../../../src/adapters/nodeShared';
 import type { Project } from '../../../src/adapters/types';
 import { DEFAULT_SETTINGS } from '../../../src/settings';
 import { memoryFs } from './memoryFs';
@@ -90,6 +90,27 @@ describe('scriptTailCalls', () => {
   ])('scriptTailCalls(%j) carries env %j', (scripts, env) => {
     expect(scriptTailCalls({ scripts }, JEST, JEST_WATCH)?.env).toEqual(env);
   });
+});
+
+test.each([
+  ['node --test', 'node --test --NEW'],
+  ['tsc && FOO=1 node -r x --test "a b" ; echo', 'tsc && FOO=1 node -r x --test --NEW "a b" ; echo'],
+  // `--test` in quotes, in the value of a variable or as the value of an option is not Node's own
+  ['node --import "./a --test b.mjs" --test c', 'node --import "./a --test b.mjs" --test --NEW c'],
+  ['A="x --test y" node --test', 'A="x --test y" node --test --NEW'],
+  ["env A='--test' node --test", "env A='--test' node --test --NEW"],
+  ['node -r --test --test c', 'node -r --test --test --NEW c'],
+  ['node --conditions --test --test', 'node --conditions --test --test --NEW'],
+  ['echo " --test " && node --test', 'echo " --test " && node --test --NEW'],
+  // in quotes itself: it is not known where the option ends in the line
+  ['node "--test" c', undefined],
+  ["node --te'st' c", undefined],
+  ['node "--test" --test', undefined],
+  ['node -r --test c', undefined],
+  ['node --test && node --test', undefined],
+  ['tsx --test', undefined],
+])('nodeTestLine puts the options after the --test of node in %s', (test, expected) => {
+  expect(nodeTestLine({ scripts: { test } }, () => '--NEW', [])?.line).toBe(expected);
 });
 
 test('package manager comes from the nearest lockfile at or above the project, default npm', async () => {

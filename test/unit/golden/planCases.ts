@@ -158,6 +158,7 @@ export const SCRIPTS: ReadonlyArray<Readonly<Record<string, string>>> = [
     ['node --test'], ['node --test '], ['node --test test/a.js'], ['node --test   "a b" c'], ['cross-env A=1 node --import tsx --test "test/**/*.ts"'], ['NODE_ENV=test node -r ts-node/register --test'], ['tsc && node --test dist && echo ok'], ['node --test > out.txt'], ['node --test | tee out.txt'],
     ['node --test --test-reporter=dot'], ['node --test --test-reporter dot --test-reporter-destination out.txt'], ['node --test --test-reporter=dot --test-reporter=tap --test-reporter-destination=a --test-reporter-destination=b'], ['node --test --test-reporter=dot --test-reporter=tap'],
     ['npm run unit', 'node --test'], ['A=1 npm run unit', 'tsc && node --test'], ['yarn unit', 'node --test'], ['npm run unit -- --test-only', 'node --test'], ['npm run unit', 'npm run other', 'node --test'],
+    ['node --import "./a --test b.mjs" --test c'], ['A="x --test y" node --test'], ['node -r --test --test c'], ['node "--test" --test'], ["node --te'st' c"],
     ['node --test a && node --test b'], ['node run.js --test'], ['tsx --test'], ['node --test-only'], ['node "--test"'], ['npx node --test'],
   ] as string[][]).map(([test, unit, other]) => ({ test, ...(unit !== undefined ? { unit } : {}), ...(other !== undefined ? { other } : {}) })),
 ];
