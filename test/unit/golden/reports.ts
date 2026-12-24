@@ -47,6 +47,8 @@ export function coberturaCases(): ReportCase[] {
       cls('src/Calc.cs', line(1, 1), '', method('&lt;A&gt;b__0', line(1, 1, branch('50% (1/2)'))) + method('&lt;A&gt;b__1', line(1, 0)) + method('A', line(1, 1))), ['/w'], ' lines-valid="3"')),
     text('the class counts when both totals are the report\'s', doc(cls('src/Calc.cs', line(1, 1) + line(2, 1), '', method('A', line(1, 0) + line(3, 0))), ['/w'], ' lines-valid="2"')),
     text('the class counts when neither total is the report\'s', doc(cls('src/Calc.cs', line(1, 1), '', method('A', line(1, 0) + line(3, 0))), ['/w'], ' lines-valid="7"')),
+    ...['0', ''].map(total => text(`the class counts when the total is "${total}" and no method has a line`,
+      doc(cls('src/Calc.cs', line(1, 1) + line(2, 0), '', method('A', '')), ['/w'], ` lines-valid="${total}"`))),
     text('methods: the first line, the hits of the lowest line that ran', doc(cls('src/Calc.cs', '', '', [
       method('Down', line(9, 4) + line(7, 0) + line(8, 2)), method('Up', line(3, 0) + line(4, 5) + line(5, 6)), method('Never', line(20, 0)), method('Twice', line(11, 1)), method('Twice', line(12, 0)),
       method('Same', line(13, 1)), method('Same', line(13, 2)), method('Empty', ''), method('Nowhere', line(0, 1)), method('.ctor', line(1, 1)), method('Ran later', line(31, 0) + line(30, 0) + line(32, 7)),

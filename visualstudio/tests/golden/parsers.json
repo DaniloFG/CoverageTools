@@ -589,6 +589,46 @@
       }
     },
     {
+      "name": "the class counts when the total is \"0\" and no method has a line",
+      "context": "dotnet",
+      "text": "<coverage lines-valid=\"0\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"A\" signature=\"()\"><lines></lines></method></methods><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"0\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 2], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the class counts when the total is \"\" and no method has a line",
+      "context": "dotnet",
+      "text": "<coverage lines-valid=\"\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"A\" signature=\"()\"><lines></lines></method></methods><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"0\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1], [2, 0, 0, 0, 0]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 2], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
       "name": "methods: the first line, the hits of the lowest line that ran",
       "context": "dotnet",
       "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><methods><method name=\"Down\" signature=\"()\"><lines><line number=\"9\" hits=\"4\"/><line number=\"7\" hits=\"0\"/><line number=\"8\" hits=\"2\"/></lines></method><method name=\"Up\" signature=\"()\"><lines><line number=\"3\" hits=\"0\"/><line number=\"4\" hits=\"5\"/><line number=\"5\" hits=\"6\"/></lines></method><method name=\"Never\" signature=\"()\"><lines><line number=\"20\" hits=\"0\"/></lines></method><method name=\"Twice\" signature=\"()\"><lines><line number=\"11\" hits=\"1\"/></lines></method><method name=\"Twice\" signature=\"()\"><lines><line number=\"12\" hits=\"0\"/></lines></method><method name=\"Same\" signature=\"()\"><lines><line number=\"13\" hits=\"1\"/></lines></method><method name=\"Same\" signature=\"()\"><lines><line number=\"13\" hits=\"2\"/></lines></method><method name=\"Empty\" signature=\"()\"><lines></lines></method><method name=\"Nowhere\" signature=\"()\"><lines><line number=\"0\" hits=\"1\"/></lines></method><method name=\".ctor\" signature=\"()\"><lines><line number=\"1\" hits=\"1\"/></lines></method><method name=\"Ran later\" signature=\"()\"><lines><line number=\"31\" hits=\"0\"/><line number=\"30\" hits=\"0\"/><line number=\"32\" hits=\"7\"/></lines></method></methods><lines></lines></class></classes></package></packages></coverage>",

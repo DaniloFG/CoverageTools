@@ -82,6 +82,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - A small report that names thousands of source folders no longer keeps the disk
   busy for minutes: the files of a report are looked for in the first 100
   folders of its `<sources>`.
+- A Cobertura report that gives the total of its lines as 0, or leaves it empty,
+  shows its coverage. It used to load without a single line.
 
 ## [0.1.2] - 2026-12-23
 

@@ -47,7 +47,9 @@ interface Pass {
  */
 export function parseCobertura(xml: string, ctx: ParseContext): ParsedReport {
   const pass = parseLevel(xml, ctx, 'class');
-  if (pass.classLines !== pass.linesValid && pass.methodLines === pass.linesValid) return parseLevel(xml, ctx, 'method').report;
+  // A tool that does not add up its lines may write 0 or nothing for the total.
+  const isOfMethods = pass.methodLines > 0 && pass.methodLines === pass.linesValid && pass.classLines !== pass.linesValid;
+  if (isOfMethods) return parseLevel(xml, ctx, 'method').report;
   return pass.report;
 }
 

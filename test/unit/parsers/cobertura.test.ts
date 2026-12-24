@@ -74,6 +74,12 @@ test('lines listed under a method are not counted again as statements', () => {
   expect(decls(inline.files[0])).toEqual([['M', 3, 5]]);
 });
 
+test.each(['0', ''])('lines that add up to nothing (lines-valid="%s") are no reason to count those of the methods', total => {
+  const xml = doc('<class filename="src/Calc.cs"><methods/><lines><line number="1" hits="1"/><line number="2" hits="0"/></lines></class>')
+    .replace('<coverage>', `<coverage lines-valid="${total}">`);
+  expect(parseCobertura(xml, ctx).files.map(lines)).toEqual([[[1, 1], [2, 0]]]);
+});
+
 test('coverage.py dialect: filename relative to <source>, no methods', () => {
   const r = parseCobertura(read('cobertura-coveragepy.xml'), ctx);
   expect(r.files.map(f => f.path)).toEqual(['/w/py/pkg/mod.py']);
