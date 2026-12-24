@@ -42,6 +42,24 @@ internal sealed class Companion : IDisposable
         }
     }
 
+    /// <summary>The same for a process that may have been killed before it came as far as this, or while it was let in.</summary>
+    public async Task EndsIfItCameAsync()
+    {
+        var there = IsThereAsync();
+        if (await Task.WhenAny(there, Waits.AWhile()) != there) return;
+        try
+        {
+            await there;
+        }
+        catch (SocketException)
+        {
+            // Windows lets nobody in whose process is gone by then.
+            return;
+        }
+
+        await EndsAsync();
+    }
+
     public void Dispose()
     {
         _client?.Dispose();
