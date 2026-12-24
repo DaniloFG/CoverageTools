@@ -1,9 +1,6 @@
 using System.ComponentModel.Composition;
-using CoverageTools.VisualStudio.Services;
-using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Classification;
 using Microsoft.VisualStudio.Text.Editor;
-using Microsoft.VisualStudio.Threading;
 using Microsoft.VisualStudio.Utilities;
 
 namespace CoverageTools.VisualStudio.Editor;
@@ -15,15 +12,23 @@ namespace CoverageTools.VisualStudio.Editor;
 [Order(Before = PredefinedMarginNames.Spacer)]
 [ContentType("text")]
 [TextViewRole(PredefinedTextViewRoles.PrimaryDocument)]
-internal sealed class CoverageMarginProvider : IWpfTextViewMarginProvider
+[method: ImportingConstructor]
+internal sealed class CoverageMarginProvider(MarkedDocuments documents, IEditorFormatMapService formatMaps) : IWpfTextViewMarginProvider
 {
-    [ImportingConstructor]
-    public CoverageMarginProvider(
-        ICoverageToolsService service, IEditorFormatMapService formatMaps, ITextDocumentFactoryService documents, JoinableTaskContext joinableTaskContext)
-    {
-    }
-
     /// <summary>Null for a view of something that is not a file.</summary>
-    public IWpfTextViewMargin? CreateMargin(IWpfTextViewHost wpfTextViewHost, IWpfTextViewMargin marginContainer) =>
-        throw new NotImplementedException();
+    public IWpfTextViewMargin? CreateMargin(IWpfTextViewHost wpfTextViewHost, IWpfTextViewMargin marginContainer)
+    {
+        try
+        {
+            var view = wpfTextViewHost.TextView;
+            return documents.In(view) is { } marks
+                ? new CoverageMargin(view, marks, formatMaps.GetEditorFormatMap(view), documents.Failures)
+                : null;
+        }
+        catch (Exception error)
+        {
+            documents.Failures.Report("Could not add the coverage margin", error);
+            return null;
+        }
+    }
 }
