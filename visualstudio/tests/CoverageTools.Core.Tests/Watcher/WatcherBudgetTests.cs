@@ -33,9 +33,10 @@ public sealed class WatcherBudgetTests : IDisposable
         var settings = new Dictionary<string, Settings> { [root.Path] = Settings.Default };
         _finder.Projects =
         [
-            WatcherProject.At(_folder.At("web")) with { Adapter = AdapterId.Jest }, WatcherProject.At(_folder.At("T")) with { Adapter = AdapterId.DotnetVstest },
+            WatcherProject.At(_folder.At("web")) with { Adapter = AdapterId.Jest },
+            WatcherProject.At(_folder.At("T")) with { Adapter = AdapterId.DotnetVstest },
         ];
-        _events = new FileEvents(_log.Enqueue, KindOf, path => _watcher = new HandMadeWatcher(path));
+        _events = new FileEvents(_log.Enqueue, KindOf, path => _watcher = new HandMadeWatcher(path, hearsDisk: false));
         _discovery = new ProjectDiscovery(new ProjectDiscoveryServices
         {
             Discovery = _finder,
@@ -172,7 +173,6 @@ public sealed class WatcherBudgetTests : IDisposable
     {
         await _discovery.DiscoverAsync().WaitAsync(Limits.Long);
         await Eventually.TrueAsync(() => !_discovery.IsBusy);
-        _watcher!.EnableRaisingEvents = false; // Only what the test tells counts.
         _readers = 0;
     }
 

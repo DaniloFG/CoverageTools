@@ -17,6 +17,9 @@ public sealed class FileEventsTests : IDisposable
     private readonly FileEvents _events;
     private Func<string, FileSystemWatcher>? _makeWatcher;
 
+    /// <summary>Whether the watchers tell what happens to real files, too, and not only what the test makes them tell.</summary>
+    private bool _hearsDisk;
+
     public FileEventsTests()
     {
         Directory.CreateDirectory(_folder.At("w/src"));
@@ -149,6 +152,7 @@ public sealed class FileEventsTests : IDisposable
     [Fact]
     public async Task What_happens_to_real_files_is_told()
     {
+        _hearsDisk = true;
         _folder.Write("w/src/there.ts", "");
         Watch(Outer);
         var file = _folder.Write("w/src/a.ts", "");
@@ -165,6 +169,7 @@ public sealed class FileEventsTests : IDisposable
     [Fact]
     public async Task A_folder_that_is_moved_in_or_renamed_is_told_by_its_own_path()
     {
+        _hearsDisk = true;
         _folder.Write("elsewhere/coverage/lcov.info", "");
         Watch(Outer);
         Directory.Move(_folder.At("elsewhere"), _folder.At("w/moved.in"));
@@ -204,6 +209,7 @@ public sealed class FileEventsTests : IDisposable
     [Fact]
     public async Task When_there_were_more_events_than_fit_the_folder_is_told_and_goes_on_being_watched()
     {
+        _hearsDisk = true;
         Watch(Outer, Inner);
         _made.Last().Fail(new InternalBufferOverflowException());
         await SettleAsync();
@@ -217,6 +223,7 @@ public sealed class FileEventsTests : IDisposable
     [Fact]
     public async Task A_watcher_that_breaks_gives_way_to_another_and_the_folder_is_told()
     {
+        _hearsDisk = true;
         Watch(Outer);
         var broken = _made.Single();
         broken.Fail(new Win32Exception(59));
@@ -231,6 +238,7 @@ public sealed class FileEventsTests : IDisposable
     [Fact]
     public async Task A_folder_whose_watchers_break_again_and_again_is_given_up_and_that_is_logged()
     {
+        _hearsDisk = true;
         Watch(Outer, Folder("w/src"));
         var made = 2;
         for (var i = 0; i < 6; i++)
@@ -261,6 +269,7 @@ public sealed class FileEventsTests : IDisposable
     [Fact]
     public async Task A_folder_that_is_deleted_is_told_and_watched_again_once_it_is_back()
     {
+        _hearsDisk = true;
         Watch(Outer, Folder("w/inner/lib"));
         var gone = Folder("w/inner/lib");
         Directory.Delete(gone.Path);
@@ -283,6 +292,7 @@ public sealed class FileEventsTests : IDisposable
     [InlineData("x/y/root")]
     public async Task A_folder_that_is_not_there_yet_is_watched_as_soon_as_it_is(params string[] steps)
     {
+        _hearsDisk = true;
         var folder = Folder("x/y/root");
         Watch(folder);
         Assert.Equal(_folder.Path, _made.Single().Path);
@@ -302,6 +312,7 @@ public sealed class FileEventsTests : IDisposable
     [Fact]
     public async Task A_folder_is_found_again_although_the_one_above_it_went_away_meanwhile()
     {
+        _hearsDisk = true;
         Directory.CreateDirectory(_folder.At("x/y"));
         var folder = Folder("x/y/root");
         Watch(folder);
@@ -328,7 +339,7 @@ public sealed class FileEventsTests : IDisposable
     [Fact]
     public async Task A_folder_that_cannot_be_watched_is_logged_and_keeps_nobody_from_the_others()
     {
-        _makeWatcher = path => path == Inner.Path ? throw new IOException("no more watches") : new HandMadeWatcher(path);
+        _makeWatcher = path => path == Inner.Path ? throw new IOException("no more watches") : new HandMadeWatcher(path, hearsDisk: true);
         Watch(Inner, Outer);
         Assert.Equal([$"Could not watch {Inner.Path} for changes: no more watches"], _log);
         _folder.Write("w/src/a.ts", "");
@@ -405,15 +416,10 @@ public sealed class FileEventsTests : IDisposable
     private async Task SettleAsync()
     {
         _made.First(watcher => !watcher.IsDisposed).Tell(FileEventKind.Changed, "the.end");
-        await Eventually.TrueAsync(() => _seen.LastOrDefault()?.Name == "the.end");
-        while (_seen.LastOrDefault()?.Name == "the.end") RemoveLast();
-    }
-
-    private void RemoveLast()
-    {
-        var kept = _seen.SkipLast(1).ToArray();
+        await Eventually.TrueAsync(() => _seen.Any(e => e.Name == "the.end"));
+        var others = _seen.Where(e => e.Name != "the.end").ToArray();
         _seen.Clear();
-        foreach (var e in kept) _seen.Enqueue(e);
+        foreach (var e in others) _seen.Enqueue(e);
     }
 
     private Task SeenAsync(string what) => Eventually.TrueAsync(() => Seen.Contains(what));
@@ -429,7 +435,7 @@ public sealed class FileEventsTests : IDisposable
             },
             path =>
             {
-                var watcher = _makeWatcher?.Invoke(path) ?? new HandMadeWatcher(path);
+                var watcher = _makeWatcher?.Invoke(path) ?? new HandMadeWatcher(path, _hearsDisk);
                 _made.Enqueue((HandMadeWatcher)watcher);
                 return watcher;
             });

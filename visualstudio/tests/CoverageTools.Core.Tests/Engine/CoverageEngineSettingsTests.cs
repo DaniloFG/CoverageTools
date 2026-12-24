@@ -70,10 +70,17 @@ public sealed class CoverageEngineSettingsTests : IDisposable
         ];
         foreach (var other in others) Engine.Configure(new EngineSettings(other, new RunSettings(RunMode.Parallel, 2)));
         Engine.Configure(EngineSettings.Default);
+        // Each time the file is read, too, and by the last time all but that one are over.
+        await Eventually.TrueAsync(() => _bench.Files.Read.Count == others.Length + 2);
         await _bench.SearchAgainAsync();
         Assert.Equal(2, _bench.Discovery.Requests.Count);
 
-        Settings[] searched = [settings with { Exclude = [] }, settings with { NestedProjects = NestedProjects.Outer }, settings with { Commands = [new("a", "b")] }];
+        Settings[] searched =
+        [
+            settings with { Exclude = [] },
+            settings with { NestedProjects = NestedProjects.Outer },
+            settings with { Commands = [new("a", "b")] },
+        ];
         foreach (var other in searched)
         {
             var count = _bench.Searches;
@@ -121,8 +128,8 @@ public sealed class CoverageEngineSettingsTests : IDisposable
         _bench.Files.Read.Clear();
         _bench.Events.Raise(kind, path);
         _bench.Advance(5000);
-        await _bench.SearchAgainAsync();
-        Assert.Equal(isRead ? [OfFolder] : [], _bench.Files.Read);
+        await _bench.SettleAsync(); // Which reads them, too.
+        Assert.Equal(isRead ? [OfFolder, OfFolder] : [OfFolder], _bench.Files.Read);
     }
 
     [Fact]
@@ -143,10 +150,8 @@ public sealed class CoverageEngineSettingsTests : IDisposable
         string[] Problems() => _bench.Output.Where(line => line.StartsWith("Could not", StringComparison.Ordinal)).ToArray();
         async Task ReadAsync()
         {
-            _bench.Files.Read.Clear();
             _bench.Advance(750);
-            await Eventually.TrueAsync(() => !_bench.Files.Read.IsEmpty || !_bench.Locked.IsEmpty);
-            await _bench.SearchAgainAsync();
+            await _bench.SettleAsync();
             Assert.Equal(["a"], Searched["/w"].Exclude);
             Assert.Equal(RunMode.Parallel, Engine.RunSettings.Mode);
         }
