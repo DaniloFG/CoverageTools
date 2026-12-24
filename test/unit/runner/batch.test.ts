@@ -6,6 +6,7 @@ import {
 import { ParallelGovernor, type Machine } from '../../../src/runner/capacity';
 import { RunQueue } from '../../../src/runner/queue';
 import type { RunOutcome } from '../../../src/runner/runProject';
+import { processorSeconds } from '../adapters/processorTime';
 
 function project(name: string): Project {
   return {
@@ -254,6 +255,21 @@ test('mergeRunItems: one run per project with the union of its paths, none conta
     { project: a, target: full }, p(b, '/w/b/y.test.js'),
   ]);
 });
+
+test('mergeRunItems: a folder with a separator at its end is the same folder', () => {
+  const p = (...paths: string[]): RunItem => ({ project: project('a'), target: { kind: 'partial', paths } });
+  expect(mergeRunItems([p('/w/a/t', '/w/a/t/')])).toEqual([p('/w/a/t')]);
+  expect(mergeRunItems([p('/w/a/t/'), p('/w/a/t', '/w/a/t/x.test.js')])).toEqual([p('/w/a/t/')]);
+  expect(mergeRunItems([p('/w/a/x.test.js', '/')])).toEqual([p('/')]);
+});
+
+test('mergeRunItems: thousands of selected files cost next to nothing', async () => {
+  const one = (path: string): RunItem => ({ project: project('a'), target: { kind: 'partial', paths: [path] } });
+  const items = [...Array.from({ length: 20_000 }, (_, i) => one(`/w/a/dir${i % 100}/sub/t${i}.test.js`)), one('/w/a/dir7')];
+  let merged: RunItem[] = [];
+  expect(await processorSeconds(() => { merged = mergeRunItems(items); })).toBeLessThan(3);
+  expect(merged.map(i => (i.target.kind === 'partial' ? i.target.paths.length : 0))).toEqual([20_000 - 200 + 1]);
+}, 120_000);
 
 test('a run that only missed its coverage threshold says so, not "Tests failed"', () => {
   expect(outcomeNotice('web', { status: 'threshold-not-met' })).toEqual({

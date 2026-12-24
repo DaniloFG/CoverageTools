@@ -1,5 +1,6 @@
+import path from 'node:path';
 import type { Project, RunTarget } from '../adapters/types';
-import { relativeWithin } from '../paths';
+import { pathKey } from '../paths';
 import type { RunOutcome } from './runProject';
 
 export interface RunItem { project: Project; target: RunTarget }
@@ -56,13 +57,28 @@ export function mergeRunItems(items: readonly RunItem[]): RunItem[] {
     let entry = byProject.get(project.key);
     if (entry === undefined) byProject.set(project.key, entry = { project, full: false, paths: [] });
     if (target.kind === 'full') entry.full = true;
-    else entry.paths.push(...target.paths);
+    else for (const p of target.paths) entry.paths.push(p);
   }
-  return [...byProject.values()].map(({ project, full, paths }): RunItem => {
-    if (full) return { project, target: { kind: 'full' } };
-    const unique = [...new Set(paths)];
-    return { project, target: { kind: 'partial', paths: unique.filter(p => !unique.some(o => o !== p && relativeWithin(o, p) !== undefined)) } };
-  });
+  return [...byProject.values()].map(({ project, full, paths }): RunItem =>
+    ({ project, target: full ? { kind: 'full' } : { kind: 'partial', paths: outermost(paths) } }));
+}
+
+/** The paths, each once and in the spelling that comes first, that do not lie inside another one of them. */
+function outermost(paths: readonly string[]): string[] {
+  const byPlace = new Map<string, string>();
+  for (const p of paths) {
+    // Resolved, as a folder may come with a separator at its end.
+    const place = pathKey(path.resolve(p));
+    if (!byPlace.has(place)) byPlace.set(place, p);
+  }
+  // Each path is looked up by the folders above it: compared with one another, thousands of selected files would take minutes.
+  const isInside = (place: string): boolean => {
+    for (let dir = path.dirname(place); dir !== place; place = dir, dir = path.dirname(place)) {
+      if (byPlace.has(dir)) return true;
+    }
+    return false;
+  };
+  return [...byPlace].filter(([place]) => !isInside(place)).map(([, p]) => p);
 }
 
 /**
