@@ -216,21 +216,16 @@ public sealed class ProjectRunner : IProjectRunner
         }
     }
 
-    /// <summary>With the files that are read-only, for which Windows alone would leave the directory. What links in it lead to stays.</summary>
-    private static void Remove(DirectoryInfo directory)
+    /// <summary>Also what is read-only, which Windows does not remove by itself. What a link leads to stays.</summary>
+    private static void Remove(FileSystemInfo entry)
     {
-        foreach (var entry in directory.GetFileSystemInfos())
+        if ((entry.Attributes & FileAttributes.ReparsePoint) == 0)
         {
-            var isLink = (entry.Attributes & FileAttributes.ReparsePoint) != 0;
-            if (entry is DirectoryInfo inner && !isLink)
-            {
-                Remove(inner);
-                continue;
-            }
-            if (!isLink && (entry.Attributes & FileAttributes.ReadOnly) != 0) entry.Attributes &= ~FileAttributes.ReadOnly;
-            entry.Delete();
+            if ((entry.Attributes & FileAttributes.ReadOnly) != 0) entry.Attributes &= ~FileAttributes.ReadOnly;
+            if (entry is DirectoryInfo directory)
+                foreach (var inner in directory.GetFileSystemInfos()) Remove(inner);
         }
-        directory.Delete();
+        entry.Delete();
     }
 
     /// <summary>The end of what the steps print, where they say why they failed.</summary>

@@ -424,7 +424,9 @@ public sealed class ProjectRunnerTests : IDisposable
         PlanSteps(context => [Writes(context, "lcov.info", "a.js 1", code: 2, output =>
         {
             for (var i = 0; i < 40; i++) output("1 failed" + new string('.', 5000));
+            // With less than twice the end behind it, the message is not dropped as the output comes in: only the reading of it cuts it.
             output(new string('.', 100_000));
+            output(new string('.', 20_000));
             output(Message);
             for (var rest = length - Message.Length; rest > 0; rest -= 1000) output(new string('.', Math.Min(rest, 1000)));
         })]);
@@ -497,6 +499,7 @@ public sealed class ProjectRunnerTests : IDisposable
             {
                 Write(context, "deep/er/asset.png", "");
                 File.SetAttributes(Path.Combine(context.TempDirectory, "deep", "er", "asset.png"), FileAttributes.ReadOnly);
+                File.SetAttributes(Path.Combine(context.TempDirectory, "deep", "er"), FileAttributes.ReadOnly);
                 Links.Make(Path.Combine(context.TempDirectory, "deep", "link"), Path.GetDirectoryName(kept)!);
             }),
         ]);
