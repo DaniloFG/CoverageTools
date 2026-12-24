@@ -91,6 +91,19 @@ public class DocumentMarksTests
         Assert.Equal(2, scene.Changes);
     });
 
+    /// <summary>Marks take next to no time, so in some of the rounds they are ready before the call that asked for them goes on.</summary>
+    [Fact]
+    public void Marks_never_change_in_the_middle_of_the_call_that_asked_for_them() => Run(Three, async scene =>
+    {
+        for (var round = 0; round < 20_000; round++)
+        {
+            scene.Cover(A, round % 2 == 0 ? "1+" : "1-");
+            Assert.Equal(round, scene.Changes);
+            await scene.SettleAsync();
+            Assert.Equal(round + 1, scene.Changes);
+        }
+    });
+
     [Fact]
     public void Of_two_coverages_the_last_one_counts_whichever_is_ready_first() => Run(Three, async scene =>
     {

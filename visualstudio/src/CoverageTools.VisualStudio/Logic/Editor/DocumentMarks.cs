@@ -174,7 +174,8 @@ internal sealed class DocumentMarks<THold>
             {
                 _failures.Report($"Could not mark the lines of {file.Path}", error);
             }
-            await _mainThread.SwitchToMainThreadAsync();
+            // Even when they were ready at once: whoever asked for them goes on with the marks there were, and hears of these afterwards.
+            await _mainThread.SwitchToMainThreadAsync(alwaysYield: true);
             if (put != _puts) return;
             _isPutting = false;
             _lookedAt = now.Number;
