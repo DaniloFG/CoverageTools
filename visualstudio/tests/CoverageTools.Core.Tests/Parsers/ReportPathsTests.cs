@@ -25,6 +25,14 @@ public class ReportPathsTests
     }
 
     [Fact]
+    public void Of_two_sources_with_the_file_the_first_wins()
+    {
+        var context = ParserCases.Context("/r", ["/w"], ["/s1/a.cs", "/s2/a.cs"]);
+        Assert.Equal("/s1/a.cs", ReportPaths.Resolve("a.cs", ["/s1", "/s2"], context));
+        Assert.Equal("/s2/a.cs", ReportPaths.Resolve("a.cs", ["/s2", "/s1"], context));
+    }
+
+    [Fact]
     public void What_follows_a_deterministic_source_is_looked_for_in_the_roots()
     {
         var context = ParserCases.Context("/r", ["/w"], ["/w/proj/src/a.cs"]);
@@ -117,6 +125,13 @@ public class ReportPathsTests
             directory, [@"C:\a", @"D:\b"],
             [@"C:\a\src\calc.js", @"D:\b\src\calc.js", @"D:\B\src\calc.js", @"D:\b\pkg\src\calc.js"], PathRules.Windows);
         Assert.Equal(expected, ReportPaths.Resolve(raw, [], context));
+    }
+
+    [Fact]
+    public void On_Windows_the_way_up_ends_at_the_root_whatever_its_case()
+    {
+        var context = ParserCases.Context(@"D:\B\coverage", [@"C:\a", @"D:\b"], [@"C:\a\x.js", @"D:\x.js"], PathRules.Windows);
+        Assert.Equal(@"C:\a\x.js", ReportPaths.Resolve("x.js", [], context));
     }
 
     [Theory]

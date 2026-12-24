@@ -93,6 +93,23 @@ public class LcovTests
         Assert.Equal([("f", 1, 1)], ParserCases.Declarations(report.Files[1]));
     }
 
+    /// <summary>Blanks do not hide the beginning of a record, nor its end, from the question whether the file is all there.</summary>
+    [Fact]
+    public void A_file_whose_last_record_has_no_end_is_still_being_written()
+    {
+        Assert.Equal([(1, 1)], ParserCases.Lines(Assert.Single(ReadFile("SF:src/a.js\nDA:1,1\n end_of_record \t\n").Files)));
+        Assert.Throws<ReportParseException>(() => ReadFile("SF:src/a.js\nDA:1,1\nend_of_"));
+        Assert.Throws<ReportParseException>(() => ReadFile("  SF:src/a.js\nDA:1,1\n"));
+    }
+
+    [Theory]
+    [InlineData(":1,1\n")]
+    [InlineData("SF\n")]
+    [InlineData("sf:src/a.js\nend_of_record\n")]
+    [InlineData("S1:src/a.js\nend_of_record\n")]
+    public void A_file_that_begins_with_anything_but_a_tag_is_no_tracefile(string text) =>
+        Assert.Throws<NotCoverageReportException>(() => ReadFile(text));
+
     [Fact]
     public void A_file_that_does_not_exist_keeps_its_place_in_the_totals()
     {
@@ -185,6 +202,9 @@ public class LcovTests
     }
 
     private static ParsedReport Read(params string[] lines) => Lcov.Parse(string.Join("\n", lines), Context);
+
+    private static ParsedReport ReadFile(string text) =>
+        Lcov.ParseFile(new ReportText(new StringReader(text), CancellationToken.None), Context, CancellationToken.None);
 
     private static FileCoverage OneRecord(params string[] lines) => Assert.Single(Read(["SF:src/a.js", .. lines, "end_of_record", ""]).Files);
 }
