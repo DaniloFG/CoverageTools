@@ -1,4 +1,5 @@
 using CoverageTools.Core.Adapters;
+using CoverageTools.Core.Tests.Support;
 
 namespace CoverageTools.Core.Tests.Adapters;
 
@@ -61,7 +62,7 @@ public class JestAdapterTests
         foreach (var rules in new[] { PathRules.Posix, PathRules.Windows })
         {
             var root = rules.IsWindows ? @"C:\" : "/";
-            var files = new Support.MemoryReader(rules, root);
+            var files = new MemoryReader(rules, root);
             files.Write("package.json", """{"jest":{}}""");
             Assert.Equal(root, new JestAdapter().Detect(root, files)!.Name);
         }
@@ -134,8 +135,8 @@ public class JestAdapterTests
     public async Task Runs_the_test_files_of_a_folder()
     {
         var bench = Bench("""{"jest":{}}""");
-        foreach (var file in new[] { "src/deep/b.test.js", "src/deep/x/__tests__/c.js", "src/deep/util.js", "src/deep/node_modules/lib/d.test.js", "docs/readme.md" })
-            bench[$"app/{file}"] = "";
+        string[] files = ["src/deep/b.test.js", "src/deep/x/__tests__/c.js", "src/deep/util.js", "src/deep/node_modules/lib/d.test.js", "docs/readme.md"];
+        foreach (var file in files) bench[$"app/{file}"] = "";
         Assert.Equal(
             [$"npx --no-install jest {Coverage} --runTestsByPath src/deep/b.test.js src/deep/x/__tests__/c.js"], await bench.Lines("app/src/deep"));
 

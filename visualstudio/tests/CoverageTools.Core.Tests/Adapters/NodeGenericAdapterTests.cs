@@ -153,7 +153,8 @@ public class NodeGenericAdapterTests
         const string option = "--exclude=";
         var bench = Script("mocha");
         bench["app/yarn.lock"] = "";
-        var globs = (await bench.Plan()).Steps[0].Arguments.Where(argument => argument.StartsWith(option)).Select(argument => argument.Substring(option.Length));
+        var globs = (await bench.Plan()).Steps[0].Arguments
+            .Where(argument => argument.StartsWith(option, StringComparison.Ordinal)).Select(argument => argument.Substring(option.Length));
         Assert.Equal(expected, new GlobSet(globs).IsMatch(path));
 
         bench["app/.c8rc.json"] = "{}";
@@ -201,7 +202,8 @@ public class NodeGenericAdapterTests
     [InlineData("tsc && node --test dist && echo ok", $"tsc && node --test {Coverage} {Reporter} dist && echo ok")]
     [InlineData("node --test --test-reporter=dot", $"node --test {Coverage} --test-reporter-destination=stdout --test-reporter=dot")]
     [InlineData(
-        "node --test --test-reporter dot --test-reporter-destination out.txt", $"node --test {Coverage} --test-reporter dot --test-reporter-destination out.txt")]
+        "node --test --test-reporter dot --test-reporter-destination out.txt",
+        $"node --test {Coverage} --test-reporter dot --test-reporter-destination out.txt")]
     [InlineData(
         "node --test --test-reporter=dot --test-reporter=tap", $"node --test {Coverage} --test-reporter=dot --test-reporter=tap")]
     public async Task Runs_the_tests_of_Node_with_its_own_coverage(string script, string line)

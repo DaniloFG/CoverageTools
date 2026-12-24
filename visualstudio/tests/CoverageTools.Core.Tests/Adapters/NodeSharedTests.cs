@@ -305,10 +305,15 @@ public class NodeSharedTests
     public void Finds_the_test_files_of_a_selection(bool windows)
     {
         var files = new MemoryReader(Rules(windows));
-        string[] all = ["src/a.test.js", "src/a.js", "src/deep/b.test.ts", "src/deep/c.spec.js", "src/deep/node_modules/x/d.test.js", "app/[slug]/page.test.tsx", "empty/readme.md", "..data/e.test.js"];
+        string[] all =
+        [
+            "src/a.test.js", "src/a.js", "src/deep/b.test.ts", "src/deep/c.spec.js", "src/deep/node_modules/x/d.test.js", "app/[slug]/page.test.tsx",
+            "empty/readme.md", "..data/e.test.js",
+        ];
         foreach (var file in all) files.Write(file, "");
         string[] Select(params string[] paths) => NodeShared.SelectedTestFiles(
-            files.Root, paths.Select(files.At).ToArray(), files, Settings.Default.Exclude, path => path.Contains(".test.") || path.Contains(".spec."), default).ToArray();
+            files.Root, paths.Select(files.At).ToArray(), files, Settings.Default.Exclude,
+            path => path.Contains(".test.") || path.Contains(".spec."), default).ToArray();
         string[] At(params string[] paths) => paths.Select(files.At).ToArray();
 
         Assert.Equal(At("src/a.test.js"), Select("src/a.test.js"));
@@ -351,7 +356,8 @@ public class NodeSharedTests
     {
         var files = new MemoryReader(PathRules.Posix);
         files.Write("a.test.js", "");
-        Assert.Throws<OperationCanceledException>(() => NodeShared.SelectedTestFiles(files.Root, [files.Root], files, [], _ => true, new CancellationToken(true)));
+        Assert.Throws<OperationCanceledException>(
+            () => NodeShared.SelectedTestFiles(files.Root, [files.Root], files, [], _ => true, new CancellationToken(true)));
     }
 
     [Theory]
