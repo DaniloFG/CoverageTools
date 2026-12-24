@@ -14,6 +14,9 @@ public sealed class ProcessTree : IDisposable
     // "dotnet test" leaves its own MSBuild in the environment, and whatever loads or builds a project would do it with that one.
     private static readonly string[] VariablesOfTheTestRun = ["MSBUILD", "DOTNET_HOST_PATH", "DOTNET_ROOT", "DOTNET_CLI_", "VSTEST_"];
 
+    // On a build server the tools write for its log, with the codes of colours in it, and nobody has Visual Studio open there.
+    private static readonly string[] VariablesOfTheBuildServer = ["CI", "GITHUB_ACTIONS"];
+
     private IntPtr job;
 
     private ProcessTree(IntPtr job, Process root)
@@ -62,7 +65,8 @@ public sealed class ProcessTree : IDisposable
 
         foreach (var name in start.EnvironmentVariables.Keys.Cast<string>().ToArray())
         {
-            if (VariablesOfTheTestRun.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            if (VariablesOfTheTestRun.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                || VariablesOfTheBuildServer.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
                 start.EnvironmentVariables.Remove(name);
             }
