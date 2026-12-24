@@ -108,6 +108,14 @@ public class DotnetSourceTests
     [InlineData("""""$$"""{ {{F("}}")}} } {{x:'}} """ """"")]
     [InlineData("""""$"{F("""a " { \""")}" """"")]
     [InlineData("""""$"{F($$"""{{{x}}}""")}" """"")]
+    // Holes may have more lines than their text can.
+    [InlineData("$\"{\n  F(\"{\")\n}\"")]
+    [InlineData("$\"\"\"{\n  F(\"{\")\n} \\\"\"\"")]
+    [InlineData("$@\"{x:'\n}\"")]
+    [InlineData("$\"\"\"\n  {x:'\n}\n  \"\"\"")]
+    // Without the brackets that the language asks for the rest of the condition is no format.
+    [InlineData("""$"{F($"a") ? null : "{"}" """)]
+    [InlineData("""$@"{F($"a") ? null : "{"}" """)]
     public void Holes_of_interpolated_texts_are_code_with_texts_of_its_own(string text) =>
         Assert.Equal(["A", "B", "C"], ClassesAround(text));
 
@@ -117,10 +125,14 @@ public class DotnetSourceTests
     [InlineData("""$"{F("a)}""")]
     [InlineData("""$"{F('a)}""")]
     [InlineData("""$"{x:h""")]
+    [InlineData("""$"{x:h" + y""")]
     [InlineData("""$"{ a; }""")]
     [InlineData("\"not closed")]
     [InlineData("$\"not closed")]
     [InlineData("'")]
+    [InlineData("\"\"\"not closed")]
+    [InlineData("$$\"\"\"not {{closed}} \"\"")]
+    [InlineData("$\"\"\"{F(1)")]
     public void A_text_that_is_not_closed_ends_with_its_line(string text) =>
         Assert.Equal(["A", "B"], Classes($$"""
             class A

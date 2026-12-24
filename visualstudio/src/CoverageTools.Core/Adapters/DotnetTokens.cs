@@ -284,6 +284,10 @@ internal sealed class DotnetTokens(string source)
         // Three quotes begin a raw text, but @""" a verbatim one whose first character is a quote.
         text.Quotes = quotes >= 3 && !text.IsVerbatim ? quotes : 1;
         _at += text.Quotes;
+        // A raw text can only have more lines than that of its first quotes when nothing else is on that.
+        var next = _at;
+        SkipOnLine(ref next);
+        text.IsOneLine = text.HasEscapes || (text.IsRaw && next < _source.Length && !IsLineEnd(_source[next]));
         return text;
     }
 
@@ -327,7 +331,7 @@ internal sealed class DotnetTokens(string source)
             }
             else
             {
-                SkipOne(text.IsOneLine);
+                SkipOne(text.HasEscapes);
             }
         }
         return End.Missing;
@@ -337,7 +341,7 @@ internal sealed class DotnetTokens(string source)
     private bool SkipQuotes(Text text)
     {
         // Two in a verbatim text are a quote in it. Fewer than began a raw one are quotes in it, and more than those end it too.
-        var quotes = text.IsOneLine ? 1 : CountOf('"');
+        var quotes = text.HasEscapes ? 1 : CountOf('"');
         _at += quotes;
         return text.IsRaw ? quotes >= text.Quotes : quotes % 2 == 1;
     }
@@ -429,9 +433,10 @@ internal sealed class DotnetTokens(string source)
         {
             var c = _source[_at];
             if (c == '}') return true;
-            if (text.IsOneLine && IsLineEnd(c)) return false;
-            if (c != '"') SkipOne(text.IsOneLine);
-            else if (SkipQuotes(text)) return false;
+            if (text.HasEscapes && IsLineEnd(c)) return false;
+            if (c != '"') SkipOne(text.HasEscapes);
+            // No quote can be alone here, unless this is no format: the brackets around "x ? "a" : "b"" were forgotten.
+            else if (SkipQuotes(text) && ReadContent(new Text { Quotes = 1, IsOneLine = true }) != End.Closed) return false;
         }
         return false;
     }
@@ -452,9 +457,11 @@ internal sealed class DotnetTokens(string source)
         /// <summary>How many are open in the hole.</summary>
         public int Brackets;
 
+        /// <summary>Whether it ends with its line, closed or not. A hole in it can go on for more lines.</summary>
+        public bool IsOneLine;
+
         public bool IsRaw => Quotes > 1;
 
-        /// <summary>With escapes, and without line ends.</summary>
-        public bool IsOneLine => !IsRaw && !IsVerbatim;
+        public bool HasEscapes => !IsRaw && !IsVerbatim;
     }
 }
