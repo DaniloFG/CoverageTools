@@ -31,8 +31,8 @@ public sealed class SlowTest : IDisposable
     }
 
     /// <summary>Waits until the test is running.</summary>
-    /// <returns>The id of the process that it runs in.</returns>
-    public int WaitForStart()
+    /// <returns>Every process of the run, the one that the test is in among them.</returns>
+    public IReadOnlyList<RunningProcess> WaitForStart(CoverageRuns runs)
     {
         // The dot is the last thing written.
         var written = Wait.For(
@@ -49,7 +49,10 @@ public sealed class SlowTest : IDisposable
                 }
             },
             TimeSpan.FromMinutes(3));
-        return int.Parse(written.TrimEnd('.'), CultureInfo.InvariantCulture);
+        var processes = runs.Processes;
+        foreach (var process in processes) HarnessLog.Write($"running {process}");
+        Assert.Contains(int.Parse(written.TrimEnd('.'), CultureInfo.InvariantCulture), processes.Select(process => process.Id));
+        return processes;
     }
 
     public void Dispose() => File.Delete(code);

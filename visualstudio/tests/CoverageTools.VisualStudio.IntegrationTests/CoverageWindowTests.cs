@@ -5,7 +5,7 @@ using CoverageTools.VisualStudio.IntegrationTests.Support;
 namespace CoverageTools.VisualStudio.IntegrationTests;
 
 [Collection(ExtensionCollection.Name)]
-public sealed class WindowTests(ExtensionFixture fixture) : ExtensionTest(fixture)
+public sealed class CoverageWindowTests(ExtensionFixture fixture) : ExtensionTest(fixture)
 {
     [Fact]
     public void The_filter_leaves_the_files_with_that_path_and_the_total_is_theirs() => App.Check(() =>

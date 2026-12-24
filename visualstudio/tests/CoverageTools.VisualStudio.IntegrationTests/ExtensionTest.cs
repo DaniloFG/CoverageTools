@@ -51,6 +51,16 @@ public abstract class ExtensionTest(ExtensionFixture fixture)
     protected IReadOnlyList<(int Line, Mark Mark)> MarksOf(string file, int moved = 0) =>
         Expected.Marks(file).OrderBy(line => line.Key).Select(line => (line.Key + moved, line.Value.Mark)).ToArray();
 
+    /// <summary>Visual Studio has written of no error of the extension.</summary>
+    protected void AssertNoErrors()
+    {
+        // Not just "CoverageTools", which is in the paths of the hive too.
+        string[] ours = [Ids.PackageString, "CoverageTools.VisualStudio", "CoverageTools.Core", "[Coverage Tools]"];
+        Assert.DoesNotContain(
+            App.ReadActivityLog().Errors.Select(error => error.ToString()),
+            error => ours.Any(name => error.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0));
+    }
+
     /// <summary>Opens Extensions > Coverage Tools.</summary>
     protected void OpenMenu()
     {
@@ -63,6 +73,21 @@ public abstract class ExtensionTest(ExtensionFixture fixture)
     {
         OpenMenu();
         App.FindElement(ControlType.MenuItem, command).Click();
+    }
+
+    /// <summary>Runs one project, by its tick in the dialog.</summary>
+    protected void Pick(string project)
+    {
+        var picker = new ProjectPicker(App);
+        ChooseInMenu("Run Coverage...");
+        Eventually.Equal(Shop.Projects, () => picker.Projects.Select(row => row.Project).ToArray());
+        foreach (var (name, isTicked) in picker.Projects)
+        {
+            if (isTicked != (name == project)) picker.Tick(name);
+        }
+
+        Eventually.True("the button to run", () => picker.CanRun);
+        picker.Run();
     }
 
     /// <summary>The rows with these paths, each called what its path ends with.</summary>

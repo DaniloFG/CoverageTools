@@ -32,20 +32,7 @@ public sealed class PickerTests(ExtensionFixture fixture) : ExtensionTest(fixtur
             var expected = Expected.With(ShopReports.RunWeb(Shop.Directory));
             Assert.NotEqual(Expected.Caption, expected.Caption);
 
-            Runs.Run(
-                () =>
-                {
-                    ChooseInMenu("Run Coverage...");
-                    Eventually.Equal(Shop.Projects, () => picker.Projects.Select(row => row.Project).ToArray());
-                    foreach (var (project, isTicked) in picker.Projects)
-                    {
-                        if (isTicked != (project == Shop.Web)) picker.Tick(project);
-                    }
-
-                    Eventually.True("the button to run", () => picker.CanRun);
-                    picker.Run();
-                },
-                Shop.Web);
+            Runs.Run(() => Pick(Shop.Web), Shop.Web);
 
             Eventually.Equal(expected.Total(), () => Window.Total);
             var after = Window.ReadRows();

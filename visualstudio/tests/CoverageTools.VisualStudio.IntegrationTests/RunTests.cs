@@ -12,22 +12,19 @@ public sealed class RunTests(ExtensionFixture fixture) : ExtensionTest(fixture)
     public void Stopping_ends_the_run_and_every_process_of_it_and_the_coverage_stays() => App.Check(() =>
     {
         EnsureCoverage();
-        var before = App.Processes;
-        CoverageRuns.RunOutput output;
         using (var slow = new SlowTest(Shop))
         {
-            output = Runs.Follow(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll));
-            var test = slow.WaitForStart();
-            Assert.Contains(test, ProcessesOfTheRun().Select(process => process.Id));
+            var output = Runs.Follow(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll));
+            var running = slow.WaitForStart(Runs);
 
             App.ExecuteCommand(Ids.CommandSet, CommandIds.Stop);
-            output.WaitForEnd([Shop.Orders]);
-        }
 
-        Assert.Equal([Shop.Orders], output.Started);
-        Assert.Equal([$"{Shop.Orders}: cancelled"], output.Finished);
-        Eventually.Equal([], ProcessesOfTheRun);
-        Assert.Null(Window.Notice);
+            output.WaitForEnd([Shop.Orders]);
+            Assert.Equal([Shop.Orders], output.Started);
+            Assert.Equal([$"{Shop.Orders}: cancelled"], output.Finished);
+            Eventually.Equal([], () => App.Processes.Intersect(running).ToArray());
+            Assert.Null(Window.Notice);
+        }
 
         // The window goes on as if nothing had been asked for, and so do the runs.
         Assert.Equal(Expected.Total(), Window.Total);
@@ -36,13 +33,6 @@ public sealed class RunTests(ExtensionFixture fixture) : ExtensionTest(fixture)
         Window.Filter("");
         Runs.Run(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll), [.. Shop.Projects]);
         Eventually.Equal(Expected.Total(), () => Window.Total);
-
-        // Visual Studio itself starts others meanwhile.
-        IReadOnlyList<RunningProcess> ProcessesOfTheRun() => App.Processes
-            .Where(process => before.All(other => other.Id != process.Id))
-            .Where(process => new[] { Shop.Directory, "vstest", "testhost", "datacollector", "coverage-tools-" }
-                .Any(sign => process.CommandLine.IndexOf(sign, StringComparison.OrdinalIgnoreCase) >= 0))
-            .ToArray();
     });
 
     [Fact]

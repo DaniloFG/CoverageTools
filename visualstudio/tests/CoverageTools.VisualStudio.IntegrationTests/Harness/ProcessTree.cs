@@ -34,10 +34,14 @@ public sealed class ProcessTree : IDisposable
         get
         {
             var ids = new HashSet<int>(ProcessIds);
-            using var search = new ManagementObjectSearcher("SELECT ProcessId, Name, CommandLine FROM Win32_Process");
+            using var search = new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, CommandLine FROM Win32_Process");
             using var all = search.Get();
             return all.Cast<ManagementObject>()
-                .Select(process => new RunningProcess((int)(uint)process["ProcessId"], (string)process["Name"], (string?)process["CommandLine"] ?? ""))
+                .Select(process => new RunningProcess(
+                    (int)(uint)process["ProcessId"],
+                    (int)(uint)process["ParentProcessId"],
+                    (string)process["Name"],
+                    (string?)process["CommandLine"] ?? ""))
                 .Where(process => ids.Contains(process.Id))
                 .ToArray();
         }
@@ -175,6 +179,7 @@ public sealed class ProcessTree : IDisposable
 }
 
 /// <param name="Id">What Windows knows it by.</param>
+/// <param name="ParentId">The process that started it, which may have ended.</param>
 /// <param name="Name">The name of its file.</param>
 /// <param name="CommandLine">With its arguments; empty when Windows does not say.</param>
-public sealed record RunningProcess(int Id, string Name, string CommandLine);
+public sealed record RunningProcess(int Id, int ParentId, string Name, string CommandLine);

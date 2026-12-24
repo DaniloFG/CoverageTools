@@ -11,6 +11,8 @@ public static class ShopReports
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
 
+    private static readonly string[] OrdersArguments = ["test", $"tests/{Shop.Orders}", "--collect:XPlat Code Coverage"];
+
     private static string Folder => Path.Combine(HarnessSettings.ResultsDirectory, "reports");
 
     /// <summary>Runs every project, which leaves the packages restored and the projects built.</summary>
@@ -21,7 +23,7 @@ public static class ShopReports
             Directory.Delete(Folder, recursive: true);
         }
 
-        RunOrders(solutionDirectory, Path.Combine(Folder, Shop.Orders));
+        Run(solutionDirectory, "dotnet", [.. OrdersArguments, "--results-directory", Path.Combine(Folder, Shop.Orders)]);
         Run(
             solutionDirectory,
             "dotnet",
@@ -31,13 +33,15 @@ public static class ShopReports
         RunWeb(solutionDirectory);
     }
 
-    /// <summary>Runs the tests of the orders.</summary>
+    /// <summary>Runs the tests of the orders with the report in the project, where it goes when nobody says.</summary>
     /// <param name="solutionDirectory">The folder of the solution.</param>
-    /// <param name="reportFolder">Where the report goes; null for where it goes when nobody says, which is in the project.</param>
-    public static void RunOrders(string solutionDirectory, string? reportFolder = null)
+    /// <param name="resultsDirectory">The folder that the results go to. It must not be there yet.</param>
+    /// <returns>What the report says.</returns>
+    public static Report RunOrders(string solutionDirectory, out string resultsDirectory)
     {
-        string[] results = reportFolder is null ? [] : ["--results-directory", reportFolder];
-        Run(solutionDirectory, "dotnet", ["test", $"tests/{Shop.Orders}", "--collect:XPlat Code Coverage", .. results]);
+        resultsDirectory = Path.Combine(solutionDirectory, "tests", Shop.Orders, "TestResults");
+        Run(solutionDirectory, "dotnet", OrdersArguments);
+        return Report.ReadCobertura(CoberturaIn(resultsDirectory));
     }
 
     /// <summary>Runs the tests of the web part.</summary>

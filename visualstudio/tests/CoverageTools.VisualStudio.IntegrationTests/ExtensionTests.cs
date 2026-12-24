@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.IO;
 using System.Windows.Automation;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
 using CoverageTools.VisualStudio.IntegrationTests.Support;
@@ -10,15 +12,24 @@ public sealed class ExtensionTests(ExtensionFixture fixture) : ExtensionTest(fix
     [Fact]
     public void The_package_loads_by_itself_and_without_an_error() => App.Check(() =>
     {
-        // Not just "CoverageTools", which is in the paths of the hive too.
-        string[] ours = [Ids.PackageString, "CoverageTools.VisualStudio", "CoverageTools.Core"];
-
         App.WaitForPackage(new Guid(Ids.PackageString), TimeSpan.FromMinutes(3));
 
-        Assert.DoesNotContain(
-            App.ReadActivityLog().Errors.Select(error => error.ToString()),
-            error => ours.Any(name => error.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0));
+        AssertNoErrors();
         Assert.Empty(App.Hive.ReadCompositionErrors("CoverageTools.VisualStudio"));
+    });
+
+    [Fact]
+    public void It_is_small_and_its_loading_hardly_takes_the_UI_thread() => App.Check(() =>
+    {
+        const string Loaded = "Loaded, with ";
+        App.WaitForPackage(new Guid(Ids.PackageString), TimeSpan.FromMinutes(3));
+        var entry = Assert.Single(App.ReadActivityLog().Entries, entry => entry.Source == "Coverage Tools" && entry.Description.StartsWith(Loaded));
+        var milliseconds = double.Parse(entry.Description.Substring(Loaded.Length).Split(' ')[0], CultureInfo.InvariantCulture);
+        var megabytes = new FileInfo(HarnessSettings.VsixPath).Length / 1024.0 / 1024;
+        HarnessLog.Write(FormattableString.Invariant($"measured: {milliseconds:0.0} ms on the UI thread to load, a .vsix of {megabytes:0.00} MB"));
+
+        Assert.InRange(milliseconds, 0, 50);
+        Assert.InRange(megabytes, 0, 5);
     });
 
     [Fact]

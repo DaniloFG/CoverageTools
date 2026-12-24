@@ -11,6 +11,22 @@ public sealed class CoverageRuns(VisualStudioApp app)
 
     public bool IsRunning => app.IsCommandAvailable(Ids.CommandSet, CommandIds.Stop);
 
+    /// <summary>The processes of the runs: the tools, which are told to leave their reports in a folder of the extension, and all that came from them.</summary>
+    public IReadOnlyList<RunningProcess> Processes
+    {
+        get
+        {
+            var all = app.Processes;
+            var found = all.Where(process => process.CommandLine.Contains("coverage-tools-")).ToList();
+            for (var next = 0; next < found.Count; next++)
+            {
+                found.AddRange(all.Where(process => process.ParentId == found[next].Id && !found.Contains(process)).ToArray());
+            }
+
+            return found;
+        }
+    }
+
     /// <summary>Starts a run and waits for its end, which has to be that of the projects given, and of no other.</summary>
     /// <returns>What the run wrote.</returns>
     public string Run(Action start, params string[] projects)
