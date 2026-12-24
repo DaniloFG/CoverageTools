@@ -86,6 +86,8 @@ export function coberturaCases(): ReportCase[] {
     text('branches on no line, and no class whose rate tells where', doc(
       cls('src/Calc.cs', line(1, 1, branch('50% (1/2)')), ' branch-rate="0.5"') + cls('Lib/Greeter.cs', line(2, 1)), ['/w'], ' branches-covered="3" branches-valid="4"')),
     text('branches on no line, more of one class than are looked for', unplaced(2, 219, ['0.5', '0.0045'])),
+    ...['5000001', 'Infinity'].map(total => text(`branches on no line, ${total} of them`, doc(cls('src/Calc.cs', line(1, 1), ' branch-rate="0"'), ['/w'], ` branches-covered="0" branches-valid="${total}"`))),
+    ...['5000001', '99999999999999999999'].map(total => text(`a line with ${total} branches`, doc(cls('src/Calc.cs', line(1, 1, branch(`0% (0/${total})`)))))),
     text('no class', '<coverage lines-valid="0"><packages/></coverage>'),
     text('an empty root', '<coverage/>'),
     text('another root', '<Project Sdk="Microsoft.NET.Sdk"></Project>'),

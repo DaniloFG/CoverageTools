@@ -113,12 +113,6 @@ test('several <source> roots are each tried', () => {
   expect(r.files.map(f => f.path)).toEqual(['/w/Lib/Greeter.cs']);
 });
 
-test('a file that does not exist keeps its place in the totals, and is counted in dropped', () => {
-  const r = parseCobertura(doc(
-    '<class filename="src/Calc.cs"><lines><line number="1" hits="1"/></lines></class>'
-    + '<class filename="src/Gone.cs"><lines><line number="1" hits="1"/></lines></class>'
-    + '<class filename="src/Gone.cs"><lines><line number="2" hits="1"/></lines></class>',
-  ), ctx);
 test('a file is looked for under the first hundred <source> roots, blank ones aside: a small report can name thousands of both', () => {
   const nowhere = (n: number) => Array.from({ length: n }, (_, i) => `/s${i}`);
   const greeter = '<class filename="Greeter.cs"><lines><line number="1" hits="1"/></lines></class>';
@@ -132,6 +126,12 @@ test('a file is looked for under the first hundred <source> roots, blank ones as
   expect(asked).toHaveLength(50 * (100 + 3));
 });
 
+test('a file that does not exist keeps its place in the totals, and is counted in dropped', () => {
+  const r = parseCobertura(doc(
+    '<class filename="src/Calc.cs"><lines><line number="1" hits="1"/></lines></class>'
+    + '<class filename="src/Gone.cs"><lines><line number="1" hits="1"/></lines></class>'
+    + '<class filename="src/Gone.cs"><lines><line number="2" hits="1"/></lines></class>',
+  ), ctx);
   expect(r.files.map(f => f.path)).toEqual(['/w/src/Calc.cs', '/w/src/Gone.cs']);
   expect(lines(r.files[1])).toEqual([[1, 1], [2, 1]]);
   expect(r.dropped).toBe(1);
@@ -169,4 +169,22 @@ test('branches on no line are added to the class whose branch-rate asks for them
   const branches = (xml: string) => parseCobertura(xml, ctx).files.map(f => [f.path, Array.from(f.branches)]);
   expect(branches(report(3, 5))).toEqual([['/w/Lib/Greeter.cs', [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 2, 0]], ['/w/src/Calc.cs', [0, 0, 0, 1, 0, 0, 1, 0]]]);
   expect(branches(report(9, 11))).toEqual([['/w/Lib/Greeter.cs', []], ['/w/src/Calc.cs', []]]);
+});
+
+test.each(['5000001', '99999999999999999999'])('a line with %s branches is in no report: they are not counted out one by one', total => {
+  const xml = doc(`<class filename="src/Calc.cs"><lines><line number="1" hits="1" branch="true" condition-coverage="0% (0/${total})"/></lines></class>`);
+  expect(() => parseCobertura(xml, ctx)).toThrow(new NotCoverageReportError('Not a Cobertura report: it has more branches than there can be'));
+});
+
+test('the branches of all the lines together are no more than a report can have', () => {
+  const line = (n: number, total: number) => `<line number="${n}" hits="1" branch="true" condition-coverage="0% (0/${total})"/>`;
+  expect(() => parseCobertura(doc(`<class filename="src/Calc.cs"><lines>${line(1, 4_999_999)}${line(2, 2)}</lines></class>`), ctx)).toThrow(NotCoverageReportError);
+});
+
+test.each(['5000001', 'Infinity'])('a report that says it counts %s branches is read without the ones on no line', total => {
+  const xml = doc('<class filename="src/Calc.cs" branch-rate="0"><lines><line number="1" hits="1"/></lines></class>')
+    .replace('<coverage>', `<coverage branches-covered="0" branches-valid="${total}">`);
+  const [calc] = parseCobertura(xml, ctx).files;
+  expect(lines(calc)).toEqual([[1, 1]]);
+  expect(calc.branches).toHaveLength(0);
 });

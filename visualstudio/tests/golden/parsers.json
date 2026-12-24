@@ -1429,6 +1429,62 @@
       }
     },
     {
+      "name": "branches on no line, 5000001 of them",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"0\" branches-valid=\"5000001\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "branches on no line, Infinity of them",
+      "context": "dotnet",
+      "text": "<coverage branches-covered=\"0\" branches-valid=\"Infinity\"><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\" branch-rate=\"0\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a line with 5000001 branches",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"0% (0/5000001)\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "error": { "type": "NotCoverageReportError", "message": "Not a Cobertura report: it has more branches than there can be" }
+      }
+    },
+    {
+      "name": "a line with 99999999999999999999 branches",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"0% (0/99999999999999999999)\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "error": { "type": "NotCoverageReportError", "message": "Not a Cobertura report: it has more branches than there can be" }
+      }
+    },
+    {
       "name": "no class",
       "context": "dotnet",
       "text": "<coverage lines-valid=\"0\"><packages/></coverage>",
