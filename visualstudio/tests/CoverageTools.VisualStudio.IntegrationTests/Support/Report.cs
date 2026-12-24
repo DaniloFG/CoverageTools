@@ -59,9 +59,11 @@ public sealed class Report(IReadOnlyDictionary<string, IReadOnlyList<ReportedLin
         return Of(lines);
     }
 
-    /// <summary>The files of several reports that have none in common.</summary>
-    public static Report Join(params Report[] reports) =>
-        new(reports.SelectMany(report => report.Files).ToDictionary(file => file.Key, file => file.Value, StringComparer.OrdinalIgnoreCase));
+    /// <summary>The files of all the reports. Of one that several have, what the last of them says.</summary>
+    public static Report Join(params Report[] reports) => new(reports
+        .SelectMany(report => report.Files)
+        .GroupBy(file => file.Key, file => file.Value, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(file => file.Key, file => file.Last(), StringComparer.OrdinalIgnoreCase));
 
     private static Report Of(IEnumerable<(string Path, ReportedLine Line)> records) => new(records
         .GroupBy(record => Path.GetFullPath(record.Path), record => record.Line, StringComparer.OrdinalIgnoreCase)

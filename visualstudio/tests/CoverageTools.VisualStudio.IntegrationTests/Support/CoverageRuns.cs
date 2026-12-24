@@ -17,6 +17,7 @@ public sealed class CoverageRuns(VisualStudioApp app)
     {
         var output = Follow(start);
         output.WaitForEnd(projects);
+        HarnessLog.Write($"ran: {string.Join("; ", output.Finished)}");
         Assert.Equal(projects, output.Started);
         Assert.Equal(projects.Select(project => $"{project}: ok"), output.Finished);
         return output.Text;

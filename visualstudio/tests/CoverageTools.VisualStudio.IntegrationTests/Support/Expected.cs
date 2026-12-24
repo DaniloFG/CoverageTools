@@ -7,6 +7,9 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Support;
 /// <param name="report">What the tools say of it.</param>
 public sealed class Expected(Shop shop, Report report)
 {
+    /// <summary>The same, once a project has run again and says something else.</summary>
+    public Expected With(Report changed) => new(shop, Report.Join(report, changed));
+
     /// <summary>The title of the window. It is about all the files, whatever the filter.</summary>
     public string Caption => $"Coverage - {Percent(LinesOf(""))}";
 

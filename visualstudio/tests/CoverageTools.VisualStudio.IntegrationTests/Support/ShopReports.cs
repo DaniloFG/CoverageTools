@@ -28,17 +28,29 @@ public static class ShopReports
             "run", "--project", $"tests/{Shop.Shipping}", "--",
             "--coverage", "--coverage-output-format", "cobertura", "--coverage-output", Path.Combine(Folder, Shop.Shipping, "coverage.cobertura.xml"),
             "--results-directory", Path.Combine(Folder, Shop.Shipping));
-        Directory.CreateDirectory(Path.Combine(Folder, Shop.Web));
-        Run(
-            Path.Combine(solutionDirectory, "web"),
-            "node",
-            "--test", "--experimental-test-coverage", "--test-reporter=lcov", $"--test-reporter-destination={Path.Combine(Folder, Shop.Web, "lcov.info")}");
+        RunWeb(solutionDirectory);
     }
 
-    /// <summary>Runs the tests of the orders in the way that writes its report to a folder.</summary>
-    public static void RunOrders(string solutionDirectory, string reportFolder) =>
-        Run(solutionDirectory, "dotnet", "test", $"tests/{Shop.Orders}", "--collect:XPlat Code Coverage", "--results-directory", reportFolder);
+    /// <summary>Runs the tests of the orders.</summary>
+    /// <param name="solutionDirectory">The folder of the solution.</param>
+    /// <param name="reportFolder">Where the report goes; null for where it goes when nobody says, which is in the project.</param>
+    public static void RunOrders(string solutionDirectory, string? reportFolder = null)
+    {
+        string[] results = reportFolder is null ? [] : ["--results-directory", reportFolder];
+        Run(solutionDirectory, "dotnet", ["test", $"tests/{Shop.Orders}", "--collect:XPlat Code Coverage", .. results]);
+    }
 
+    /// <summary>Runs the tests of the web part.</summary>
+    /// <returns>What its report says now.</returns>
+    public static Report RunWeb(string solutionDirectory)
+    {
+        var report = Path.Combine(Directory.CreateDirectory(Path.Combine(Folder, Shop.Web)).FullName, "lcov.info");
+        var web = Path.Combine(solutionDirectory, "web");
+        Run(web, "node", "--test", "--experimental-test-coverage", "--test-reporter=lcov", $"--test-reporter-destination={report}");
+        return Report.ReadLcov(report, web);
+    }
+
+    /// <summary>What the reports of the first run say.</summary>
     public static Report Read(string solutionDirectory) => Report.Join(
         Report.ReadCobertura(CoberturaIn(Path.Combine(Folder, Shop.Orders))),
         Report.ReadCobertura(CoberturaIn(Path.Combine(Folder, Shop.Shipping))),
