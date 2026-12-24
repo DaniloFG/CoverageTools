@@ -5,7 +5,7 @@ import nodePath from 'node:path';
 import * as vscode from 'vscode';
 import { resolveInterpreter } from '../adapters/python';
 import type { FsReader, Project } from '../adapters/types';
-import { globToRegExp, oneGlob } from '../glob';
+import { GlobSet, oneGlob } from '../glob';
 import { formatOf } from '../parsers/load';
 import { NotCoverageReportError, ReportParseError, type ParsedReport } from '../parsers/types';
 import { exec } from '../runner/exec';
@@ -15,7 +15,7 @@ import { applyReport } from '../watcher/apply';
 import { ownerOf, ownersOf, resultsRootOf, unownedKey } from '../watcher/attribution';
 import { ReportBatcher, type IngestResult } from '../watcher/batcher';
 import { ingestCoverageData } from '../watcher/coveragepy';
-import { anyOf, type FileEvent, type FileEventSource } from './fileEvents';
+import type { FileEvent, FileEventSource } from './fileEvents';
 
 /** Quiet time after the last event of a group before its report is read. */
 const WATCH_DEBOUNCE_MS = 750;
@@ -71,8 +71,8 @@ export interface ReportWatcherDeps {
 }
 
 interface Matcher {
-  globs: RegExp | undefined;
-  exclude: RegExp[];
+  globs: GlobSet;
+  exclude: GlobSet;
   excludeGlob: string | undefined;
   /** What a created folder is searched for: the last segment of each report glob, under any directory. */
   folderGlob: string | undefined;
@@ -144,11 +144,11 @@ export class ReportWatcher {
     this.clearScan();
     for (const folder of this.folders()) {
       const settings = this.deps.settingsOf(folder.uri);
-      if (!settings.watchEnabled) continue;
+      if (!settings.watchEnabled || settings.watchGlobs.length === 0) continue;
       const names = [...new Set(settings.watchGlobs.map(lastSegment))];
       this.matchers.set(folder.uri.fsPath, {
-        globs: anyOf(settings.watchGlobs),
-        exclude: settings.exclude.map(globToRegExp),
+        globs: new GlobSet(settings.watchGlobs),
+        exclude: new GlobSet(settings.exclude),
         excludeGlob: oneGlob(settings.exclude),
         folderGlob: oneGlob(names.map(n => `**/${n}`)),
       });
@@ -159,7 +159,7 @@ export class ReportWatcher {
   private onEvent(e: FileEvent): void {
     if (this.disposed) return;
     const matcher = this.matchers.get(e.folder);
-    if (matcher === undefined || matcher.globs === undefined) return;
+    if (matcher === undefined) return;
     if (matcher.globs.test(e.rel)) this.batcher.push(e.path);
     // A name without a file extension may be a folder created with reports in it (`coverage`, a TestResults run).
     else if (e.kind === 'create' && e.rel !== '' && mayBeFolder(e.name)) this.queueCreated(e);
@@ -200,7 +200,7 @@ export class ReportWatcher {
   private async scanCreatedFolder(e: FileEvent): Promise<void> {
     const { folder, path: dir } = e;
     const matcher = this.matchers.get(folder);
-    if (matcher?.globs === undefined || matcher.folderGlob === undefined) return;
+    if (matcher?.folderGlob === undefined) return;
     const now = this.deps.now?.() ?? Date.now();
     const found: string[] = [];
     try {
@@ -210,7 +210,7 @@ export class ReportWatcher {
         new vscode.RelativePattern(vscode.Uri.file(dir), matcher.folderGlob), matcher.excludeGlob ?? null, MAX_FOLDER_RESULTS);
       for (const uri of uris) {
         const relative = posixRelative(folder, uri.fsPath);
-        if (!matcher.globs.test(relative) || matcher.exclude.some(re => re.test(relative))) continue;
+        if (!matcher.globs.test(relative) || matcher.exclude.test(relative)) continue;
         const { mtime } = await vscode.workspace.fs.stat(uri);
         if (now - mtime <= RECENT_REPORT_MS && found.length < MAX_FOLDER_REPORTS) found.push(uri.fsPath);
       }

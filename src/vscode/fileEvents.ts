@@ -1,6 +1,6 @@
 import nodePath from 'node:path';
 import * as vscode from 'vscode';
-import { GLOB_FLAGS, globToRegExp } from '../glob';
+import { GlobSet } from '../glob';
 import type { Settings } from '../settings';
 
 export type FileEventKind = 'create' | 'change' | 'delete';
@@ -58,7 +58,7 @@ export interface WorkspaceFileEventsDeps {
   folders?(): readonly vscode.WorkspaceFolder[];
 }
 
-interface Folder { path: string; prefix: string; compare: string; exclude: RegExp | undefined }
+interface Folder { path: string; prefix: string; compare: string; exclude: GlobSet }
 
 const CASE_INSENSITIVE = process.platform === 'win32';
 const toPosix = nodePath.sep === '/' ? (s: string): string => s : (s: string): string => s.split(nodePath.sep).join('/');
@@ -66,11 +66,6 @@ const toPosix = nodePath.sep === '/' ? (s: string): string => s : (s: string): s
 /** Whether a forward-slash relative path has a `.git` segment. */
 export function inGitDir(rel: string): boolean {
   return rel === '.git' || rel.startsWith('.git/') || rel.includes('/.git/') || rel.endsWith('/.git');
-}
-
-/** One expression for a list of globs (each already anchored); undefined for none. */
-export function anyOf(globs: readonly string[]): RegExp | undefined {
-  return globs.length === 0 ? undefined : new RegExp(globs.map(g => globToRegExp(g).source).join('|'), GLOB_FLAGS);
 }
 
 /**
@@ -144,7 +139,7 @@ export class WorkspaceFileEvents implements FileEventSource {
       .map((f): Folder => {
         const path = f.uri.fsPath;
         const prefix = path.endsWith(nodePath.sep) ? path : path + nodePath.sep;
-        return { path, prefix, compare: CASE_INSENSITIVE ? prefix.toLowerCase() : prefix, exclude: anyOf(this.deps.settingsOf(f.uri).exclude) };
+        return { path, prefix, compare: CASE_INSENSITIVE ? prefix.toLowerCase() : prefix, exclude: new GlobSet(this.deps.settingsOf(f.uri).exclude) };
       })
       .sort((a, b) => b.prefix.length - a.prefix.length);
   }
@@ -162,7 +157,7 @@ export class WorkspaceFileEvents implements FileEventSource {
     }
     if (folder === undefined) return;
     const rel = path.length < folder.prefix.length ? '' : toPosix(path.slice(folder.prefix.length));
-    if (inGitDir(rel) || (folder.exclude !== undefined && folder.exclude.test(rel))) return;
+    if (inGitDir(rel) || folder.exclude.test(rel)) return;
     // Nested workspace folders have overlapping watchers: the same event arrives once per watcher.
     if (this.folders.length > 1 && this.folders.some(f => f !== folder && compare.startsWith(f.compare))) {
       const id = `${kind}\0${path}`;

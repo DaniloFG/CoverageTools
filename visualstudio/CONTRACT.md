@@ -178,7 +178,7 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 | `Model.cs` | frozen, written | `model.ts` | model 8 | Arrays of records instead of arrays of numbers; the summary is computed once |
 | `FileBuilder.cs` | frozen, written | `model.ts` | | |
 | `Merge.cs` | frozen, written | `merge.ts` | merge 8, not those about slices | No slices: it never runs on the UI thread |
-| `Glob.cs` | frozen, written | `glob.ts` | glob 10, not `expandBraces` and `oneGlob` | `GlobSet` is new. What only served the matcher of VS Code is not ported |
+| `Glob.cs` | frozen, written | `glob.ts` | glob 10, not `expandBraces` and `oneGlob` | What only served the matcher of VS Code is not ported |
 | `Settings.cs` | frozen, written | `settings.ts` | settings 4 | No `**/.coverage` among the default globs. Compared by value |
 | `CoverageStore.cs` | frozen; `CoverageSnapshot`, `CoveredFile`, `ProjectCoverage` written | `store.ts` | store 14, storeSummary 3 | One immutable `Snapshot()` instead of `merged`, `totals`, `totalsOf`, `summary`, `summaryOf` and `keys` |
 | `Format.cs` | frozen | `format.ts` | format 10 | The mode `other` of the golden files is `TotalCoverage` |

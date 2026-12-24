@@ -568,6 +568,7 @@
     { "name": "{{a,b},c}", "expected": ["a", "b", "c"] },
     { "name": "{a,b{1,2}{x,y},c}", "expected": ["a", "b1x", "b1y", "b2x", "b2y", "c"] },
     { "name": "p{a,b}q{", "expected": ["paq{", "pbq{"] },
+    { "name": "{a{b,c}", "expected": ["{ab", "{ac"] },
     { "name": "", "expected": [""] }
   ],
   "oneGlob": [

@@ -31,7 +31,7 @@ const ANY: ReadonlyArray<{ path: string; globs: readonly string[] }> = [
 ];
 
 const BRACES = [
-  '**/*.csproj', '**/*.{js,ts}', '{a,b/*.{x,y}}/c', '{a,b}{1,2}', 'unclosed{a,b', '{a}', '{}', 'x{,y}', '{a,b},c', 'a}b', '{{a,b},c}', '{a,b{1,2}{x,y},c}', 'p{a,b}q{', '',
+  '**/*.csproj', '**/*.{js,ts}', '{a,b/*.{x,y}}/c', '{a,b}{1,2}', 'unclosed{a,b', '{a}', '{}', 'x{,y}', '{a,b},c', 'a}b', '{{a,b},c}', '{a,b{1,2}{x,y},c}', 'p{a,b}q{', '{a{b,c}', '',
 ];
 
 const ONE: ReadonlyArray<readonly string[]> = [
