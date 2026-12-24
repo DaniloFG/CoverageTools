@@ -113,6 +113,9 @@ internal sealed class ServiceCore : IDisposable
 
     public void Stop()
     {
+        if (IsDisposed) return;
+        // Before the others: after them, it would take along a run that was asked for meanwhile.
+        _engine.CancelRuns();
         CancellationTokenSource stop;
         lock (_lock)
         {
@@ -120,7 +123,6 @@ internal sealed class ServiceCore : IDisposable
             (stop, _stop) = (_stop, new CancellationTokenSource());
         }
         Cancel(stop);
-        _engine.CancelRuns();
     }
 
     public void Clear()
