@@ -99,8 +99,7 @@ public static class ReportPaths
         if (path.Length < 2 || !IsSeparator(path[0]) || path[1] != '_') return null;
         var end = 2;
         while (end < path.Length && path[end] is >= '0' and <= '9') end++;
-        if (end == path.Length) return "";
-        return IsSeparator(path[end]) ? path.Substring(end + 1) : null;
+        return end < path.Length && IsSeparator(path[end]) ? path.Substring(end + 1) : null;
 
         static bool IsSeparator(char c) => c is '/' or '\\';
     }
