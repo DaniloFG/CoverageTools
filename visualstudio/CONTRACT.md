@@ -107,7 +107,7 @@ What there is in `CoverageTools.Core.Tests/Support/`:
 |---|---|
 | `Golden` | `Names`, `Case`, `RulesOf`, `Expected` and `Equal`, as above. `Portable` puts the names of the places (`${root}`) and `/` into results that are paths, `Named` only the names, for the command lines of plans; `Place` is the path that a name stands for. `SettingsOf` makes the settings of a case, `ToCoverage` and `Of` turn coverage from and to the form of the files |
 | `MemoryReader` | An `IFileReader` over files in memory, with the paths of either platform. `OfCase` has the files of a golden case. It counts what is read (`Read`) and searched (`Searched`) |
-| `PlanCases` | `CheckAsync(section, name)`: one case of `plans.json`, whole, against the adapter that is to plan it. `Names(section, adapters)`: the cases of a section, or of those of some adapters. `Adapters/CustomAdapterTests.cs` uses it |
+| `PlanCases` | `CheckAsync(section, name)`: one case of `plans.json`, whole, against the adapter that is to plan it. `Names(section, adapters)`: the cases of a section, or of those of some adapters |
 | `ManualClock` | An `IClock` that the test moves; `Waiting` is the number of timers, 0 at rest |
 | `MainThread.Run` | Runs a test on a thread that is a main thread to its `JoinableTaskFactory` |
 | `FakeCoverageToolsService` | An `ICoverageToolsService` whose state the test sets; `Raise`, and what was asked of it in `Calls` |
@@ -233,10 +233,10 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 | `Adapters/VitestAdapter.cs` | name frozen | `adapters/vitest.ts` | adapters/vitest 14 | |
 | `Adapters/NodeGenericAdapter.cs` | name frozen | `adapters/nodeGeneric.ts` | adapters/nodeGeneric 16 | |
 | `Adapters/PythonAdapter.cs` | name frozen | `adapters/python.ts` | adapters/python 29, not those about the interpreter selected in the Python extension | There is no such extension: the setting, then the environment of the project, then the one of the system |
-| `Adapters/CustomAdapter.cs` | name frozen, written | `adapters/custom.ts` | ported: `CustomAdapterTests.cs` | Discovery makes its projects, with `Project.ForCommand` |
+| `Adapters/CustomAdapter.cs` | name frozen | `adapters/custom.ts` | adapters/custom 5 | Discovery makes its projects, with `Project.ForCommand` |
 
 - **Tests** in `Core.Tests/Adapters/`. New files: in `Adapters/`, with the prefix `Node`, `Jest`, `Vitest`, `Python` or `Custom`.
-- **Golden**: `plans.json` `node`, `scripts`, `python` and the cases of `samples` that are not .NET; `discovery.json` `nodeTools`; `command-line.json` `shellQuote`, `splitByCost`, and `cost` of `quoteForCmd` (`NodeShared.ArgumentCost`).
+- **Golden**: `plans.json` `node`, `scripts`, `python`, `custom` and the cases of `samples` that are not .NET; `discovery.json` `nodeTools`; `command-line.json` `shellQuote`, `splitByCost`, and `cost` of `quoteForCmd` (`NodeShared.ArgumentCost`).
 - Hints are word for word those of the golden files, also where they say "output channel".
 - `Project.WorkspaceFolder` is where a search upwards stops (a lock file, a pytest configuration).
 

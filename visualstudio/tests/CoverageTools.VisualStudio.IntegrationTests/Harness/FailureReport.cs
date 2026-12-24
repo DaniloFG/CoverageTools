@@ -23,7 +23,7 @@ internal static class FailureReport
             Photo.OfScreen($"failed-{name}-screen");
             if (app.IsRunning && app.MainWindow != IntPtr.Zero)
             {
-                app.Screenshot($"failed-{name}");
+                Photo.OfWindow($"failed-{name}", app.MainWindow);
             }
 
             return [];

@@ -11,7 +11,8 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 /// </summary>
 public sealed class VisualStudioHive
 {
-    private static readonly TimeSpan InstallLimit = TimeSpan.FromMinutes(5);
+    // With the extension in place, the installer has the Visual Studio of the user read its extensions again: that is most of its time.
+    private static readonly TimeSpan InstallLimit = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan FirstStartLimit = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan RegistryLimit = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan Lingering = TimeSpan.FromSeconds(30);
@@ -62,19 +63,31 @@ public sealed class VisualStudioHive
 
         // The installer only takes a name, and appends to a file that exists.
         var log = Path.Combine(Path.GetTempPath(), $"CoverageTools-{Guid.NewGuid():N}.log");
-        var (exitCode, _) = ProcessTree.Run(
-            Instance.VsixInstallerPath,
-            CommandLine.Join("/quiet", $"/instanceIds:{Instance.InstanceId}", $"/rootSuffix:{RootSuffix}", $"/logFile:{Path.GetFileName(log)}", vsixPath),
-            InstallLimit);
-        var story = File.Exists(log) ? File.ReadAllText(log) : "(the installer wrote no log)";
-        File.WriteAllText(Path.Combine(HarnessSettings.ResultsDirectory, "VSIXInstaller.log"), story);
-        if (exitCode != 0 || FindExtension(extensionId) is not { } folder)
+        int? exitCode = null;
+        try
         {
-            throw new InvalidOperationException(
-                $"VSIXInstaller ended with {exitCode} and {extensionId} is not installed in {LocalDirectory}. Its log:{Environment.NewLine}{story}");
+            exitCode = ProcessTree.Run(
+                Instance.VsixInstallerPath,
+                CommandLine.Join("/quiet", $"/instanceIds:{Instance.InstanceId}", $"/rootSuffix:{RootSuffix}", $"/logFile:{Path.GetFileName(log)}", vsixPath),
+                InstallLimit).ExitCode;
+        }
+        catch (TimeoutException late)
+        {
+            HarnessLog.Write(late.Message);
         }
 
-        return folder;
+        var story = File.Exists(log) ? File.ReadAllText(log) : "(the installer wrote no log)";
+        File.WriteAllText(Path.Combine(HarnessSettings.ResultsDirectory, "VSIXInstaller.log"), story);
+        var folder = FindExtension(extensionId);
+        if (exitCode == 0 && folder is not null)
+        {
+            return folder;
+        }
+
+        // In the log and not in the message, which every test of the run would repeat.
+        HarnessLog.Write($"the log of the installer:{Environment.NewLine}{story}");
+        throw new InvalidOperationException(
+            $"VSIXInstaller {(exitCode is null ? "did not end" : $"ended with {exitCode}")}, and {extensionId} is {(folder is null ? "not " : "")}installed in {LocalDirectory}.");
     }
 
     /// <summary>The folder of an installed extension, by the Id of its manifest; null when it is not installed.</summary>
