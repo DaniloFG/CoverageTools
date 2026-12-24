@@ -106,7 +106,7 @@ function pathProblems(paths) {
   if (unsafe.length > 0) {
     problems.push(
       `Files with a path outside the folder of the extension, or that Windows does not take: ${some(unsafe)}. ` +
-        'In the project, give those items a Link (or VSIXSubPath) with a path inside the extension.',
+        'In the project, give those items a VSIXSubPath: the path of their folder inside the extension.',
     );
   }
   const repeated = [...Map.groupBy(paths, (path) => path.toLowerCase()).values()].filter((same) => same.length > 1);
@@ -132,8 +132,8 @@ function unwantedProblems(paths) {
   );
   return [
     symbols.length > 0 &&
-      `Debug symbols: ${some(symbols)}. Set IncludeDebugSymbolsInVSIXContainer to false in the project, and do not ` +
-        'add them as content.',
+      `Debug symbols: ${some(symbols)}. The target CompleteVsix of the project leaves them out: check that it runs, ` +
+        'after GetVsixSourceItems.',
     tests.length > 0 &&
       `Files of tests: ${some(tests)}. The project of the package must not reference test projects or packages, nor ` +
         'include their files.',
@@ -240,7 +240,7 @@ function referenceProblems(files, manifest) {
 
   const { license: License, icon: Icon, previewImage: PreviewImage } = manifest;
   for (const [name, path] of Object.entries({ License, Icon, PreviewImage })) {
-    if (path) check(`The ${name}`, path, 'Add the file to the project with IncludeInVSIX="true", at that path.');
+    if (path) check(`The ${name}`, path, 'Add the file to the project, as a VSIXSourceItem with that name.');
     else problems.push(`The manifest has no ${name}: add it to its Metadata, with a file of the package.`);
   }
 

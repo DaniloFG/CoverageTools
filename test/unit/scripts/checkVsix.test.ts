@@ -74,7 +74,7 @@ const WRONG: [string, Files, RegExp][] = [
   ['one edition only', withManifest('Id="Microsoft.VisualStudio.Community"', 'Id="Microsoft.VisualStudio.Enterprise"'), /"Microsoft\.VisualStudio\.Enterprise".*Microsoft\.VisualStudio\.Community/s],
 
   // What must stay out.
-  ['debug symbols', { ...GOOD, 'CoverageTools.Core.pdb': 'x' }, /"CoverageTools\.Core\.pdb".*IncludeDebugSymbolsInVSIXContainer/s],
+  ['debug symbols', { ...GOOD, 'CoverageTools.Core.pdb': 'x' }, /"CoverageTools\.Core\.pdb".*CompleteVsix/s],
   ['a test assembly', { ...GOOD, 'CoverageTools.Core.Tests.dll': 'x' }, /"CoverageTools\.Core\.Tests\.dll".*test/s],
   ['an integration test assembly', { ...GOOD, 'CoverageTools.VisualStudio.IntegrationTests.dll': 'x' }, /IntegrationTests\.dll".*test/s],
   ['a test framework', { ...GOOD, 'xunit.assert.dll': 'x' }, /"xunit\.assert\.dll".*test/s],
@@ -85,7 +85,7 @@ const WRONG: [string, Files, RegExp][] = [
   ['a library that is not ours', { ...GOOD, 'lib/Some.Library.dll': 'x' }, /not ours: "lib\/Some\.Library\.dll"/],
   ['an absolute path', { ...GOOD, '/etc/passwd': 'x' }, /"\/etc\/passwd".*path/s],
   ['a path with a drive', { ...GOOD, 'C:/Windows/x.txt': 'x' }, /"C:\/Windows\/x\.txt".*path/s],
-  ['a path that goes up', { ...GOOD, '../node_modules/x.txt': 'x' }, /"\.\.\/node_modules\/x\.txt".*Link/s],
+  ['a path that goes up', { ...GOOD, '../node_modules/x.txt': 'x' }, /"\.\.\/node_modules\/x\.txt".*VSIXSubPath/s],
   ['a path that goes up in the middle', { ...GOOD, 'a/../../x.txt': 'x' }, /"a\/\.\.\/\.\.\/x\.txt".*path/s],
   ['an escaped path that goes up', { ...GOOD, '%2e%2e/x.txt': 'x' }, /"\.\.\/x\.txt".*path/s],
   ['a path with backslashes', { ...GOOD, 'a\\b.txt': 'x' }, /"a\\\\b\.txt".*path/s],
