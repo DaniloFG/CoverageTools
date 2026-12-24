@@ -194,7 +194,7 @@ internal sealed class WorkspaceSettingsFile
                 continue;
             }
             if (c is ']' or '}' && comma >= 0) json[comma] = ' ';
-            comma = c == ',' && last is not ('\0' or '[' or '{' or ',' or ':') ? at : -1;
+            comma = c == ',' && last is not ('[' or '{') ? at : -1;
             last = c;
             if (c == '"') at = EndOfString(text, at);
         }
