@@ -91,6 +91,28 @@ function strictlyUnder(child: string, parent: string): boolean {
   return atOrUnder(child, parent) && !samePath(child, parent);
 }
 
+/** The directories a path is in, from the nearest one up to the root, as `cmp` gives them. */
+function* directoriesAbove(p: string): Generator<string> {
+  let from = cmp(p);
+  for (let dir = path.dirname(from); dir !== from; dir = path.dirname(dir)) {
+    yield dir;
+    from = dir;
+  }
+}
+
+/** Files by each directory they are in (as `cmp` gives it), for those below one to be told without a look at all the others. */
+function byDirectory(files: readonly string[]): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, string[]>();
+  for (const f of files) {
+    for (const dir of directoriesAbove(f)) {
+      const below = out.get(dir);
+      if (below === undefined) out.set(dir, [f]);
+      else below.push(f);
+    }
+  }
+  return out;
+}
+
 const posixRel = (dir: string, p: string): string => path.relative(dir, p).split(path.sep).join('/');
 
 /** The innermost of `folders` that contains `p` (nested workspace folders own their own subtree). */
@@ -114,10 +136,10 @@ const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediat
  * One pass's reader: each file is read (and each path checked) once, and a search for globs the
  * folder search already covered is answered from its results (the excludes of both apply).
  */
-function passReader(fs: FsReader): FsReader & { scans: Array<{ folder: string; files: readonly string[] }> } {
+function passReader(fs: FsReader): FsReader & { scans: Array<{ folder: string; files: ReadonlyMap<string, readonly string[]> }> } {
   const texts = new Map<string, Promise<string | undefined>>();
   const existing = new Map<string, Promise<boolean>>();
-  const scans: Array<{ folder: string; files: readonly string[] }> = [];
+  const scans: Array<{ folder: string; files: ReadonlyMap<string, readonly string[]> }> = [];
   return {
     scans,
     readText(p) {
@@ -135,8 +157,7 @@ function passReader(fs: FsReader): FsReader & { scans: Array<{ folder: string; f
         ? scans.filter(s => atOrUnder(dir, s.folder)).sort((a, b) => b.folder.length - a.folder.length)[0]
         : undefined;
       if (scan === undefined) return fs.find(dir, include, exclude);
-      return scan.files.filter(f => {
-        if (!strictlyUnder(f, dir)) return false;
+      return (scan.files.get(cmp(dir)) ?? []).filter(f => {
         const rel = posixRel(dir, f);
         return matchesAny(rel, include) && !matchesAny(rel, exclude);
       });
@@ -163,10 +184,15 @@ function pythonProjectDir(dir: string, folder: string, markerDirs: ReadonlySet<s
 
 /** Drops nested projects of the same ecosystem (node and python only), keeping the inner or the outer ones. */
 function applyNesting(projects: readonly Project[], mode: Settings['nestedProjects']): Project[] {
+  /** Of each ecosystem, the directories of its projects (`outer`), or those they are in (`inner`). */
+  const taken = new Map([...NESTING].map(ecosystem => {
+    const dirs = projects.filter(p => p.ecosystem === ecosystem).map(p => p.dir);
+    return [ecosystem, new Set(mode === 'inner' ? dirs.flatMap(dir => [...directoriesAbove(dir)]) : dirs.map(cmp))];
+  }));
   return projects.filter(p => {
-    if (!NESTING.has(p.ecosystem)) return true;
-    const others = projects.filter(q => q !== p && q.ecosystem === p.ecosystem);
-    return mode === 'inner' ? !others.some(q => strictlyUnder(q.dir, p.dir)) : !others.some(q => strictlyUnder(p.dir, q.dir));
+    const dirs = taken.get(p.ecosystem);
+    if (dirs === undefined) return true;
+    return mode === 'inner' ? !dirs.has(cmp(p.dir)) : ![...directoriesAbove(p.dir)].some(dir => dirs.has(dir));
   });
 }
 
@@ -178,14 +204,21 @@ function byDir(a: Project, b: Project): number {
 }
 
 /**
- * Whether `file` belongs to `project`: inside it, not inside a custom command directory, and not
- * inside a deeper project of the same ecosystem.
+ * Tells whether a file belongs to one of `projects`: inside it, not inside a custom command
+ * directory, and not inside a deeper project of the same ecosystem.
  */
-function owns(project: Project, file: string, projects: readonly Project[]): boolean {
-  if (!strictlyUnder(file, project.dir)) return false;
-  return !projects.some(
-    q => q !== project && strictlyUnder(q.dir, project.dir) && atOrUnder(file, q.dir) && (q.ecosystem === project.ecosystem || q.ecosystem === 'custom'),
-  );
+function ownership(projects: readonly Project[]): (project: Project, file: string) => boolean {
+  const ecosystems = new Map<string, Set<Ecosystem>>();
+  for (const p of projects) ecosystems.set(cmp(p.dir), (ecosystems.get(cmp(p.dir)) ?? new Set()).add(p.ecosystem));
+  return (project, file) => {
+    const own = cmp(project.dir);
+    for (const dir of directoriesAbove(file)) {
+      if (dir === own) return true;
+      const there = ecosystems.get(dir);
+      if (there?.has(project.ecosystem) || there?.has('custom')) return false;
+    }
+    return false;
+  };
 }
 
 function folderOf(project: Project): string {
@@ -311,16 +344,17 @@ export async function discover(
   }
   // Only the outermost custom directories count: an outer command runs everything inside it, a
   // nested one included (also one from a workspace folder nested inside it).
-  const allCustom = [...customsOf.values()].flat();
-  const customDirs = allCustom.filter(c => !allCustom.some(d => strictlyUnder(c.dir, d.dir))).map(c => c.dir);
-  const inCustom = (p: string) => customDirs.some(d => atOrUnder(p, d));
+  const allCustomDirs = new Set([...customsOf.values()].flat().map(c => cmp(c.dir)));
+  const customDirs = new Set([...allCustomDirs].filter(dir => ![...directoriesAbove(dir)].some(above => allCustomDirs.has(above))));
+  /** The custom directory whose command runs what is at `p`: `p` itself or one above it. */
+  const customAt = (p: string) => [cmp(p), ...directoriesAbove(p)].find(dir => customDirs.has(dir));
 
   for (const folder of folders) {
     const settings = ctx.settings.get(folder) ?? settingsOf(folder);
     const scanned = await fs.find(folder, SCAN_GLOBS, settings.exclude);
     const files = scanned.filter(f => innermostFolder(f, folders) === folder);
-    reader.scans.push({ folder, files });
-    const custom = (customsOf.get(folder) ?? []).filter(c => customDirs.some(d => samePath(d, c.dir)));
+    reader.scans.push({ folder, files: byDirectory(files) });
+    const custom = (customsOf.get(folder) ?? []).filter(c => customDirs.has(cmp(c.dir)));
 
     const found: Project[] = [];
     const markerDirs = new Set<string>();
@@ -344,7 +378,7 @@ export async function discover(
       const dir = pythonProjectDir(path.dirname(file), folder, markerDirs);
       // A test file under a custom directory only makes a project inside that directory (which the
       // command then replaces): never one outside it, which would run the file a second time.
-      const custom = customDirs.find(d => atOrUnder(file, d));
+      const custom = customAt(file);
       if (custom !== undefined && !atOrUnder(dir, custom)) continue;
       if (custom === undefined) pythonTests.push(file);
       pyTestDirs.set(cmp(dir), dir);
@@ -362,7 +396,7 @@ export async function discover(
   const projects: Project[] = [];
   const seen = new Set<string>();
   for (const { custom, found } of perFolder) {
-    const kept = found.filter(p => !inCustom(p.dir));
+    const kept = found.filter(p => customAt(p.dir) === undefined);
     for (const p of [...custom, ...kept].sort(byDir)) {
       const key = CASE_INSENSITIVE ? p.key.toLowerCase() : p.key;
       if (seen.has(key)) continue;
@@ -372,6 +406,8 @@ export async function discover(
   }
 
   const testFiles = new Map<string, string[]>();
+  const owns = ownership(projects);
+  const pythonTestsIn = byDirectory(pythonTests);
   const byId = new Map(adapters.map(a => [a.id, a]));
   for (const project of projects) {
     const adapter = byId.get(project.adapter);
@@ -380,9 +416,9 @@ export async function discover(
     const globs = CANDIDATE_GLOBS[project.ecosystem];
     if (globs === undefined) continue;
     const candidates = project.ecosystem === 'python'
-      ? pythonTests.filter(f => strictlyUnder(f, project.dir))
+      ? pythonTestsIn.get(cmp(project.dir)) ?? []
       : await findInFolder(fs, project.dir, globs, folderOf(project), excludesFor(project, settings));
-    const mine = candidates.filter(f => owns(project, f, projects));
+    const mine = candidates.filter(f => owns(project, f));
     testFiles.set(project.key, (await filterTestFiles(adapter, project, mine, fs, ctx)).sort());
   }
 
@@ -463,11 +499,12 @@ export async function refreshFile(state: DiscoveryState, file: string, fs: Refre
   const exists = fs.kindOf === undefined ? await fs.exists(file) : kind !== undefined;
   // A deleted directory that held a solution.
   if (!exists && [...state.solutions.keys()].some(sln => atOrUnder(sln, file))) return rediscover;
-  const owners = state.projects.filter(p => p.supportsPartial && owns(p, file, state.projects));
+  const owns = ownership(state.projects);
+  const owners = state.projects.filter(p => p.supportsPartial && owns(p, file));
   const byId = new Map(ctx.adapters.map(a => [a.id, a]));
 
   const isCandidate = (p: Project) => matchesAny(posixRel(p.dir, file), CANDIDATE_GLOBS[p.ecosystem] ?? []);
-  const ownedPythonTest = (f: string) => state.projects.some(p => p.ecosystem === 'python' && owns(p, f, state.projects));
+  const ownedPythonTest = (f: string) => state.projects.some(p => p.ecosystem === 'python' && owns(p, f));
   if (exists) {
     if (matchesAny(path.basename(file), ['test_*.py', '*_test.py'])) {
       if (!ownedPythonTest(file)) return rediscover; // A new Python project may start here.
@@ -495,7 +532,7 @@ export async function refreshFile(state: DiscoveryState, file: string, fs: Refre
       const candidates = matchesAny(posixRel(project.dir, file), globs)
         ? (matchesAny(posixRel(folder, file), exclude) ? [] : [file])
         : await findInFolder(fs, file, globs, folder, exclude);
-      const mine = candidates.filter(f => owns(project, f, state.projects));
+      const mine = candidates.filter(f => owns(project, f));
       added = await filterTestFiles(adapter, project, mine, fs, ctx);
     }
     // A path already known keeps its spelling; a new one is normalized, so a differently spelled

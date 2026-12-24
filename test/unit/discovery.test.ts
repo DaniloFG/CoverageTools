@@ -12,6 +12,7 @@ import { pythonAdapter } from '../../src/adapters/python';
 import type { Adapter, FsReader, Project } from '../../src/adapters/types';
 import { vitestAdapter } from '../../src/adapters/vitest';
 import { discover, refreshFile, resolveTarget, type DiscoveryState } from '../../src/discovery';
+import { matchesAny } from '../../src/glob';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings';
 import { nodeFsReader } from '../e2e/helpers';
 import { processorSeconds } from './adapters/processorTime';
@@ -631,6 +632,51 @@ test('a folder with thousands of test files that is moved in is taken over at on
   expect(next.testFiles.get(key)).toHaveLength(10_001);
   // What was known already keeps its place, and is not there twice.
   expect((await refreshFile(next, at(root, 'more'), fs)).state).toBe(next);
+}, 120_000);
+
+/** Files in memory: a disk with so many takes longer than what is measured. */
+function memoryFs(files: ReadonlyMap<string, string>): FsReader {
+  const paths = [...files.keys()].sort();
+  const dirs = new Set<string>();
+  for (const file of paths) for (let d = path.dirname(file); !dirs.has(d); d = path.dirname(d)) dirs.add(d);
+  return {
+    readText: async p => files.get(p),
+    exists: async p => files.has(p) || dirs.has(p),
+    find: async (dir, include, exclude) => {
+      const start = dir + path.sep;
+      const rel = (f: string) => f.slice(start.length).split(path.sep).join('/');
+      return paths.filter(f => f.startsWith(start) && matchesAny(rel(f), include) && !matchesAny(rel(f), exclude));
+    },
+  };
+}
+
+test.each([
+  ['python', 'pyproject.toml', '[project]\nname = "service"\n', (i: number) => `tests/test_feature${i}.py`],
+  ['jest', 'package.json', JEST('service'), (i: number) => `src/feature${i}.test.js`],
+])('hundreds of %s projects cost what their files do, not what those of all the others do', async (adapter, marker, text, testFile) => {
+  const root = path.resolve('/w');
+  const files = new Map<string, string>();
+  for (let i = 0; i < 500; i++) {
+    files.set(at(root, `packages/service${i}/${marker}`), text);
+    for (let k = 0; k < 20; k++) files.set(at(root, `packages/service${i}/${testFile(k)}`), '');
+  }
+  const fs = memoryFs(files);
+  let state: DiscoveryState | undefined;
+  expect(await processorSeconds(async () => { state = await run([root], settings(), fs); })).toBeLessThan(5);
+  expect(state?.projects.map(p => p.adapter)).toEqual(Array.from({ length: 500 }, () => adapter));
+  expect([...state!.testFiles.values()].map(tests => tests.length)).toEqual(Array.from({ length: 500 }, () => 20));
+}, 120_000);
+
+test('thousands of custom commands are sorted out at once', async () => {
+  const root = path.resolve('/w');
+  const files = new Map(['app/readme.md', 'app/py/test_a.py', 'lib/test_b.py'].map(rel => [at(root, rel), '']));
+  // All of them for the same directory, but for the first one: it is inside it.
+  const commands = Object.fromEntries([['app/py', 'make py'], ...Array.from({ length: 5_000 }, (_, i) => [`app/${i}/..`, `make ${i}`])]);
+  let state: DiscoveryState | undefined;
+  expect(await processorSeconds(async () => { state = await run([root], settings({ commands }), memoryFs(files)); })).toBeLessThan(5);
+  expect(summary(state!, root)).toEqual([['python', '.'], ['custom', 'app']]);
+  expect(state!.projects[1].meta.command).toBe('make 0');
+  expect(state!.testFiles.get(state!.projects[0].key)).toEqual([at(root, 'lib/test_b.py')]);
 }, 120_000);
 
 test('resolveTarget on a directory with nested projects also runs the tests of the enclosing project there', async () => {
