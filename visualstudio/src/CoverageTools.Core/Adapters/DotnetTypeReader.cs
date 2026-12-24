@@ -116,13 +116,13 @@ internal sealed class DotnetTypeReader
     }
 
     /// <summary>
-    /// Applies the attribute of a test to where the reading is. When the token after its section is a <c>=</c> or a comma there was no section,
-    /// but an index, a pattern or a list: <c>{ [Kind.Test] = 1 }</c>.
+    /// Applies the attribute of a test to where the reading is. What follows an attribute section is a word, another section or the <c>(</c> of
+    /// a tuple. Before any other mark there was none, but an index or a list: <c>{ [Kind.Test] = 1 }</c>.
     /// </summary>
     private void PlaceTestAttribute()
     {
         _maybeTest = false;
-        if (_tokens is { Kind: DotnetTokenKind.Mark, Mark: '=' or ',' }) return;
+        if (_tokens is { Kind: DotnetTokenKind.Mark, Mark: not ('[' or '(') }) return;
         _hasTestAttribute = true;
         if (_state.Scope.Declared.IsType) _state.Scope.Declared.IsTested = true;
     }
@@ -149,6 +149,7 @@ internal sealed class DotnetTypeReader
     private void ReadWord()
     {
         _state.CanDeclare = false;
+        _state.IsAfterSwitch = _tokens.Is("switch");
         if (_state.Brackets > 0 || _state.Angles > 0) return;
         ref var head = ref _state.Head;
         switch (head.Part)
@@ -203,7 +204,8 @@ internal sealed class DotnetTypeReader
             _state.Attribute = "";
             return;
         }
-        _state.CanDeclare = false;
+        var opensArms = mark == '{' && _state.IsAfterSwitch;
+        _state.CanDeclare = _state.IsAfterSwitch = false;
         ref var head = ref _state.Head;
         if (_state.Brackets == 0 && mark is '{' or '}' or ';')
         {
@@ -211,7 +213,7 @@ internal sealed class DotnetTypeReader
             else if (mark == ';') End();
             else _state.Scope = _state.Scope.Outer ?? _state.Scope;
             head = default;
-            _state.CanDeclare = true;
+            _state.CanDeclare = !opensArms;
             _state.Angles = 0;
         }
         else if (head.Part == Part.Name)
@@ -301,8 +303,13 @@ internal sealed class DotnetTypeReader
 
         public Head Head;
 
-        /// <summary>Whether a declaration can start here, and so a <c>[</c> opens an attribute section.</summary>
+        /// <summary>Whether a declaration can start here, and so a <c>[</c> can open an attribute section.</summary>
         public bool CanDeclare;
+
+        /// <summary>
+        /// Whether the last token is the word <c>switch</c>: a <c>{</c> opens the arms of an expression, which begin with patterns.
+        /// </summary>
+        public bool IsAfterSwitch;
 
         /// <summary>The name of the attribute that is read, "" before it; null outside an attribute section.</summary>
         public string? Attribute;

@@ -2122,6 +2122,14 @@
       "name": "an attribute in no class, and a variable that is disposed of",
       "source": ["[assembly: LongTest]", "class A { void M() { using var x = new X { }; } }"],
       "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "a class without tests that names one in brackets, and a class with a test after such brackets",
+      "source": [
+        "class A { object x = new() { [Kind.Test] = 1 }; int M(int[] x) => x switch { [Test] => 1, _ => 2 }; }",
+        "class B { int[][] x = { [Test] }; int N => new[] { 1 }[Test]; [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "B", "generic": false }]
     }
   ],
   "hasTestAttributes": [
@@ -2202,7 +2210,32 @@
     { "name": "class C { void M([Test] int x) { } }", "expected": false },
     { "name": "class C { void T() { var f = [Fact] () => 1; } }", "expected": false },
     { "name": "class C { void T() { M([Fact]); } }", "expected": false },
-    { "name": "", "expected": false }
+    { "name": "", "expected": false },
+    { "name": "class A { object x = new() { [Kind.Test] = 1 }; }", "expected": false },
+    { "name": "class A { object x = new X(1) { [Kind.Test, 1] = { 1 } }; }", "expected": false },
+    { "name": "class A { object x = new X { Y = { [Kind.Test] = 1 } }; }", "expected": false },
+    { "name": "class A { object x = new X { { [Test], 1 } }; }", "expected": false },
+    { "name": "class A { object x = new() { [Kind.Test] /* c */\n#pragma warning disable X\n= 1 }; }", "expected": false },
+    { "name": "class A { int[][] x = { [Test], [Test] }; }", "expected": false },
+    { "name": "class A { int[][] x = { [Test] }; }", "expected": false },
+    { "name": "class A { int[][] x = new int[][] { [Test] }; }", "expected": false },
+    { "name": "class A { int N => new[] { 1, 2 }[Test]; }", "expected": false },
+    { "name": "class A { int N => new[] { \"a\", \"b\" }[Test].Length; }", "expected": false },
+    { "name": "class A { void M() { N(new[] { 1, 2 }[Test]); } }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test, Fact] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] when x.Length > 1 => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] or [2] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] and [_] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] y => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test, ..] y when y.Length > 1 => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch // {\n#nullable disable\n{ [Test] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class C { [Test] (int, int) T() => (1, 2); }", "expected": true },
+    { "name": "class C { [Test][Other] void T() { } }", "expected": true },
+    { "name": "class C { [Test]\n#region X\nvoid T() { } }", "expected": true },
+    { "name": "class C { int @switch { [Test] get; } }", "expected": true },
+    { "name": "class C { void M(int x) { switch (x) { case 1: { [LongTest] void F() { } break; } } } }", "expected": true },
+    { "name": "class C { void M() { N(() => { [LongTest] void F() { } }); } }", "expected": true }
   ],
   "tree": {
     "projectDir": "tests/Calc.Tests",

@@ -229,6 +229,8 @@ function nameCharacterLength(source: string, at: number): number {
 /** The word of the directive that a line has, as `if` or `region`; '' when it has none. */
 const directiveIn = (line: string): string => /^[ \t]*#[ \t]*([a-z]+)/.exec(line)?.[1] ?? '';
 
+const CONDITIONS = new Set(['if', 'elif', 'else', 'endif']);
+
 /** An `#if` or `#elif` that is never met, whatever symbols are defined. */
 const NEVER_MET = /^#[ \t]*(?:if|elif)[ \t(]+false[ \t)]*(?:\/\/.*)?$/;
 
@@ -244,7 +246,7 @@ function leftOutEnd(source: string, from: number): number {
   return source.length;
 }
 
-/** A piece of C# code: a name, a keyword or a number (`word`), a character of punctuation (`mark`), or the word of a directive. */
+/** A piece of C# code: a name, a keyword or a number (`word`), a character of punctuation (`mark`), or the word of a condition (`directive`). */
 interface Token {
   kind: 'word' | 'mark' | 'directive';
   text: string;
@@ -266,8 +268,8 @@ const OPENING = '([{';
 const CLOSING = ')]}';
 
 /**
- * The tokens of a C# source, one at a time. Comments, strings with the code in their holes, characters
- * and the text that an `#if false` leaves out are passed over.
+ * The tokens of a C# source, one at a time. Comments, strings with the code in their holes, characters,
+ * the text that an `#if false` leaves out and the directives that are no conditions are passed over.
  */
 class CSharpTokens {
   private at = 0;
@@ -359,11 +361,12 @@ class CSharpTokens {
     return c > ' ' && c <= '~' ? { kind: 'mark', text: c, plain: true } : undefined;
   }
 
-  private directive(): Token {
+  private directive(): Token | undefined {
     const end = lineEnd(this.source, this.at);
     const line = this.source.slice(this.at, end);
+    const text = directiveIn(line);
     this.at = NEVER_MET.test(line) ? leftOutEnd(this.source, end) : end;
-    return { kind: 'directive', text: directiveIn(line), plain: true };
+    return CONDITIONS.has(text) ? { kind: 'directive', text, plain: true } : undefined;
   }
 
   /** Reads a word, without the invisible characters that can be in one; nothing when it has no others. */
@@ -420,8 +423,10 @@ interface Head {
 interface State {
   scope: Scope;
   head: Head;
-  /** A declaration can start here, and so a `[` opens an attribute section. */
+  /** A declaration can start here, and so a `[` can open an attribute section. */
   fresh: boolean;
+  /** The last token is the word `switch`: a `{` opens the arms of an expression, which begin with patterns. */
+  afterSwitch: boolean;
   /** The name of the attribute being read; undefined outside an attribute section. */
   attribute: string | undefined;
   /** How many brackets are open in the attribute section or in the head, and how many `<` outside them. */
@@ -459,19 +464,23 @@ class CSharpReader {
   /** Where each `#if` that is open was: its branches all start there, and what follows them goes on from the last one. */
   private readonly conditions: State[] = [];
   private state: State = {
-    scope: { outer: undefined, name: '', type: undefined }, head: newHead(), fresh: true, attribute: undefined, brackets: 0, angles: 0,
+    scope: { outer: undefined, name: '', type: undefined }, head: newHead(), fresh: true, afterSwitch: false, attribute: undefined, brackets: 0, angles: 0,
   };
-  /** A test attribute was read, in a type or not. */
+  /** A test attribute was read, and not yet what tells that it is one. */
+  private maybeTest = false;
+  /** A test attribute is applied, in a type or not. */
   hasTestAttribute = false;
 
   constructor(source: string) {
     const tokens = new CSharpTokens(source);
     for (let token = tokens.next(); token !== undefined; token = tokens.next()) {
+      if (this.maybeTest && this.state.attribute === undefined) this.placeTestAttribute(token);
       if (token.kind === 'directive') this.directive(token.text);
       else if (this.state.attribute !== undefined) this.inAttributes(token, this.state.attribute);
       else if (token.kind === 'word') this.word(token);
       else this.mark(token.text);
     }
+    if (this.maybeTest) this.placeTestAttribute(undefined);
   }
 
   /** The classes whose tests run, in order of appearance, each name once. */
@@ -501,13 +510,18 @@ class CSharpReader {
       return;
     }
     const ends = text === ']' && state.brackets === 0;
-    if (ends || text === ',') this.applied(attribute);
+    if (ends || text === ',') this.maybeTest ||= this.isTestAttribute(attribute);
     if (ends) state.attribute = undefined;
     else this.bracket(text);
   }
 
-  private applied(attribute: string): void {
-    if (!this.isTestAttribute(attribute)) return;
+  /**
+   * Applies a test attribute to where the reading is. What follows an attribute section is a word, another
+   * section or the `(` of a tuple. Before any other mark there was none, but an index or a list: `{ [Kind.Test] = 1 }`.
+   */
+  private placeTestAttribute(next: Token | undefined): void {
+    this.maybeTest = false;
+    if (next?.kind === 'mark' && next.text !== '[' && next.text !== '(') return;
     this.hasTestAttribute = true;
     if (this.state.scope.type !== undefined) this.state.scope.type.tested = true;
   }
@@ -530,6 +544,7 @@ class CSharpReader {
     const { head } = state;
     const keyword = plain ? text : '';
     state.fresh = false;
+    state.afterSwitch = keyword === 'switch';
     if (state.brackets > 0 || state.angles > 0) return;
     if (head.part === 'start') {
       if (keyword === 'abstract') head.abstract = true;
@@ -561,8 +576,9 @@ class CSharpReader {
       state.attribute = '';
       return;
     }
-    state.fresh = false;
-    if (state.brackets === 0 && (mark === '{' || mark === '}' || mark === ';')) this.boundary(mark);
+    const opensArms = mark === '{' && state.afterSwitch;
+    state.fresh = state.afterSwitch = false;
+    if (state.brackets === 0 && (mark === '{' || mark === '}' || mark === ';')) this.boundary(mark, !opensArms);
     else if (head.part === 'name') {
       if (mark !== '.' || head.keyword !== 'namespace') state.head = newHead(); // the word was no keyword, or a constraint
     } else if (head.part !== 'start') this.inHead(mark);
@@ -581,14 +597,14 @@ class CSharpReader {
     this.bracket(mark);
   }
 
-  /** A `{`, a `}` or a `;`: what was read ends, and another declaration can start. */
-  private boundary(mark: string): void {
+  /** A `{`, a `}` or a `;`: what was read ends, and another declaration can start if it is `fresh`. */
+  private boundary(mark: string, fresh: boolean): void {
     const { state } = this;
     if (mark === '{') state.scope = this.opened();
     else if (mark === '}') state.scope = state.scope.outer ?? state.scope;
     else this.ended();
     state.head = newHead();
-    state.fresh = true;
+    state.fresh = fresh;
     state.angles = 0;
   }
 
