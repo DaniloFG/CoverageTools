@@ -1,0 +1,103 @@
+using System.ComponentModel.Composition;
+using System.ComponentModel.Composition.Hosting;
+using CoverageTools.Core;
+using CoverageTools.Core.Runner;
+using CoverageTools.VisualStudio.Services;
+using CoverageTools.VisualStudio.Tests.Support;
+using Microsoft.VisualStudio.Sdk.TestFramework;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
+
+namespace CoverageTools.VisualStudio.Tests.Package;
+
+[Collection(VisualStudioCollection.Name)]
+public class CoverageToolsServiceTests
+{
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    public CoverageToolsServiceTests(GlobalServiceProvider services)
+    {
+        services.Reset();
+        FakeBuildContext.AddTo(services);
+    }
+
+    [Fact]
+    public void The_package_and_the_other_parts_get_the_same_one_and_the_picker_only_when_it_is_used()
+    {
+        using var container = new CompositionContainer(new TypeCatalog(typeof(CoverageToolsService), typeof(Picker), typeof(Threads)));
+
+        var service = container.GetExportedValue<CoverageToolsService>();
+
+        Assert.Same(service, container.GetExportedValue<ICoverageToolsService>());
+    }
+
+    [Fact]
+    public async Task Is_there_and_does_nothing_before_the_package_is_loaded()
+    {
+        var service = Service();
+        var changes = 0;
+        service.Changed += (_, _) => changes++;
+
+        Assert.Same(CoverageSnapshot.Empty, service.Coverage);
+        Assert.Same(DiscoveryStatus.None, service.Discovery);
+        Assert.Empty(service.Folders);
+        Assert.Empty(service.Notices);
+        Assert.False(service.IsRunning);
+        Assert.False(service.IsRunnable(Path.GetTempPath()));
+        Assert.Null(service.Place);
+
+        await Task.WhenAll(
+            service.RunAllAsync(), service.ChooseProjectsAsync(), service.RunPathsAsync([Path.GetTempPath()]), service.ShowWindowAsync(),
+            service.ShowOutputAsync(), service.OpenFileAsync(Path.Combine(Path.GetTempPath(), "a.cs"), 1)).WithTimeout(Limit);
+        service.Stop();
+        service.Clear();
+        service.ToggleMarks();
+        service.Dismiss(new Notice(NoticeSeverity.Error, "Not there."));
+        service.Dispose();
+        service.Dispose();
+
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        Assert.Empty(service.Notices);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public async Task What_prevents_the_start_or_what_was_asked_for_is_a_notice()
+    {
+        // Of this Visual Studio, almost everything is missing.
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var package = new CoverageToolsPackage();
+        using var service = Service();
+
+        await service.StartAsync(package, CancellationToken.None).WithTimeout(Limit);
+        var start = Assert.Single(service.Notices);
+        Assert.StartsWith("Could not start Coverage Tools: ", start.Text);
+        Assert.Equal((NoticeSeverity.Error, true), (start.Severity, start.ShowOutput));
+
+        service.Dismiss(start);
+        await service.ShowOutputAsync().WithTimeout(Limit);
+        Assert.Equal("Could not open the output: Visual Studio did not give IVsOutputWindow.", Assert.Single(service.Notices).Text);
+
+        service.Dismiss(service.Notices[0]);
+        var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "a.cs");
+        await service.OpenFileAsync(missing, 3).WithTimeout(Limit);
+        Assert.Equal($"Could not open the file: {missing} is not there any more.", Assert.Single(service.Notices).Text);
+    }
+
+    private static CoverageToolsService Service() =>
+        new(ThreadHelper.JoinableTaskContext, new Lazy<IProjectPicker>(() => throw new NotSupportedException("It was not to be used.")));
+
+    [Export(typeof(IProjectPicker))]
+    private sealed class Picker : IProjectPicker
+    {
+        public Picker() => throw new NotSupportedException("It was made before it was used.");
+
+        public ProjectChoice? Choose(ProjectPickerRequest request) => null;
+    }
+
+    private sealed class Threads
+    {
+        [Export]
+        public JoinableTaskContext Context => ThreadHelper.JoinableTaskContext;
+    }
+}
