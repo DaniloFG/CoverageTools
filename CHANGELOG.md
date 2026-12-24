@@ -89,6 +89,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - On Windows, a report that names its files without a drive, as `/src/a.cs`, shows
   its coverage also when the project is on another drive than VS Code.
 
+### Security
+
+- On Windows, a coverage report can no longer make VS Code connect to a server of
+  its choice, by naming a file such as `\\server\share\a.cs`. Such files are
+  looked for only on a server where the report itself or a workspace folder is.
+
 ## [0.1.2] - 2026-12-23
 
 ### Added

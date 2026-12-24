@@ -101,6 +101,14 @@ function readReport(reportPath: string): string {
   }
 }
 
+/** The server of a normalized `\\server\share\…`; undefined for a path on a drive, and for every POSIX path. */
+function serverOf(p: string): string | undefined {
+  if (!p.startsWith('\\\\')) return undefined;
+  const parts = p.toLowerCase().split('\\');
+  // It comes later in the long form, `\\?\UNC\server\share`, which also has the drives and the devices: `\\?\C:\w`, `\\.\pipe\name`.
+  return parts[2] === '?' || parts[2] === '.' ? parts.slice(2, 5).join('\\') : parts[2];
+}
+
 /**
  * Reads and parses a coverage report synchronously (it runs in the worker thread).
  * Throws ReportParseError for empty, truncated or vanished reports (worth retrying), NotCoverageReportError
@@ -117,10 +125,17 @@ export function loadReport(reportPath: string, roots: readonly string[]): Parsed
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   if (skipSpace(text, 0) === text.length) throw new ReportParseError(`The report is empty: ${reportPath}`);
 
+  const reportDir = nodePath.dirname(reportPath);
+  // On Windows, to ask a server for a file is to tell it who is asking, and a report can name any server (or device):
+  // only one where the report itself or a root is will do.
+  const servers = new Set([reportDir, ...roots].map(p => serverOf(nodePath.normalize(p))));
   const ctx: ParseContext = {
-    reportDir: nodePath.dirname(reportPath),
+    reportDir,
     roots,
-    fileExists: p => statSync(p, { throwIfNoEntry: false })?.isFile() ?? false,
+    fileExists: p => {
+      const server = serverOf(p);
+      return (server === undefined || servers.has(server)) && (statSync(p, { throwIfNoEntry: false })?.isFile() ?? false);
+    },
   };
   switch (format) {
     case 'istanbul':
