@@ -108,6 +108,22 @@ public class CoverageControlTests(ITestOutputHelper output)
     }
 
     [WpfFact]
+    public async Task A_list_that_was_at_its_end_has_no_scroll_bar_once_there_is_room_for_every_row()
+    {
+        using var scene = await WindowScene.OpenAsync(WindowScene.Few, height: 150);
+        await scene.ActivateAsync();
+        await scene.PressAsync(Key.End);
+        Assert.DoesNotContain("src", scene.RowsInSight);
+        Assert.Equal(Visibility.Visible, scene.List.Viewer.ComputedVerticalScrollBarVisibility);
+
+        scene.Window.Height = 500;
+        await scene.SettleAsync();
+
+        Assert.Equal(9, scene.RowsInSight.Count);
+        Assert.Equal(Visibility.Collapsed, scene.List.Viewer.ComputedVerticalScrollBarVisibility);
+    }
+
+    [WpfFact]
     public async Task The_headings_sort_the_list_and_tell_how_it_is_sorted()
     {
         using var scene = await WindowScene.OpenAsync(WindowScene.Few);
