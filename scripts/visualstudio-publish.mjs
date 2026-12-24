@@ -46,7 +46,10 @@ function advice(error) {
  * @returns {{ result: 'published' | 'exists' | 'failed', message: string }}
  */
 export function readResult(status, output, version) {
-  if (status === 0) return { result: 'published', message: `Published version ${version} to the Marketplace.` };
+  // The tool says VsixPub0038 once the Marketplace has the package. A crash while it closes does not undo that.
+  if (status === 0 || /^VSSDK: information VsixPub0038 :/m.test(output)) {
+    return { result: 'published', message: `Published version ${version} to the Marketplace.` };
+  }
 
   const lines = output.split(/\r?\n/).filter((line) => line.trim() !== '');
   const errors = lines.map((line) => /^VSSDK: error VsixPub(\d+) : (.*)$/.exec(line)).filter((error) => error !== null);
@@ -112,7 +115,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   try {
     main();
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.log(annotation('error', error instanceof Error ? error.message : String(error)));
     process.exitCode = 1;
   }
 }

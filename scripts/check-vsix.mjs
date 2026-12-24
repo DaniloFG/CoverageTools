@@ -1,17 +1,20 @@
 // Checks the package of the Visual Studio extension before it is published.
 //
-//   node scripts/check-vsix.mjs <package.vsix> <version>
+//   node scripts/check-vsix.mjs <package.vsix> [version]
+//
+// Without a version, it expects the one of the manifest in the repository.
 //
 // Prints every problem it finds, each with what to do about it, and fails when there is one. It looks for what the
 // build lets through: a package without its .pkgdef (it installs and never loads), without part of c8 (Node
 // projects fail), or with assemblies that Visual Studio already has (the second copy can win).
 
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { annotation } from './visualstudio-actions.mjs';
 import { readManifest } from './visualstudio-manifest.mjs';
 import { missingModules } from './visualstudio-modules.mjs';
+import { MANIFEST as SOURCE_MANIFEST } from './visualstudio-version.mjs';
 import { readZip } from './visualstudio-zip.mjs';
 
 /** The budget of the design: what everyone downloads and Visual Studio unpacks. */
@@ -23,7 +26,7 @@ const VISUAL_STUDIO = '[17.0,19.0)'; // 2022 and 2026
 const ARCHITECTURES = ['amd64', 'arm64'];
 const MANIFEST = 'extension.vsixmanifest';
 
-const C8 = /(^|\/)c8\/bin\/c8\.js$/;
+const C8 = 'node_modules/c8/bin/c8.js'; // where the extension looks for it: PackageFiles.cs
 // The extension runs c8 with --reporter=json, and c8 puts the path of the reporter together at run time.
 const C8_REPORTER = 'istanbul-reports/lib/json/index.js';
 
@@ -106,7 +109,7 @@ function pathProblems(paths) {
   if (unsafe.length > 0) {
     problems.push(
       `Files with a path outside the folder of the extension, or that Windows does not take: ${some(unsafe)}. ` +
-        'In the project, give those items a Link (or VSIXSubPath) with a path inside the extension.',
+        'In the project, give those items a VSIXSubPath: the path of their folder inside the extension.',
     );
   }
   const repeated = [...Map.groupBy(paths, (path) => path.toLowerCase()).values()].filter((same) => same.length > 1);
@@ -132,8 +135,8 @@ function unwantedProblems(paths) {
   );
   return [
     symbols.length > 0 &&
-      `Debug symbols: ${some(symbols)}. Set IncludeDebugSymbolsInVSIXContainer to false in the project, and do not ` +
-        'add them as content.',
+      `Debug symbols: ${some(symbols)}. The target CompleteVsix of the project leaves them out: check that it runs, ` +
+        'after GetVsixSourceItems.',
     tests.length > 0 &&
       `Files of tests: ${some(tests)}. The project of the package must not reference test projects or packages, nor ` +
         'include their files.',
@@ -240,7 +243,7 @@ function referenceProblems(files, manifest) {
 
   const { license: License, icon: Icon, previewImage: PreviewImage } = manifest;
   for (const [name, path] of Object.entries({ License, Icon, PreviewImage })) {
-    if (path) check(`The ${name}`, path, 'Add the file to the project with IncludeInVSIX="true", at that path.');
+    if (path) check(`The ${name}`, path, 'Add the file to the project, as a VSIXSourceItem with that name.');
     else problems.push(`The manifest has no ${name}: add it to its Metadata, with a file of the package.`);
   }
 
@@ -262,19 +265,16 @@ function referenceProblems(files, manifest) {
 }
 
 function c8Problems(files) {
-  const executables = [...files.keys()].filter((path) => C8.test(path));
-  if (executables.length === 0) {
+  if (!files.has(C8)) {
     return [
-      'c8 is missing (no c8/bin/c8.js), and Node projects without a coverage tool of their own need it. Include ' +
-        'node_modules/c8 and the packages it depends on.',
+      `c8 is missing: the extension runs ${C8} for Node projects without a coverage tool of their own. Include ` +
+        'node_modules/c8 and the packages it depends on, at the same paths.',
     ];
   }
-  const missing = executables.flatMap((path) =>
-    missingModules(files, [
-      [path, `./${basename(path)}`],
-      [path, C8_REPORTER],
-    ]),
-  );
+  const missing = missingModules(files, [
+    [C8, `./${basename(C8)}`],
+    [C8, C8_REPORTER],
+  ]);
   if (missing.length === 0) return [];
   return [
     `c8 would not start, because the package does not have all it loads: ${some(missing, String)}. ` +
@@ -282,23 +282,31 @@ function c8Problems(files) {
   ];
 }
 
+/** An annotation of the run in GitHub Actions. */
+function report(problem) {
+  if (process.env.GITHUB_ACTIONS === 'true') console.log(annotation('error', problem));
+  else console.error(problem);
+}
+
 function main() {
-  const [file, version, ...rest] = process.argv.slice(2);
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const ours = () => readManifest(readFileSync(join(root, SOURCE_MANIFEST), 'utf8')).version;
+  const [file, version = ours(), ...rest] = process.argv.slice(2);
   if (file === undefined || !/^\d+\.\d+\.\d+$/.test(version ?? '') || rest.length > 0) {
-    throw new Error('Usage: node scripts/check-vsix.mjs <package.vsix> <version x.y.z>');
+    throw new Error('Usage: node scripts/check-vsix.mjs <package.vsix> [version x.y.z]');
+  }
+  if (!existsSync(file)) {
+    const where = "in the project's output folder, or where -p:TargetVsixContainer=<file> says";
+    throw new Error(`There is no ${file}. The build makes the package only on Windows, ${where}.`);
   }
   const { size } = statSync(file);
   if (size > 20 * MAX_PACKAGE_BYTES) {
     throw new Error(`${file} has ${count(size)} bytes: it is not the package (limit ${count(MAX_PACKAGE_BYTES)}).`);
   }
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const { publisher } = JSON.parse(readFileSync(join(root, 'visualstudio/publishManifest.json'), 'utf8'));
   const vsix = readFileSync(file);
   const problems = checkVsix(vsix, { version, publisher });
-  for (const problem of problems) {
-    if (process.env.GITHUB_ACTIONS === 'true') console.log(annotation('error', problem));
-    else console.error(`- ${problem}`);
-  }
+  problems.forEach((problem) => report(problem));
   if (problems.length > 0) {
     process.exitCode = 1;
     return;
@@ -312,7 +320,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   try {
     main();
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    report(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }
 }

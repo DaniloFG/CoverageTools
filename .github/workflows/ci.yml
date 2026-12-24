@@ -101,6 +101,41 @@ jobs:
       - run: node scripts/setup-samples.mjs
       - run: npm run test:e2e
 
+  # The extension for Visual Studio, in C#. visualstudio.yml tests it in Visual Studio itself.
+  visual-studio:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      # Every "dotnet test" below leaves out what waits for another part. This line goes away with Phase.cs.
+      VSTestTestCaseFilter: Phase!=Integration
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # The tests run on both.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: npm ci
+      - run: node scripts/setup-samples.mjs
+      - run: dotnet test visualstudio/tests/CoverageTools.Core.Tests -c Release
+      # What needs Visual Studio's assemblies only runs on Windows, where its build makes the .vsix too.
+      - if: runner.os == 'Windows'
+        run: dotnet test visualstudio/tests/CoverageTools.VisualStudio.Tests -c Release
+      - if: runner.os == 'Windows'
+        run: node scripts/check-vsix.mjs visualstudio/src/CoverageTools.VisualStudio/bin/Release/net472/CoverageTools.VisualStudio.vsix
+
   # The .vsix as a release builds it (release/coverage-tools-<version>.vsix), kept as an artifact.
   package:
     runs-on: ubuntu-latest

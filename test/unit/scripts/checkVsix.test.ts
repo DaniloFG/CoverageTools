@@ -1,117 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { MAX_PACKAGE_BYTES, checkVsix } from '../../../scripts/check-vsix.mjs';
+import { copyC8 } from '../../../scripts/visualstudio-c8.mjs';
+import { readManifest } from '../../../scripts/visualstudio-manifest.mjs';
+import { MANIFEST as MANIFEST_FILE } from '../../../scripts/visualstudio-version.mjs';
+import { GOOD, MANIFEST, filesOf, pack, target, type Files } from './vsix';
 import { zip } from './zip';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const EXPECTED = { version: '0.1.2', publisher: 'DaniloFG' };
 
-type Files = Record<string, string | Buffer>;
-
-const target = (architecture: string, range = '[17.0,19.0)') =>
-  `<InstallationTarget Id="Microsoft.VisualStudio.Community" Version="${range}"><ProductArchitecture>${architecture}</ProductArchitecture></InstallationTarget>`;
-
-const MANIFEST = `<?xml version="1.0" encoding="utf-8"?>
-<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
-  <Metadata>
-    <Identity Id="DaniloFG.CoverageTools.VisualStudio" Version="0.1.2" Language="en-US" Publisher="DaniloFG" />
-    <DisplayName>Coverage Tools</DisplayName>
-    <Description>Test coverage.</Description>
-    <License>LICENSE</License>
-    <Icon>images\\icon.png</Icon>
-    <PreviewImage>images\\preview.png</PreviewImage>
-  </Metadata>
-  <Installation>${target('amd64')}${target('arm64')}</Installation>
-  <Assets>
-    <Asset Type="Microsoft.VisualStudio.VsPackage" Path="CoverageTools.VisualStudio.pkgdef" />
-    <Asset Type="Microsoft.VisualStudio.MefComponent" Path="CoverageTools.VisualStudio.dll" />
-  </Assets>
-</PackageManifest>`;
-
-/** The parts of c8's tree that load each other in every way the real one does. */
-const C8: Files = {
-  'node_modules/c8/package.json': JSON.stringify({
-    name: 'c8',
-    bin: { c8: './bin/c8.js' },
-    main: './index.js',
-    dependencies: { yargs: '1', '@bcoe/v8-coverage': '1', 'istanbul-reports': '1', 'v8-to-istanbul': '1' },
-    peerDependencies: { 'monocart-coverage-reports': '2' },
-  }),
-  'node_modules/c8/bin/c8.js': "#!/usr/bin/env node\nconst fs = require('fs')\nconst { buildYargs } = require('../lib/parse-args')\n",
-  'node_modules/c8/lib/parse-args.js':
-    "const Yargs = require('yargs/yargs')\nconst { applyExtends } = require('yargs/helpers')\nconst { outputReport } = require('./commands')\n",
-  'node_modules/c8/lib/commands/index.js': "const Report = require('../report')\n",
-  'node_modules/c8/lib/report.js':
-    "const { mergeProcessCovs } = require('@bcoe/v8-coverage')\nconst reports = require('istanbul-reports')\n" +
-    "const v8toIstanbul = require('v8-to-istanbul')\nconst { pathToFileURL } = require('node:url')\n" +
-    "const text = 'Converted from ' + from + ' to ' + to\n" +
-    "async function other () { const MCR = require('monocart-coverage-reports'); await import('v8-to-istanbul') }\n",
-  'node_modules/@bcoe/v8-coverage/package.json': JSON.stringify({ name: '@bcoe/v8-coverage', main: 'dist/lib/index' }),
-  'node_modules/@bcoe/v8-coverage/dist/lib/index.js': "const data = require('./data')\n",
-  'node_modules/@bcoe/v8-coverage/dist/lib/data.json': '{}',
-  'node_modules/istanbul-reports/package.json': JSON.stringify({ name: 'istanbul-reports' }),
-  'node_modules/istanbul-reports/index.js': "const path = require('path')\nCons = require(path.join(__dirname, 'lib', name))\n",
-  'node_modules/istanbul-reports/lib/json/index.js': "'use strict'\nconst { ReportBase } = require('istanbul-lib-report')\n",
-  'node_modules/istanbul-lib-report/package.json': JSON.stringify({ name: 'istanbul-lib-report', main: './index.js' }),
-  'node_modules/istanbul-lib-report/index.js': 'module.exports = {}\n',
-  // A package with both kinds of module: the small package.json of each folder says which one its files are.
-  'node_modules/v8-to-istanbul/package.json': JSON.stringify({
-    name: 'v8-to-istanbul',
-    type: 'module',
-    exports: { '.': { import: './dist/esm/index.js', require: './dist/commonjs/index.js' } },
-    dependencies: { 'convert-source-map': '2', '@types/x': '1' },
-  }),
-  'node_modules/v8-to-istanbul/dist/esm/index.js': "import convertSourceMap from 'convert-source-map'\n",
-  'node_modules/v8-to-istanbul/dist/commonjs/package.json': '{ "type": "commonjs" }',
-  'node_modules/v8-to-istanbul/dist/commonjs/index.js': "const convertSourceMap = require('convert-source-map')\n",
-  'node_modules/v8-to-istanbul/node_modules/convert-source-map/package.json': JSON.stringify({ name: 'convert-source-map' }),
-  'node_modules/v8-to-istanbul/node_modules/convert-source-map/index.js': 'module.exports = {}\n',
-  'node_modules/yargs/package.json': JSON.stringify({
-    name: 'yargs',
-    type: 'module',
-    exports: {
-      './package.json': './package.json',
-      '.': [{ import: './index.mjs', require: './index.cjs' }, './index.cjs'],
-      './helpers': { import: './helpers/helpers.mjs', require: './helpers/index.js' },
-      './yargs': [{ import: './yargs.mjs', require: './yargs' }, './yargs'],
-    },
-    dependencies: { 'yargs-parser': '1' },
-  }),
-  'node_modules/yargs/yargs': "module.exports = require('./index.cjs')\n",
-  'node_modules/yargs/yargs.mjs': "import esmPlatformShim from './lib/esm.mjs'\nexport default esmPlatformShim\n",
-  'node_modules/yargs/index.cjs': "const parser = require('yargs-parser')\n",
-  'node_modules/yargs/helpers/package.json': '{ "type": "commonjs" }',
-  'node_modules/yargs/helpers/index.js': "const { applyExtends } = require('../index.cjs')\n",
-  'node_modules/yargs-parser/package.json': JSON.stringify({
-    name: 'yargs-parser',
-    exports: { '.': [{ import: './index.js', require: { types: './index.d.ts', default: './build/index.cjs' } }] },
-  }),
-  'node_modules/yargs-parser/build/index.cjs': 'module.exports = {}\n',
-};
-
-const GOOD: Files = {
-  'extension.vsixmanifest': MANIFEST,
-  'manifest.json': '{"id":"DaniloFG.CoverageTools.VisualStudio","version":"0.1.2"}',
-  'catalog.json': '{}',
-  '[Content_Types].xml': '<Types />',
-  'CoverageTools.VisualStudio.dll': 'MZ',
-  'CoverageTools.Core.dll': 'MZ',
-  'fr/CoverageTools.VisualStudio.resources.dll': 'MZ',
-  'CoverageTools.VisualStudio.pkgdef': '[$RootKey$\\Packages\\{0}]',
-  LICENSE: 'MIT License',
-  'images/icon.png': 'PNG',
-  'images/preview.png': 'PNG',
-  ...C8,
-};
-
-const pack = (files: Files) => zip(Object.entries(files).map(([name, data]) => ({ name, data })));
 const problems = (files: Files, expected = EXPECTED) => checkVsix(pack(files), expected);
 /** The good package without the files whose path matches. */
 const without = (pattern: RegExp): Files => Object.fromEntries(Object.entries(GOOD).filter(([name]) => !pattern.test(name)));
+const moved = (from: RegExp, to: string): Files => Object.fromEntries(Object.entries(GOOD).map(([name, data]) => [name.replace(from, to), data]));
 const withManifest = (from: string | RegExp, to: string): Files => ({ ...GOOD, 'extension.vsixmanifest': MANIFEST.replace(from, to) });
 
 test('a right package has no problem', () => {
@@ -171,7 +77,7 @@ const WRONG: [string, Files, RegExp][] = [
   ['one edition only', withManifest('Id="Microsoft.VisualStudio.Community"', 'Id="Microsoft.VisualStudio.Enterprise"'), /"Microsoft\.VisualStudio\.Enterprise".*Microsoft\.VisualStudio\.Community/s],
 
   // What must stay out.
-  ['debug symbols', { ...GOOD, 'CoverageTools.Core.pdb': 'x' }, /"CoverageTools\.Core\.pdb".*IncludeDebugSymbolsInVSIXContainer/s],
+  ['debug symbols', { ...GOOD, 'CoverageTools.Core.pdb': 'x' }, /"CoverageTools\.Core\.pdb".*CompleteVsix/s],
   ['a test assembly', { ...GOOD, 'CoverageTools.Core.Tests.dll': 'x' }, /"CoverageTools\.Core\.Tests\.dll".*test/s],
   ['an integration test assembly', { ...GOOD, 'CoverageTools.VisualStudio.IntegrationTests.dll': 'x' }, /IntegrationTests\.dll".*test/s],
   ['a test framework', { ...GOOD, 'xunit.assert.dll': 'x' }, /"xunit\.assert\.dll".*test/s],
@@ -182,7 +88,7 @@ const WRONG: [string, Files, RegExp][] = [
   ['a library that is not ours', { ...GOOD, 'lib/Some.Library.dll': 'x' }, /not ours: "lib\/Some\.Library\.dll"/],
   ['an absolute path', { ...GOOD, '/etc/passwd': 'x' }, /"\/etc\/passwd".*path/s],
   ['a path with a drive', { ...GOOD, 'C:/Windows/x.txt': 'x' }, /"C:\/Windows\/x\.txt".*path/s],
-  ['a path that goes up', { ...GOOD, '../node_modules/x.txt': 'x' }, /"\.\.\/node_modules\/x\.txt".*Link/s],
+  ['a path that goes up', { ...GOOD, '../node_modules/x.txt': 'x' }, /"\.\.\/node_modules\/x\.txt".*VSIXSubPath/s],
   ['a path that goes up in the middle', { ...GOOD, 'a/../../x.txt': 'x' }, /"a\/\.\.\/\.\.\/x\.txt".*path/s],
   ['an escaped path that goes up', { ...GOOD, '%2e%2e/x.txt': 'x' }, /"\.\.\/x\.txt".*path/s],
   ['a path with backslashes', { ...GOOD, 'a\\b.txt': 'x' }, /"a\\\\b\.txt".*path/s],
@@ -192,6 +98,7 @@ const WRONG: [string, Files, RegExp][] = [
   // c8.
   ['no c8', without(/^node_modules\//), /c8 is missing/],
   ['no c8 executable', without(/c8\/bin\/c8\.js$/), /c8 is missing/],
+  ['c8 whole, but where the extension does not look', moved(/^node_modules\//, 'tools/node_modules/'), /c8 is missing.*\bnode_modules\/c8\/bin\/c8\.js/],
   ['a file of c8', without(/c8\/lib\/report\.js$/), /node_modules\/c8\/lib\/commands\/index\.js.*"\.\.\/report"/s],
   ['a package that c8 loads', without(/@bcoe/), /node_modules\/c8\/lib\/report\.js.*"@bcoe\/v8-coverage"/s],
   ['a file without extension', without(/yargs\/yargs$/), /"yargs\/yargs"/],
@@ -208,6 +115,15 @@ test.each(WRONG)('%s: one problem', (_name, files, message) => {
   const found = problems(files);
   expect(found).toHaveLength(1);
   expect(found[0]).toMatch(message);
+});
+
+test('c8 is looked for where the extension does', () => {
+  const source = readFileSync(path.join(ROOT, 'visualstudio/src/CoverageTools.VisualStudio/PackageFiles.cs'), 'utf8');
+  const [, parts] = /C8Bin\b.*Path\.Combine\(Directory, ([^)]*)\)/.exec(source) ?? [];
+  const place = (JSON.parse(`[${parts}]`) as string[]).join('/');
+  expect(Object.keys(GOOD)).toContain(place);
+  const rest = Object.fromEntries(Object.entries(GOOD).filter(([name]) => name !== place));
+  expect(problems(rest)).toEqual([expect.stringContaining(` ${place} `)]);
 });
 
 test('what c8 can do without is not a problem', () => {
@@ -250,35 +166,16 @@ describe('a file that is not a right zip', () => {
 });
 
 describe('with the c8 installed in this repository', () => {
-  const MODULES = realpathSync(path.join(ROOT, 'node_modules'));
+  let folder: string;
   let real: Files;
 
-  /** c8 and every package it depends on, as npm laid them out, without what is not run (as .vscodeignore does). */
   beforeAll(() => {
-    real = { ...without(/^node_modules\//) };
-    const find = (from: string, name: string): string => {
-      const candidate = path.join(from, 'node_modules', name);
-      return existsSync(path.join(candidate, 'package.json')) ? candidate : find(path.dirname(from), name);
-    };
-    const add = (dir: string) => {
-      const at = (file: string) => `node_modules/${path.relative(MODULES, file).split(path.sep).join('/')}`;
-      if (at(path.join(dir, 'package.json')) in real) return;
-      const walk = (folder: string) => {
-        for (const entry of readdirSync(folder, { withFileTypes: true })) {
-          const file = path.join(folder, entry.name);
-          if (entry.isDirectory()) {
-            if (entry.name !== 'node_modules') walk(file);
-          } else if (!/\.(md|markdown|map|[cm]?ts|txt|yml)$|^\./.test(entry.name)) {
-            real[at(file)] = readFileSync(file);
-          }
-        }
-      };
-      walk(dir);
-      const { dependencies = {} } = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as { dependencies?: object };
-      for (const name of Object.keys(dependencies)) add(find(dir, name));
-    };
-    add(path.join(MODULES, 'c8'));
+    folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'check-vsix-c8-')));
+    copyC8(ROOT, folder);
+    real = { ...without(/^node_modules\//), ...filesOf(folder) };
   });
+
+  afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
   test('nothing is missing, and the package is well under the limit', () => {
     expect(Object.keys(real).length).toBeGreaterThan(300);
@@ -347,16 +244,28 @@ describe('the command', () => {
     expect(lines.filter((line) => /^\s*::(?!error::)/.test(line))).toEqual([]);
   });
 
-  test.each([[[]], [['good.vsix']], [['good.vsix', 'abc']], [['good.vsix', '0.1.2', 'x']]])('bad arguments %j: the usage', (args) => {
+  test('without a version, the package has the one of the manifest in the repository', () => {
+    const { version } = readManifest(readFileSync(path.join(ROOT, MANIFEST_FILE), 'utf8'));
+    writeFileSync(path.join(dir, 'ours.vsix'), pack({ ...GOOD, 'extension.vsixmanifest': MANIFEST.replace('0.1.2', String(version)) }));
+    expect(run(['ours.vsix'])).toMatchObject({ status: 0, stderr: '' });
+    const other = run(['good.vsix']);
+    expect(other.status).toBe(1);
+    expect(other.stderr).toContain(`"0.1.2", and this one is ${version}`);
+  });
+
+  test.each([[[]], [['good.vsix', '']], [['good.vsix', 'abc']], [['good.vsix', '0.1.2', 'x']]])('bad arguments %j: the usage', (args) => {
     const result = run(args);
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/usage/i);
   });
 
-  test('a file that does not exist: a message, not a stack', () => {
-    const result = run(['none.vsix', '0.1.2']);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/none\.vsix/);
-    expect(result.stderr).not.toMatch(/\n\s+at /);
+  test('a package that the build did not make: where it should have come from', () => {
+    const local = run(['none.vsix', '0.1.2']);
+    expect(local.status).toBe(1);
+    expect(local.stderr).toMatch(/^There is no none\.vsix.*on Windows.*TargetVsixContainer.*\n$/);
+
+    const inActions = run(['none.vsix', '0.1.2'], { GITHUB_ACTIONS: 'true' });
+    expect(inActions.status).toBe(1);
+    expect(inActions.stdout).toBe(`::error::${local.stderr}`);
   });
 });

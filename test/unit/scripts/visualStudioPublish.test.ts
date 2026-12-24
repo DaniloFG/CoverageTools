@@ -9,10 +9,15 @@ const ROOT = path.resolve(__dirname, '../../..');
 const MARKETPLACE = 'An error occurred while communicating with the marketplace: ';
 const said = (id: string, text: string) => `VSSDK: error VsixPub${id} : ${text}\r\n`;
 
+const UPLOADED = "VSSDK: information VsixPub0038 : Uploaded 'Coverage Tools' to the marketplace.\r\n";
+
 test('exit code 0: published', () => {
-  expect(readResult(0, "VSSDK: information VsixPub0038 : Uploaded 'Coverage Tools' to the marketplace.\r\n", '0.3.0').result).toBe(
-    'published',
-  );
+  expect(readResult(0, UPLOADED, '0.3.0').result).toBe('published');
+});
+
+test('a crash after the upload: published, and without its release the next merge would send the same version again', () => {
+  const crash = 'Unhandled Exception: System.IO.FileNotFoundException: Could not load file or assembly\r\n';
+  expect(readResult(3762504530, UPLOADED + crash, '0.3.0').result).toBe('published');
 });
 
 test.each([
@@ -152,9 +157,9 @@ describe.skipIf(process.platform === 'win32')('the script, with a program in the
   });
 
   test.each([
-    ['the tool', () => [vsix, '0.3.0', path.join(folder, 'nothing.exe')], /nothing\.exe.*Restore/s],
-    ['the package', () => [path.join(folder, 'nothing.vsix'), '0.3.0', tool], /nothing\.vsix.*does not exist/s],
-  ])('without %s: the message names the file', (_what, args, expected) => {
+    ['the tool', () => [vsix, '0.3.0', path.join(folder, 'nothing.exe')], /^::error::.*nothing\.exe.*Restore/m],
+    ['the package', () => [path.join(folder, 'nothing.vsix'), '0.3.0', tool], /^::error::.*nothing\.vsix.*does not exist/m],
+  ])('without %s: an annotation that names the file', (_what, args, expected) => {
     const r = run({ VSCE_PAT: TOKEN }, args());
     expect(r).toMatchObject({ status: 1, started: null });
     expect(r.log).toMatch(expected);
@@ -163,6 +168,6 @@ describe.skipIf(process.platform === 'win32')('the script, with a program in the
   test.each([[[]], [['a.vsix', '0.3.0']], [['a.vsix', '0.3', 'x.exe']], [['a.vsix', '0.3.0', 'x.exe', 'more']]])('%j: the usage', (args) => {
     const r = run({ VSCE_PAT: TOKEN }, args);
     expect(r).toMatchObject({ status: 1, output: '', started: null });
-    expect(r.log).toMatch(/^Usage: /);
+    expect(r.log).toMatch(/^::error::Usage: /);
   });
 });
