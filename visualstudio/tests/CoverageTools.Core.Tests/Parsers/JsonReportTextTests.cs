@@ -99,7 +99,7 @@ public class JsonReportTextTests
         using var deep = Of(Nested(64)).Open();
         while (deep.Read()) { }
         Assert.Throws<NotCoverageReportException>(() => Of(Nested(66)).ReadToEnd());
-        Assert.IsType<NotCoverageReportException>(SmallStack.Run(() => Record.Exception(() => Of(SmallStack.Repeat("[")).ReadToEnd())));
+        Assert.IsType<NotCoverageReportException>(Bounded.Run(() => Record.Exception(() => Of(Bounded.Repeat("[")).ReadToEnd())));
     }
 
     [Fact]

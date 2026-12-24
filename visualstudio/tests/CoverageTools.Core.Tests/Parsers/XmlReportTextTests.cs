@@ -72,12 +72,12 @@ public class XmlReportTextTests
     [Fact]
     public void A_long_run_of_ampersands_takes_no_long_time()
     {
-        var run = new string('&', SmallStack.Size);
-        Assert.Equal([$"<a b={run};&>", run + "<", "</a>"], SmallStack.Run(() => Events($"<a b=\"{run};&amp;\">{run}&lt;</a>")));
-        var almost = SmallStack.Repeat("&#x10FFF&#1");
-        Assert.Equal(["<a>", almost, "</a>"], SmallStack.Run(() => Events($"<a>{almost}</a>")));
-        var zeros = $"&#{new string('0', SmallStack.Size)}65;";
-        Assert.Equal(["<a>", zeros, "</a>"], SmallStack.Run(() => Events($"<a>{zeros}</a>")));
+        var run = new string('&', Bounded.Size);
+        Assert.Equal([$"<a b={run};&>", run + "<", "</a>"], Bounded.Run(() => Events($"<a b=\"{run};&amp;\">{run}&lt;</a>")));
+        var almost = Bounded.Repeat("&#x10FFF&#1");
+        Assert.Equal(["<a>", almost, "</a>"], Bounded.Run(() => Events($"<a>{almost}</a>")));
+        var zeros = $"&#{new string('0', Bounded.Size)}65;";
+        Assert.Equal(["<a>", zeros, "</a>"], Bounded.Run(() => Events($"<a>{zeros}</a>")));
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public class XmlReportTextTests
     [Fact]
     public void A_name_that_goes_on_and_on_is_cut()
     {
-        var name = new string('a', SmallStack.Size);
+        var name = new string('a', Bounded.Size);
         Assert.InRange(RootName($"<{name}>")!.Length, 100, 1000);
     }
 

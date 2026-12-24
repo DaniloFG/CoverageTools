@@ -65,7 +65,6 @@ public class NativeTotalsTests
     }
 
     [Fact]
-    [Trait(Phase.Name, Phase.Integration)]
     public void Each_line_has_one_status_and_what_has_no_place_has_none()
     {
         foreach (var tool in new[] { "coverlet", "mscoverage" })

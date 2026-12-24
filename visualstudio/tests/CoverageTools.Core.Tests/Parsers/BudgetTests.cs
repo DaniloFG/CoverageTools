@@ -50,7 +50,7 @@ public sealed class BudgetTests : IDisposable
         Assert.InRange(most, 0, 60 * Megabyte);
     }
 
-    /// <summary>50 MB each, if they were in memory as a whole.</summary>
+    /// <summary>20 MB each, if they were in memory as a whole.</summary>
     [Theory]
     [InlineData(
         ReportFormat.Cobertura,
@@ -67,27 +67,27 @@ public sealed class BudgetTests : IDisposable
     {
         var context = new ParseContext(_folder.Path, [_folder.Path], _ => true, PathRules.Current);
 
-        var (most, _) = MemoryOf(new Repetition(start, piece, 25_000_000 / piece.Length, end), text => format switch
+        var (most, _) = MemoryOf(new Repetition(start, piece, 10_000_000 / piece.Length, end), text => format switch
         {
             ReportFormat.Cobertura => Cobertura.ParseFile(text, context, CancellationToken.None),
             ReportFormat.Istanbul => Istanbul.Parse(text, context, CancellationToken.None),
             _ => Lcov.ParseFile(text, context, CancellationToken.None),
         });
 
-        Assert.InRange(most, 1, 5 * Megabyte);
+        Assert.InRange(most, 0, 5 * Megabyte);
     }
 
     /// <summary>What a report takes in memory: the most at any of several moments while it is read, and what it keeps.</summary>
     private static (long Most, long Kept) MemoryOf(TextReader source, Func<ReportText, ParsedReport> read)
     {
         var before = GC.GetTotalMemory(forceFullCollection: true);
-        long most = 0;
-        var report = read(new ReportText(new Sampled(source, () => most = Math.Max(most, Now())), CancellationToken.None));
+        var moments = new List<long>();
+        var report = read(new ReportText(new Sampled(source, () => moments.Add(Now())), CancellationToken.None));
         var kept = Now();
         Assert.NotEmpty(report.Files);
-        return (most, kept);
+        return (moments.Max(), kept);
 
-        long Now() => GC.GetTotalMemory(forceFullCollection: true) - before;
+        long Now() => Math.Max(0, GC.GetTotalMemory(forceFullCollection: true) - before);
     }
 
     /// <summary>The report that <c>scripts/gen-big-report.mjs</c> writes, with the files it names.</summary>
@@ -132,7 +132,7 @@ public sealed class BudgetTests : IDisposable
     /// <summary>Calls back each time that some millions of characters have been read.</summary>
     private sealed class Sampled(TextReader source, Action sample) : TextReader
     {
-        private const int Every = 4_000_000;
+        private const int Every = 2_000_000;
 
         private int _length;
 

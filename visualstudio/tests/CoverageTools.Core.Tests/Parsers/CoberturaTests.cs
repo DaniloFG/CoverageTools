@@ -197,7 +197,7 @@ public class CoberturaTests
     [InlineData("1e300", "0")]
     [InlineData("2000000000", "0")]
     [InlineData("NaN", "0")]
-    public void A_total_that_cannot_be_adds_no_branch(string total, string covered) => SmallStack.Run(() =>
+    public void A_total_that_cannot_be_adds_no_branch(string total, string covered) => Bounded.Run(() =>
     {
         var file = Assert.Single(Read($"""
             <coverage branches-covered="{covered}" branches-valid="{total}"><class filename="{Calc}" branch-rate="0"/></coverage>
@@ -210,7 +210,7 @@ public class CoberturaTests
     [InlineData("50% (1/2000000000)")]
     [InlineData("100% (1/1e9999)", 1)]
     [InlineData("100% (99999999999999999999/99999999999999999999)")]
-    public void More_branches_than_there_can_be_are_refused(string condition, int arms = 0) => SmallStack.Run(() =>
+    public void More_branches_than_there_can_be_are_refused(string condition, int arms = 0) => Bounded.Run(() =>
     {
         var classes = Class(Calc, $"""<line number="1" hits="1" branch="True" condition-coverage="{condition}"/>""");
         if (arms > 0) Assert.Equal(arms, OneFile(classes).Branches.Count);
@@ -287,11 +287,11 @@ public class CoberturaTests
     [InlineData("<?", "", "")]
     [InlineData("<!DOCTYPE a [", "", "")]
     [InlineData("(", "<coverage><class filename=\"a\"><lines><line number=\"1\" branch=\"true\" condition-coverage=\"", "\"/></lines></class></coverage>")]
-    public void A_hostile_report_takes_no_long_time(string piece, string start, string end) => SmallStack.Run(() =>
+    public void A_hostile_report_takes_no_long_time(string piece, string start, string end) => Bounded.Run(() =>
     {
         try
         {
-            Read(start + SmallStack.Repeat(piece) + end);
+            Read(start + Bounded.Repeat(piece) + end);
         }
         catch (Exception e) when (e is ReportParseException or NotCoverageReportException)
         {

@@ -162,8 +162,8 @@ public class LcovTests
     [InlineData("DA:")]
     public void A_hostile_report_takes_no_long_time(string piece)
     {
-        SmallStack.Run(() => Lcov.Parse("SF:a\n" + SmallStack.Repeat(piece), Context));
-        SmallStack.Run(() => Lcov.Parse(string.Concat(Enumerable.Range(0, 20_000).Select(i => $"SF:a\nFN:{i},f{i}\n{piece}")), Context));
+        Bounded.Run(() => Lcov.Parse("SF:a\n" + Bounded.Repeat(piece), Context));
+        Bounded.Run(() => Lcov.Parse(string.Concat(Enumerable.Range(0, 20_000).Select(i => $"SF:a\nFN:{i},f{i}\n{piece}")), Context));
     }
 
     [Fact]

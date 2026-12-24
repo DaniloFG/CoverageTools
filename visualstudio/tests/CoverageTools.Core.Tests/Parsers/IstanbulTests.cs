@@ -181,11 +181,11 @@ public class IstanbulTests
     [InlineData("1,", "{\"a\":{\"statementMap\":{},\"b\":{\"0\":[", "0]}}}")]
     [InlineData("[],", "{\"a\":{\"statementMap\":{},\"b\":{\"0\":[", "0]}}}")]
     [InlineData(" ", "{", "}")]
-    public void A_hostile_report_takes_no_long_time(string piece, string start, string end) => SmallStack.Run(() =>
+    public void A_hostile_report_takes_no_long_time(string piece, string start, string end) => Bounded.Run(() =>
     {
         try
         {
-            Istanbul.Parse(start + SmallStack.Repeat(piece) + end, Context);
+            Istanbul.Parse(start + Bounded.Repeat(piece) + end, Context);
         }
         catch (Exception e) when (e is ReportParseException or NotCoverageReportException)
         {
