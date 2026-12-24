@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace CoverageTools.Core.Tests.Model;
 
 /// <summary>
@@ -9,6 +11,10 @@ internal static class Bounded
     /// <summary>How long the texts of such input are.</summary>
     public const int Size = 400_000;
 
+    /// <summary>By the clock, and far from what a busy machine takes: only threads that wait for each other get there.</summary>
+    public static readonly TimeSpan Ceiling = TimeSpan.FromMinutes(2);
+
+    /// <summary>Of the processor, whose time does not grow on a busy machine. What the tests that run meanwhile use is in it.</summary>
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
     public static T Run<T>(Func<T> work)
@@ -34,9 +40,24 @@ internal static class Bounded
                 }
             },
             maxStackSize: 1 << 20) { IsBackground = true };
+        var clock = Stopwatch.StartNew();
+        var before = ProcessorTime();
         thread.Start();
-        Assert.True(thread.Join(Limit), $"Still at work after {Limit.TotalSeconds} seconds.");
+        while (!thread.Join(TimeSpan.FromMilliseconds(100)))
+        {
+            var used = ProcessorTime() - before;
+            Assert.True(
+                used < Limit && clock.Elapsed < Ceiling,
+                $"Still at work after {used.TotalSeconds:F0} seconds of the processor and {clock.Elapsed.TotalSeconds:F0} by the clock.");
+        }
         Assert.Null(failure);
+    }
+
+    /// <summary>What the process has used so far.</summary>
+    public static TimeSpan ProcessorTime()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.TotalProcessorTime;
     }
 
     /// <summary>A text over and over, up to <see cref="Size"/>.</summary>
