@@ -53,6 +53,7 @@ dotnet test visualstudio/probe/ProbeTests -c Release --no-build --logger "consol
 | `COVERAGE_TOOLS_VS_MAJOR` | `17` for 2022, `18` for 2026. The newest one installed, if it is not set |
 | `COVERAGE_TOOLS_TEST_RESULTS` | Where logs and photographs go. `%TEMP%\CoverageTools.IntegrationTests`, if it is not set |
 | `COVERAGE_TOOLS_SCREEN` | The size to give the screen, as `1920x1080`. Only for build machines: without it, the screen is left alone |
+| `COVERAGE_TOOLS_SOLUTIONS` | The folder that the copy of the solution goes to, for photographs, which show it: `C:\src` in CI. A new one in `%TEMP%`, if it is not set |
 
 The tests use the mouse and the keyboard, so the machine is theirs while they run. Everything is done in a hive of its own (`/rootSuffix`), which is deleted before each run. Two things reach further: `RemoteSettings\TurnOffSwitch`, a value of the user that has no place in a hive, and the installer, which ends by running `devenv /updateconfiguration` without naming the hive.
 
@@ -102,7 +103,8 @@ public sealed class WindowTests(SampleFixture fixture)
 
 - **`app.Check` around the body of every test.** It is what writes the report when the test fails (photographs, windows, output, activity log) and closes the dialog or the menu that was left open, so that the tests after it do not fail for the same reason.
 - **The fixture copies the folder of the solution** and opens the copy (`fixture.SolutionDirectory`): tests may write to it. The names of the folders above it change from run to run.
-- **Tests run in no particular order**, in the same Visual Studio: each opens what it needs, and counts on nothing being closed.
+- **Tests run in no particular order**, in the same Visual Studio: each opens what it needs, and counts on nothing being closed. The classes, though, have always run by the name of their files.
+- **A test may end Visual Studio**: `app.Quit(limit)` gives the exit code, and the next test that takes `fixture.App` opens another one, with an `ActivityLog-2.xml`. It takes half a minute, so its place is the last class.
 - **The project of the tests needs nothing that it does not have.** The tests run in 64 bits, and the attribute above turns the parallelism off without a file of settings.
 - **Nothing is ready when the call returns.** `FindElement`, `WaitForOutput`, `WaitForPackage` and `SelectInSolutionExplorer` wait on their own, and say what there was instead when the time runs out. For anything else there is `Wait.Until`.
 
@@ -116,6 +118,11 @@ public sealed class WindowTests(SampleFixture fixture)
 | Operate it | `.Click()` does it without the mouse. `.DoubleClick()`, `.RightClick()` and `.Press(Keys.Down, Keys.Enter)` are the real ones, and `.SetText(…)` fills a box |
 | Find out what there is to look for | `HarnessLog.Write(string.Join("\n", element.DescribeTree()))` |
 | Open a file | `app.OpenDocument(path, line)` |
+| Close and open the solution | `app.CloseSolution()`, `app.OpenSolution(path)` |
+| Read a tip | `.HoverAt(place)` on what has it, and then `app.FindElement` for a `ControlType.ToolTip` |
+| Read a colour | `Photo.ColorsAt(places)` |
+| See what is running | `app.Processes`: all that came from Visual Studio, even after it has ended, with parents and command lines |
+| Run a tool as in a terminal | `ProcessTree.Run(file, arguments, limit, directory)` |
 | Ask anything else of the automation object | `app.Dte(dte => …)`. Let values out of it, never objects of Visual Studio: outside that thread nothing repeats the calls that it refuses |
 | Photograph | `app.Screenshot("name")`: the file and a line in the log |
 
@@ -159,6 +166,7 @@ The first three and the last are what the tests of Roslyn set, and nothing was t
 - Once, in 2026, it was still running after 4 minutes, with no window left. The harness gives it 30 s without a window and ends it. The next start was as good as any.
 - In 2022, a minute and a half after the start, a page asked for a work account. It belongs to no process of Visual Studio, which does not answer while the page is open: 50 s in the middle of whichever test is running. It came after the chat of Copilot and, with the settings above, never again.
 - `dotnet test` leaves `MSBUILD…` and `DOTNET_…` variables in the environment of the tests, and Visual Studio would inherit them and look for the SDK where they say. The harness takes them out.
+- So it does with `CI` and `GITHUB_ACTIONS`: with them, Microsoft.Testing.Platform writes the codes of colours to an output that shows them as text.
 
 **The automation object**
 
@@ -166,6 +174,7 @@ The first three and the last are what the tests of Roslyn set, and nothing was t
 - While a modal dialog is open, a call does not fail: it does not return. Each has a limit of 2 minutes, after which the report photographs the dialog, writes down its text and closes it.
 - `Help.About` is the dialog that the tests of the harness open **on purpose**, to see that this works: "About Microsoft Visual Studio" (2022) or "Visual Studio 2026" in the log of a run that passed is that test.
 - A pane of the Output window that nothing was written to has no document, and answers `E_FAIL`.
+- It takes no height for a window that is docked: `E_FAIL`. The edge between the window and the editor is dragged with the mouse.
 - "Dependencies" is `*Dependencies` to the automation model. `SelectInSolutionExplorer` takes the name on the screen.
 - `ActivityLog.xml` is not well formed until Visual Studio ends, begins with a comment that has an error as an example, and is kept open: it is read entry by entry, sharing it for writing.
 
