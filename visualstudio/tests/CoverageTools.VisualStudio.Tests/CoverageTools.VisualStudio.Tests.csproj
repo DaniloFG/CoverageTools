@@ -13,6 +13,7 @@
     <Compile Include="../../src/CoverageTools.Core/Shared/Polyfills.cs" Link="Polyfills.cs" />
     <Compile Include="../CoverageTools.Core.Tests/Support/FakeCoverageToolsService.cs" Link="Support/FakeCoverageToolsService.cs" />
     <Compile Include="../CoverageTools.Core.Tests/Support/Phase.cs" Link="Support/Phase.cs" />
+    <Compile Include="../CoverageTools.Core.Tests/Logic/ToolWindow/Sample.cs" Link="ToolWindow/Sample.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,6 +33,8 @@
     <Reference Include="PresentationFramework" />
     <Reference Include="System.ComponentModel.Composition" />
     <Reference Include="System.Xaml" />
+    <Reference Include="UIAutomationProvider" />
+    <Reference Include="UIAutomationTypes" />
     <Reference Include="WindowsBase" />
   </ItemGroup>
 
