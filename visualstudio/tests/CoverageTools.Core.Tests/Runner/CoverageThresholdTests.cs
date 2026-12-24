@@ -21,6 +21,7 @@ public class CoverageThresholdTests
     [InlineData("fail-under 3 failedly")]
     [InlineData("fail-under 03 failed")]
     [InlineData("fail-under \u0663 failed")]
+    [InlineData("fail-under 1\u0663 failed")]
     public void The_threshold_is_why_it_failed(string output) => Assert.True(CoverageThreshold.IsAllThatFailed(output));
 
     [Theory]
@@ -28,7 +29,7 @@ public class CoverageThresholdTests
     [InlineData("Coverage threshold met")]
     [InlineData("Required test coverage of 90%\nnot reached")]
     [InlineData("Required test coverage of 90%\u2028 not reached")]
-    [InlineData("not reached: Required test coverage of 90%")]
+    [InlineData("It was not reached: Required test coverage of 90%")]
     [InlineData("does not meet the threshold")]
     [InlineData("Tests: 2 failed, 3 passed\ncoverage threshold for lines (90%) not met")]
     [InlineData("fail-under 1 failing")]
