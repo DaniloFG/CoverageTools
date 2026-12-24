@@ -116,7 +116,8 @@ public class MergeTests
         Assert.Throws<ArgumentException>(() => Union());
         var file = Files.Of("/w/a.ts", (1, 1));
         Assert.Throws<ArgumentException>(() => Union(file, Files.Of("/w/A.ts", (1, 1))));
-        Assert.Throws<ArgumentException>(() => Union(file, file, Files.Of("/w/b.ts", (1, 1))));
+        var error = Assert.Throws<ArgumentException>(() => Union(file, file, Files.Of("/w/b.ts", (1, 1))));
+        Assert.Contains("/w/a.ts and /w/b.ts", error.Message);
     }
 
     [Fact]

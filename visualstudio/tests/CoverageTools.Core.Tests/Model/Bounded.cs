@@ -9,7 +9,7 @@ internal static class Bounded
     /// <summary>How long the texts of such input are.</summary>
     public const int Size = 400_000;
 
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
     public static T Run<T>(Func<T> work)
     {

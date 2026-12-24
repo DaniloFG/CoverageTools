@@ -305,6 +305,20 @@ public class CoverageStoreTests
     }
 
     [Fact]
+    public void A_replacement_takes_the_place_of_what_was_added_while_it_was_at_work()
+    {
+        var store = Store();
+        store.Replace("known", [Files.Of("/w/old.ts", (1, 1))]);
+
+        foreach (var key in new[] { "known", "new" })
+        {
+            store.Replace(key, new Interrupted([Files.Of($"/w/{key}.ts", (1, 1))], () => store.Union(key, [Files.Of("/w/added.ts", (1, 1))])));
+        }
+
+        Assert.Equal(["/w/known.ts", "/w/new.ts"], PathsOf(store));
+    }
+
+    [Fact]
     public void Of_three_replacements_the_last_one_stays_when_the_first_ends_while_it_is_at_work()
     {
         var store = Store();
@@ -368,11 +382,33 @@ public class CoverageStoreTests
     }
 
     [Fact]
+    public void A_listener_may_wait_for_another_thread_that_changes_the_store()
+    {
+        var errors = new List<string>();
+        var store = Store(errors.Add);
+        var raised = 0;
+        store.Changed += (_, _) =>
+        {
+            raised++;
+            if (raised % 2 == 1) Bounded.Run(() => store.Union($"other {raised}", []));
+        };
+
+        store.Replace("p", [Files.Of("/w/a.ts", (1, 1))]);
+        store.Union("p", [Files.Of("/w/a.ts", (1, 1))]);
+        store.Clear("p");
+
+        Assert.Empty(errors);
+        Assert.Equal(6, raised);
+    }
+
+    [Fact]
     public void Nothing_is_lost_when_many_threads_write_and_read()
     {
         const int Writers = 4;
         const int Rounds = 200;
+        const int Idle = 500; // The more projects there are, the longer it takes to put one among them.
         var store = Store();
+        for (var i = 0; i < Idle; i++) store.Replace($"idle{i}", []);
         var raised = 0;
         store.Changed += (_, _) => Interlocked.Increment(ref raised);
         var done = 0;
@@ -412,7 +448,7 @@ public class CoverageStoreTests
 
         Assert.Null(failure);
         Assert.Equal(2 * Writers * Rounds, raised);
-        Assert.Equal(2 * Writers * Rounds, store.Snapshot().Version);
+        Assert.Equal(Idle + (2 * Writers * Rounds), store.Snapshot().Version);
         Assert.Equal([(1, Writers * Rounds), (2, Writers)], Files.LinesOf(store.Snapshot().Find("/w/shared.ts")!.Union()));
         Assert.All(Enumerable.Range(0, Writers), writer =>
             Assert.Equal([(1, Rounds - 1)], Files.LinesOf(store.Snapshot().Find($"/w/own{writer}.ts")!.Union())));
@@ -422,13 +458,28 @@ public class CoverageStoreTests
     public void Threads_that_ask_for_the_snapshot_at_once_get_the_same_object()
     {
         var store = Store();
-        for (uint round = 1; round <= 50; round++)
+        var files = Files.Many(2_000, 1);
+        var snapshots = new CoverageSnapshot[4];
+        var apart = 0;
+        using var together = new Barrier(snapshots.Length, _ =>
         {
-            store.Union("p", Files.Many(50, 5));
-            var snapshots = new CoverageSnapshot[8];
-            Parallel.For(0, snapshots.Length, i => snapshots[i] = store.Snapshot());
-            Assert.Single(snapshots.Distinct());
-        }
+            if (snapshots.Distinct().Count() > 1) apart++;
+            store.Union("p", files);
+        });
+
+        var threads = Enumerable.Range(0, snapshots.Length).Select(i => new Thread(() =>
+        {
+            for (var round = 0; round < 30; round++)
+            {
+                together.SignalAndWait();
+                snapshots[i] = store.Snapshot();
+            }
+        })).ToArray();
+        foreach (var thread in threads) thread.Start();
+        Assert.All(threads, thread => Assert.True(thread.Join(TimeSpan.FromSeconds(30))));
+
+        Assert.Equal(0, apart);
+        Assert.Single(snapshots.Distinct());
     }
 
     [Fact]
