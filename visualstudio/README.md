@@ -21,19 +21,7 @@ Coverage Tools is an **accumulator**. It keeps the coverage of every test
 project of your solution in memory and shows all of it together, whatever mix
 of .NET, Node and Python projects it has:
 
-```
-Coverage - 78.35%
-                                                     Lines   Branches
-  Total                       ████████░░  78.35%     76/97      21/30
-
-  ▾ jobs                      █████████░  85.71%     12/14        3/4
-      cleanup.py              █████████░  85.71%     12/14        3/4
-  ▾ Orders.Api/Services       ████████░░  76.19%     48/63      13/20
-      OrderService.cs         █████████░  90.91%     40/44      11/14
-      TaxService.cs           ████░░░░░░  42.11%      8/19        2/6
-  ▾ web/src/components        ████████░░  80.00%     16/20        5/6
-      Cart.tsx                ████████░░  80.00%     16/20        5/6
-```
+![The Coverage window under the editor: the total of the solution at the top, and each file of the .NET and Node projects with its bar, its percentage, its lines and its branches](images/window.png)
 
 - **Accumulates across projects.** Running one project updates only that
   project's numbers. Everything else stays on screen.
@@ -116,6 +104,8 @@ runs everything.
    that switches between one project at a time and several. With a single test
    project there is nothing to choose from: it just runs.
 
+   ![The Run Coverage dialog, with two of the three test projects ticked](images/picker.png)
+
    **Or run everything.** `Run All Coverage`, in the same menu, runs every test
    project without asking.
 
@@ -134,9 +124,13 @@ runs everything.
    color of each line. From there, `Go to Next Uncovered Line` and
    `Go to Previous Uncovered Line` take you through the rest of the file.
 
+   ![A C# file with the stripe next to its line numbers: green, yellow and red, and the tip of a line that says "Partially covered: 1 of 2 branches"](images/editor.png)
+
 4. **Run one target.** Right-click the solution, a project, a folder or a test
    file in the Solution Explorer and choose `Run Coverage`. It works on several
    selected items too.
+
+   ![The right-click menu of a test project in the Solution Explorer, with Run Coverage in it](images/solution-explorer.png)
 
 5. **Or just use your terminal.** Run your tests with coverage as you always
    do. The window updates when the report is written.
