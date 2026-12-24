@@ -28,11 +28,12 @@ public sealed class CodeEditor(VisualStudioApp app)
     /// <summary>What the stripe says as a whole.</summary>
     public string MarginText => Margin.Text();
 
-    /// <summary>Where the caret is: the file, the line and the column, both counting from 1.</summary>
-    public (string Path, int Line, int Column) Caret => app.Dte(dte =>
+    /// <summary>Where the caret is: the file, the line and the column, both counting from 1. Nowhere, while no file is open.</summary>
+    public (string? Path, int Line, int Column) Caret => app.Dte<(string?, int, int)>(dte =>
     {
-        var caret = ((EnvDTE.TextSelection)dte.ActiveDocument.Selection).ActivePoint;
-        return (dte.ActiveDocument.FullName, caret.Line, caret.LineCharOffset);
+        if (dte.ActiveDocument is not { } document) return default;
+        var caret = ((EnvDTE.TextSelection)document.Selection).ActivePoint;
+        return (document.FullName, caret.Line, caret.LineCharOffset);
     });
 
     private AutomationElement Margin => app.FindElement(AutomationIds.Margin);

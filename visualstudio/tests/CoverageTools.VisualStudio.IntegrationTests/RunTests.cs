@@ -19,9 +19,10 @@ public sealed class RunTests(ExtensionFixture fixture) : ExtensionTest(fixture)
 
             App.ExecuteCommand(Ids.CommandSet, CommandIds.Stop);
 
-            output.WaitForEnd([Shop.Orders]);
+            // The ones that were waiting for their turn end too, without having started.
+            output.WaitForEnd(Shop.Projects);
             Assert.Equal([Shop.Orders], output.Started);
-            Assert.Equal([$"{Shop.Orders}: cancelled"], output.Finished);
+            Assert.Equal(Shop.Projects.Select(project => $"{project}: cancelled"), output.Finished.OrderBy(end => end, StringComparer.Ordinal));
             Eventually.Equal([], () => App.Processes.Intersect(running).ToArray());
             Assert.Null(Window.Notice);
         }
@@ -61,7 +62,7 @@ public sealed class RunTests(ExtensionFixture fixture) : ExtensionTest(fixture)
 
             Window.ShowOutput();
             Eventually.Equal((true, "Coverage Tools"), () => App.Dte(dte =>
-                (dte.Windows.Item(EnvDTE.Constants.vsWindowKindOutput).Visible, dte.ToolWindows.OutputWindow.ActivePane.Name)));
+                (dte.Windows.Item(EnvDTE.Constants.vsWindowKindOutput).Visible, dte.ToolWindows.OutputWindow.ActivePane?.Name ?? "no pane")));
 
             Window.Open();
             Window.Dismiss();
