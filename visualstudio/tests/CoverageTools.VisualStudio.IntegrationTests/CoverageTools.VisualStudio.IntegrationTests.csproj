@@ -34,8 +34,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../../../samples/dotnet-vstest-coverlet/**/*.cs;../../../samples/dotnet-vstest-coverlet/**/*.csproj;../../../samples/dotnet-vstest-coverlet/*.sln"
-          Exclude="../../../samples/**/bin/**;../../../samples/**/obj/**" Link="Sample/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The solution that the tests open. Its code is text for this project. -->
+    <Compile Remove="Shop/**" />
+    <None Remove="Shop/**" />
+    <Content Include="Shop/**" Exclude="Shop/**/bin/**;Shop/**/obj/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

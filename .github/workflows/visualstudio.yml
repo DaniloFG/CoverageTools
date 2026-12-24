@@ -78,6 +78,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 3
+      # One of the projects of the shop that the tests open runs with it.
+      - uses: actions/setup-node@v4
+        timeout-minutes: 3
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         timeout-minutes: 3
         with:
@@ -93,6 +98,7 @@ jobs:
           COVERAGE_TOOLS_VS_MAJOR: ${{ matrix.major }}
           COVERAGE_TOOLS_TEST_RESULTS: ${{ github.workspace }}\results
           COVERAGE_TOOLS_SCREEN: 1920x1080
+          COVERAGE_TOOLS_SOLUTIONS: C:\src
         run: dotnet test ${{ env.TESTS }} -c Release --no-build --logger "console;verbosity=normal"
       # In the log as well as in the artifact, because it can be read where artifacts cannot be downloaded: each one is
       # base64 between two lines with its name.

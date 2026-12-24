@@ -1,0 +1,59 @@
+using System.Windows.Automation;
+using CoverageTools.VisualStudio.IntegrationTests.Harness;
+using CoverageTools.VisualStudio.IntegrationTests.Support;
+
+namespace CoverageTools.VisualStudio.IntegrationTests;
+
+/// <summary>What the tests of the extension have in common. They share one Visual Studio, and run in no particular order.</summary>
+[Collection(ExtensionCollection.Name)]
+public abstract class ExtensionTest(ExtensionFixture fixture)
+{
+    // The first use of a fixture that reopens Visual Studio: one for each test.
+    protected VisualStudioApp App { get; } = fixture.App;
+
+    protected Shop Shop => fixture.Shop;
+
+    protected Expected Expected => fixture.Expected;
+
+    protected CoverageWindow Window => new(App);
+
+    protected CoverageRuns Runs => new(App);
+
+    protected CodeEditor Editor => new(App);
+
+    /// <summary>Has the coverage of every project in the window, with nothing filtered: from a run, unless it is there already.</summary>
+    protected void EnsureCoverage()
+    {
+        Window.Open();
+        if (Window.Caption != Expected.Caption)
+        {
+            Runs.Run(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll), [.. Shop.Projects]);
+        }
+
+        Eventually.Equal(Expected.Caption, () => Window.Caption);
+        Window.Filter("");
+        Eventually.Equal(Expected.Total(), () => Window.Total);
+    }
+
+    /// <summary>Opens Extensions > Coverage Tools.</summary>
+    protected void OpenMenu()
+    {
+        App.FindElement(ControlType.MenuItem, "Extensions").Click();
+        App.FindElement(ControlType.MenuItem, "Coverage Tools").Click();
+    }
+
+    /// <summary>Chooses a command in that menu.</summary>
+    protected void ChooseInMenu(string command)
+    {
+        OpenMenu();
+        App.FindElement(ControlType.MenuItem, command).Click();
+    }
+
+    /// <summary>The rows with these paths, each called what its path ends with.</summary>
+    /// <param name="filter">What is in the filter box.</param>
+    /// <param name="paths">From the folder of the solution.</param>
+    protected IReadOnlyList<CoverageRow> Rows(string filter, params string[] paths) =>
+        paths.Select(path => Row(path.Substring(path.LastIndexOf('/') + 1), path, filter)).ToArray();
+
+    protected CoverageRow Row(string name, string path, string filter = "") => new(Shop.PathOf(path), Expected.Row(name, path, filter));
+}
