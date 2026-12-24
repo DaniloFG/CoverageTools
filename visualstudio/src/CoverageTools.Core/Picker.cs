@@ -21,12 +21,49 @@ public static class Picker
     /// ticked. Folders are headed when the projects come from more than one.
     /// </summary>
     public static IReadOnlyList<PickerRow> Rows(
-        IReadOnlyList<Project> projects, IReadOnlyList<NamedFolder> folders, IReadOnlyCollection<string> remembered, PathRules? rules = null) =>
-        throw new NotImplementedException();
+        IReadOnlyList<Project> projects, IReadOnlyList<NamedFolder> folders, IReadOnlyCollection<string> remembered, PathRules? rules = null)
+    {
+        rules ??= PathRules.Current;
+        var picked = new HashSet<string>(remembered, StringComparer.Ordinal);
+        var isHeaded = projects.Select(FolderOf).Distinct(rules.Comparer).Skip(1).Any();
+        var rows = new List<PickerRow>();
+        string? current = null;
+        foreach (var project in projects)
+        {
+            var folder = FolderOf(project);
+            if (isHeaded && !rules.Comparer.Equals(folder, current)) rows.Add(new PickerRow(HeadingOf(folder, folders, rules)));
+            current = folder;
+            var place = rules.RelativePosix(folder, project.DefiningFile ?? project.Directory);
+            var stack = StackOf(project.Adapter);
+            rows.Add(new PickerRow(project.Name, project, place.Length == 0 ? stack : place + " \u00b7 " + stack, picked.Contains(project.Key)));
+        }
+        return rows;
+    }
 
     /// <summary>What a mode means for the machine.</summary>
-    public static string ModeText(RunMode mode) => throw new NotImplementedException();
+    public static string ModeText(RunMode mode) => mode == RunMode.Parallel
+        ? "projects in parallel (faster, uses more CPU and memory)"
+        : "one project at a time (lighter on CPU and memory)";
 
     /// <summary>The title of the picker, which always tells the mode in effect.</summary>
-    public static string Title(RunMode mode) => throw new NotImplementedException();
+    public static string Title(RunMode mode) => "Run Coverage: " + ModeText(mode);
+
+    private static string FolderOf(Project project) => project.WorkspaceFolder ?? project.Directory;
+
+    private static string HeadingOf(string folder, IReadOnlyList<NamedFolder> folders, PathRules rules)
+    {
+        var name = folders.FirstOrDefault(open => rules.Comparer.Equals(open.Path, folder))?.Name ?? rules.BaseName(folder);
+        return name.Length > 0 ? name : folder; // The root of a drive has no name.
+    }
+
+    private static string StackOf(AdapterId adapter) => adapter switch
+    {
+        AdapterId.DotnetVstest or AdapterId.DotnetMtp => ".NET",
+        AdapterId.Jest => "Jest",
+        AdapterId.Vitest => "Vitest",
+        AdapterId.NodeGeneric => "Node",
+        AdapterId.Python => "Python",
+        AdapterId.Custom => "Custom command",
+        _ => throw new ArgumentOutOfRangeException(nameof(adapter), adapter, null),
+    };
 }

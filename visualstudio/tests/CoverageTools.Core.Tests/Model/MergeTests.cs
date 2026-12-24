@@ -7,8 +7,8 @@ public class MergeTests
     [Fact]
     public void Counts_of_the_same_record_are_added_and_the_other_records_kept()
     {
-        var union = Union(Lines("/w/a.ts", (1, 1), (2, 0)), Lines("/w/a.ts", (2, 4), (9, 1)));
-        Assert.Equal([(1, 1), (2, 4), (9, 1)], CountsOf(union));
+        var union = Union(Files.Of("/w/a.ts", (1, 1), (2, 0)), Files.Of("/w/a.ts", (2, 4), (9, 1)));
+        Assert.Equal([(1, 1), (2, 4), (9, 1)], Files.LinesOf(union));
     }
 
     [Fact]
@@ -17,7 +17,7 @@ public class MergeTests
         var range = new FileBuilder("/w/a.ts");
         range.AddStatement(1, 0, 1, EndOfLine, 2);
 
-        Assert.Equal([new(1, 0, 0, 0, 1), new(1, 0, 1, EndOfLine, 2)], Union(Lines("/w/a.ts", (1, 1)), range.Build()).Statements);
+        Assert.Equal([new(1, 0, 0, 0, 1), new(1, 0, 1, EndOfLine, 2)], Union(Files.Of("/w/a.ts", (1, 1)), range.Build()).Statements);
     }
 
     [Fact]
@@ -63,24 +63,24 @@ public class MergeTests
     [Fact]
     public void Three_parts_are_all_added_and_the_sum_stops_at_the_largest_count()
     {
-        var union = Union(Lines("/w/a.ts", (1, 0xfffffff0)), Lines("/w/a.ts", (1, 0x20), (2, 1)), Lines("/w/a.ts", (2, 2)));
+        var union = Union(Files.Of("/w/a.ts", (1, 0xfffffff0)), Files.Of("/w/a.ts", (1, 0x20), (2, 1)), Files.Of("/w/a.ts", (2, 2)));
 
         Assert.Equal("/w/a.ts", union.Path);
-        Assert.Equal([(1, uint.MaxValue), (2, 3)], CountsOf(union));
+        Assert.Equal([(1, uint.MaxValue), (2, 3)], Files.LinesOf(union));
     }
 
     [Fact]
     public void Two_lists_are_one_by_path()
     {
-        var onlyLeft = Lines("/w/a.ts", (1, 1));
-        var onlyRight = Lines("/w/c.ts", (4, 1));
+        var onlyLeft = Files.Of("/w/a.ts", (1, 1));
+        var onlyRight = Files.Of("/w/c.ts", (4, 1));
 
         var union = Merge.UnionFileLists(
-            [onlyLeft, Lines("/w/b.ts", (1, 0), (2, 1))], [Lines("/w/b.ts", (1, 2)), onlyRight], PathRules.Posix);
+            [onlyLeft, Files.Of("/w/b.ts", (1, 0), (2, 1))], [Files.Of("/w/b.ts", (1, 2)), onlyRight], PathRules.Posix);
 
         Assert.Equal(["/w/a.ts", "/w/b.ts", "/w/c.ts"], union.Select(file => file.Path));
         Assert.Same(onlyLeft, union[0]);
-        Assert.Equal([(1, 2), (2, 1)], CountsOf(union[1]));
+        Assert.Equal([(1, 2), (2, 1)], Files.LinesOf(union[1]));
         Assert.Same(onlyRight, union[2]);
     }
 
@@ -100,7 +100,7 @@ public class MergeTests
         FileCoverage[] parts = [Make(1), Make(2)];
         var union = Union(parts);
 
-        Assert.Equal([(1, 3), (2, 1), (3, 1)], CountsOf(union));
+        Assert.Equal([(1, 3), (2, 1), (3, 1)], Files.LinesOf(union));
         for (uint n = 1; n <= 2; n++)
         {
             Assert.Equal(Make(n).Statements, parts[n - 1].Statements);
@@ -114,22 +114,23 @@ public class MergeTests
     public void Only_parts_of_one_file_are_added_up()
     {
         Assert.Throws<ArgumentException>(() => Union());
-        Assert.Throws<ArgumentException>(() => Union(Lines("/w/a.ts", (1, 1)), Lines("/w/A.ts", (1, 1))));
-        Assert.Throws<ArgumentException>(() => Union(Lines("/w/a.ts", (1, 1)), Lines("/w/a.ts", (1, 1)), Lines("/w/b.ts", (1, 1))));
+        var file = Files.Of("/w/a.ts", (1, 1));
+        Assert.Throws<ArgumentException>(() => Union(file, Files.Of("/w/A.ts", (1, 1))));
+        Assert.Throws<ArgumentException>(() => Union(file, file, Files.Of("/w/b.ts", (1, 1))));
     }
 
     [Fact]
     public void A_file_given_many_times_takes_a_time_that_grows_with_its_records()
     {
         const int Count = 40_000;
-        var once = Enumerable.Range(1, Count).Select(line => Lines("/w/a.ts", (0, 1), ((uint)line, 1))).ToArray();
+        var once = Enumerable.Range(1, Count).Select(line => Files.Of("/w/a.ts", (0, 1), ((uint)line, 1))).ToArray();
 
-        var file = Assert.Single(SmallStack.Run(() => Merge.UnionFileLists(once, once, PathRules.Posix)));
+        var file = Assert.Single(Bounded.Run(() => Merge.UnionFileLists(once, once, PathRules.Posix)));
 
         Assert.Equal(new CoverageCount(Count + 1, Count + 1), file.Summary.Statements);
         Assert.Equal(new StatementRecord(0, 0, 0, 0, 2 * Count), file.Statements[0]);
         Assert.All(file.Statements.Skip(1), statement => Assert.Equal(2u, statement.Count));
-        Assert.Equal(file.Statements, SmallStack.Run(() => Union([.. once, .. once])).Statements);
+        Assert.Equal(file.Statements, Bounded.Run(() => Union([.. once, .. once])).Statements);
     }
 
     [Fact]
@@ -142,7 +143,7 @@ public class MergeTests
             {
                 var builder = new FileBuilder("/w/a.ts");
                 for (var i = random.Next(6); i > 0; i--) builder.AddLine(random.Next(3), random.Next(3) * 0x7fffffffL);
-                for (var i = random.Next(6); i > 0; i--) builder.AddDeclaration(random.Next(2) == 0 ? "f" : "g", 1, part, i, 0, random.Next(3));
+                for (var i = random.Next(6); i > 0; i--) builder.AddDeclaration("fg"[random.Next(2)] + "()", 1, part, i, 0, random.Next(3));
                 return builder.Build();
             }).ToArray();
 
@@ -157,14 +158,4 @@ public class MergeTests
     }
 
     private static FileCoverage Union(params FileCoverage[] parts) => Merge.UnionFiles(parts, PathRules.Posix);
-
-    private static FileCoverage Lines(string path, params (uint Line, uint Count)[] lines)
-    {
-        var builder = new FileBuilder(path);
-        foreach (var (line, count) in lines) builder.AddLine(line, count);
-        return builder.Build();
-    }
-
-    private static IEnumerable<(uint Line, uint Count)> CountsOf(FileCoverage file) =>
-        file.Statements.Select(statement => (statement.StartLine, statement.Count));
 }
