@@ -131,6 +131,13 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
         }
     }
 
+    /// <summary>The window went to another screen, with pixels of another size.</summary>
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        InvalidateVisual();
+    }
+
     // A plain FrameworkElement has none, and then the margin does not exist for UI Automation.
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
@@ -168,11 +175,7 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
 
     private void OnLayoutChanged(object sender, TextViewLayoutChangedEventArgs e) => Refresh();
 
-    private void OnMarksChanged(object sender, EventArgs e)
-    {
-        PointAtNothing();
-        Refresh();
-    }
+    private void OnMarksChanged(object sender, EventArgs e) => Refresh();
 
     private void OnBrushesChanged(object sender, EventArgs e) => InvalidateVisual();
 
@@ -187,6 +190,8 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
     /// <summary>Looks at what is in sight, and draws only when that looks different.</summary>
     private void Refresh()
     {
+        // Another line may be under the mouse now.
+        PointAtNothing();
         var rows = MarkedRows.None;
         try
         {
@@ -201,9 +206,7 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
         }
         var looksTheSame = rows.Stripes.SequenceEqual(_rows.Stripes);
         _rows = rows;
-        if (looksTheSame) return;
-        PointAtNothing();
-        InvalidateVisual();
+        if (!looksTheSame) InvalidateVisual();
     }
 
     /// <summary>

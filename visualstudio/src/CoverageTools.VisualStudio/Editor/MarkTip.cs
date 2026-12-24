@@ -19,7 +19,6 @@ internal sealed class MarkTip
     private readonly Failures _failures;
     private readonly DispatcherTimer _rest;
     private ToolTip? _tip;
-    private string? _text;
     private Rect _row;
 
     public MarkTip(FrameworkElement margin, Failures failures)
@@ -30,8 +29,10 @@ internal sealed class MarkTip
         _rest.Tick += OnRested;
     }
 
-    /// <summary>What it says while it is open; null while it is not.</summary>
-    public string? OpenText => _tip is { IsOpen: true } ? _text : null;
+    /// <summary>What it says, or is about to say when the mouse rests; null when there is nothing to say.</summary>
+    public string? Text { get; private set; }
+
+    public bool IsOpen => _tip is { IsOpen: true };
 
     /// <summary>The mouse came to another row. A tip that is open goes there at once; one that is not opens when the mouse rests.</summary>
     /// <param name="text">Null when there is nothing to say of the row.</param>
@@ -43,8 +44,8 @@ internal sealed class MarkTip
             Close();
             return;
         }
-        (_text, _row) = (text, row);
-        if (OpenText is not null)
+        (Text, _row) = (text, row);
+        if (IsOpen)
         {
             Open();
             return;
@@ -56,14 +57,15 @@ internal sealed class MarkTip
     public void Close()
     {
         _rest.Stop();
+        Text = null;
         if (_tip is not null) _tip.IsOpen = false;
     }
 
     /// <summary>Under the row and right of the margin, where the pointer does not cover it.</summary>
-    internal void Open()
+    private void Open()
     {
         _tip ??= Create();
-        _tip.Content = _text;
+        _tip.Content = Text;
         _tip.PlacementRectangle = new Rect(_row.Right, _row.Top, 1, _row.Height);
         _tip.IsOpen = true;
     }
