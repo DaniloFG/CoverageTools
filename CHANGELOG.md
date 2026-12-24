@@ -23,9 +23,15 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### In progress
 
-- Nothing yet.
+- Coverage Tools for Visual Studio 2022 and 2026, as an extension of its own.
 
 ### Done
+
+- Nothing yet.
+
+## [0.1.3] - 2026-12-24
+
+### Fixed
 
 - VS Code no longer freezes when a C# test file has a string that begins with
   `@$"`.
@@ -36,6 +42,15 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Folders whose name begins with two dots work like any other: the test files
   in them can be run with coverage, and a report in one no longer shows its
   coverage on a file of the same name elsewhere in the workspace.
+
+## [0.1.2] - 2026-12-23
+
+### Added
+
+- The status bar tooltip shows the covered and total counts of each project.
+
+### Changed
+
 - Coverage counts are now exactly the ones your test tool reports, for .NET
   and Node:
   - .NET code made by source generators is no longer left out of the totals,
@@ -51,7 +66,11 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   percentage, which is the one the tools print, instead of VS Code's mix of
   statements, branches and functions. Set `testing.displayedCoveragePercent`
   to choose another.
-- The status bar tooltip shows the covered and total counts of each project.
+
+## [0.1.1] - 2026-11-26
+
+### Added
+
 - `Run Coverage...` lists the test projects of the workspace and runs the
   ones you tick, so a workspace with many projects no longer has to run all
   of them. Nothing is ticked the first time; afterwards the projects run last
