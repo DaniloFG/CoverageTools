@@ -1,7 +1,15 @@
+using System.ComponentModel.Design;
 using System.Runtime.InteropServices;
+using CoverageTools.Core;
+using CoverageTools.VisualStudio.Commands;
+using CoverageTools.VisualStudio.Logic.Commands;
+using CoverageTools.VisualStudio.Logic.Services;
 using CoverageTools.VisualStudio.Options;
+using CoverageTools.VisualStudio.Output;
+using CoverageTools.VisualStudio.Services;
 using CoverageTools.VisualStudio.ToolWindow;
 using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 
@@ -20,14 +28,69 @@ namespace CoverageTools.VisualStudio;
 [ProvideToolWindow(typeof(CoverageToolWindow), Style = VsDockStyle.Tabbed, Window = ToolWindowGuids80.ErrorList)]
 public sealed class CoverageToolsPackage : AsyncPackage
 {
-    public override IVsAsyncToolWindowFactory? GetAsyncToolWindowFactory(Guid toolWindowType) => throw new NotImplementedException();
+    private readonly PickedProjects _picked = new();
+    private CoverageToolsService? _service;
 
-    protected override Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress) =>
-        throw new NotImplementedException();
+    /// <summary>Visual Studio reads the state of the solution before <see cref="InitializeAsync"/>, and has to know by then what is in it.</summary>
+    public CoverageToolsPackage() => AddOptionKey(PickedProjects.OptionKey);
 
-    protected override string GetToolWindowTitle(Type toolWindowType, int id) => throw new NotImplementedException();
+    public override IVsAsyncToolWindowFactory? GetAsyncToolWindowFactory(Guid toolWindowType) => toolWindowType == Ids.ToolWindow ? this : null;
+
+    protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
+    {
+        var components = await GetServiceAsync(typeof(SComponentModel)) as IComponentModel
+            ?? throw new InvalidOperationException($"Visual Studio did not give {nameof(IComponentModel)}.");
+        var service = components.GetService<CoverageToolsService>();
+        _service = service;
+        await service.StartAsync(this, _picked, cancellationToken);
+
+        IAsyncServiceProvider services = this;
+        var menu = await services.GetAsync<IMenuCommandService, IMenuCommandService>(JoinableTaskFactory, cancellationToken);
+        var selection = await services.GetAsync<SVsShellMonitorSelection, IVsMonitorSelection>(JoinableTaskFactory, cancellationToken);
+        // Asked for by the first menu that opens. One that cannot be made only takes its two commands along.
+        var navigator = new Lazy<IUncoveredLineNavigator>(components.GetService<IUncoveredLineNavigator>);
+        await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        PackageCommands.Register(menu, new CommandTable(service, navigator, SelectedPathsNow, service.Tasks, service.WriteLine));
+
+        IReadOnlyList<string> SelectedPathsNow() => SelectedPaths.Of(SolutionExplorerSelection.Nodes(selection), service.Place, PathRules.Current);
+    }
+
+    protected override string GetToolWindowTitle(Type toolWindowType, int id) =>
+        toolWindowType == typeof(CoverageToolWindow) ? "Coverage" : base.GetToolWindowTitle(toolWindowType, id);
 
     /// <summary>Gives what the constructor of <see cref="CoverageToolWindow"/> takes: the service.</summary>
     protected override Task<object> InitializeToolWindowAsync(Type toolWindowType, int id, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Task.FromResult<object>(_service!);
+
+    protected override void OnLoadOptions(string key, Stream stream)
+    {
+        if (key == PickedProjects.OptionKey) Try("Could not read which projects were picked last time", () => _picked.Load(stream));
+        else base.OnLoadOptions(key, stream);
+    }
+
+    protected override void OnSaveOptions(string key, Stream stream)
+    {
+        if (key == PickedProjects.OptionKey) Try("Could not keep which projects were picked", () => _picked.Save(stream, _service?.Place));
+        else base.OnSaveOptions(key, stream);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        // Before the package waits for what it started.
+        if (disposing) _service?.Dispose();
+        base.Dispose(disposing);
+    }
+
+    private void Try(string failure, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception error)
+        {
+            if (_service is { } service) service.WriteLine($"{failure}: {error}");
+            else OutputPane.LogWithoutPane($"{failure}: {error}");
+        }
+    }
 }

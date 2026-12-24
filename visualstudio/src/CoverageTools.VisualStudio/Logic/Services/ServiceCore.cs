@@ -43,6 +43,15 @@ internal sealed class ServiceCore : IDisposable
         engine.OutputWritten += OnOutputWritten;
     }
 
+    /// <summary>The solution file, or the folder, that is open; null for nothing.</summary>
+    public string? Place
+    {
+        get
+        {
+            lock (_lock) return PlaceOf(_roots);
+        }
+    }
+
     /// <summary>What is open from now on; null for nothing.</summary>
     public void Open(WorkspaceRoots? roots)
     {
@@ -180,8 +189,7 @@ internal sealed class ServiceCore : IDisposable
         var projects = _engine.Discovery.Projects;
         if (projects.Count < 2) return _engine.RunAllAsync;
 
-        string? place;
-        lock (_lock) place = PlaceOf(_roots);
+        var place = Place;
         var mode = _engine.RunSettings.Mode;
         var remembered = place is null ? [] : _picked.Of(place);
         if (_picker.Value.Choose(new ProjectPickerRequest(projects, _state.Current.Folders, remembered, mode)) is not { } choice) return null;

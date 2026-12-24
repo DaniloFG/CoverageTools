@@ -32,11 +32,12 @@ internal sealed class PickedProjects
         if (lines.Length > 1) _last = new Choice(lines[0], lines.Skip(1).ToArray());
     }
 
-    /// <summary>One line for the place and one for each key; nothing when there is nothing to remember.</summary>
+    /// <summary>One line for the place and one for each key; nothing when there is nothing to remember of what is open.</summary>
+    /// <param name="open">The place that is being closed: what is remembered may be of the one before it.</param>
     /// <exception cref="IOException">The stream failed.</exception>
-    public void Save(Stream stream)
+    public void Save(Stream stream, string? open)
     {
-        if (_last is not { } last) return;
+        if (_last is not { } last || open is null || !PathRules.Current.AreSame(last.Place, open)) return;
         using var writer = new StreamWriter(stream, Utf8, bufferSize: 1024, leaveOpen: true) { NewLine = "\n" };
         writer.WriteLine(last.Place);
         foreach (var key in last.ProjectKeys) writer.WriteLine(key);

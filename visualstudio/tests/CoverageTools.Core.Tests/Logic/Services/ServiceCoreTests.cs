@@ -60,8 +60,10 @@ public class ServiceCoreTests
 
         core.Open(Solution);
         Assert.Equal([new NamedFolder("w", "/w"), new NamedFolder("b", "/lib/b")], _state.Current.Folders);
+        Assert.Equal("/w/App.sln", core.Place);
 
         core.Open(null);
+        Assert.Null(core.Place);
         Assert.Empty(_state.Current.Folders);
         Assert.Equal(["Open /w/App.sln", "Close"], _journal.Lines);
         await SettleAsync(factory);

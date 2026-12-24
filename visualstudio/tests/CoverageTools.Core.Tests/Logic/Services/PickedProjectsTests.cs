@@ -36,7 +36,7 @@ public class PickedProjectsTests
         picked.Remember("/w/São Paulo/App.sln", ["project:/w/São Paulo/a", "project:/w/b"]);
         using var stream = new MemoryStream();
 
-        picked.Save(stream);
+        picked.Save(stream, "/w/São Paulo/App.sln");
         stream.Position = 0;
         var again = new PickedProjects();
         again.Load(stream);
@@ -45,12 +45,18 @@ public class PickedProjectsTests
     }
 
     [Fact]
-    public void Writes_nothing_when_there_is_nothing_to_remember()
+    public void Writes_nothing_when_there_is_nothing_to_remember_of_what_is_open()
     {
         using var stream = new MemoryStream();
 
-        new PickedProjects().Save(stream);
+        var picked = new PickedProjects();
+        picked.Save(stream, Solution);
+        Assert.Equal(0, stream.Length);
 
+        // The state of a solution does not tell of another one.
+        picked.Remember("/other/Other.sln", ["project:/other/a"]);
+        picked.Save(stream, Solution);
+        picked.Save(stream, null);
         Assert.Equal(0, stream.Length);
     }
 
@@ -75,7 +81,7 @@ public class PickedProjectsTests
         var picked = new PickedProjects();
         picked.Remember(Solution, ["project:/w/a"]);
 
-        Assert.Throws<IOException>(() => picked.Save(new BrokenStream()));
+        Assert.Throws<IOException>(() => picked.Save(new BrokenStream(), Solution));
         Assert.Single(picked.Of(Solution));
 
         Assert.Throws<IOException>(() => picked.Load(new BrokenStream()));
@@ -89,7 +95,7 @@ public class PickedProjectsTests
         picked.Remember(Solution, ["project:/w/a"]);
         using var stream = new MemoryStream();
 
-        picked.Save(stream);
+        picked.Save(stream, Solution);
         stream.Position = 0;
         picked.Load(stream);
 
