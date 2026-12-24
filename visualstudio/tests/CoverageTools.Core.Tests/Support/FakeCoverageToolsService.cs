@@ -52,6 +52,8 @@ public sealed class FakeCoverageToolsService : ICoverageToolsService
 
     public Task ShowOutputAsync() => AskedAsync("ShowOutput");
 
+    public void Log(string line) => Asked($"Log {line}");
+
     public Task OpenFileAsync(string path, int? line) => AskedAsync($"OpenFile {path} {line}".TrimEnd());
 
     public void Dismiss(Notice notice) => Asked($"Dismiss {notice.Text}");

@@ -37,6 +37,9 @@ public sealed class OptionsPage : DialogPage
     /// <summary>The options were read, or changed and kept, wherever that was done. On the thread that did it.</summary>
     internal event EventHandler? Applied;
 
+    /// <summary>Whether there was something to read the options from. <see cref="DialogPage"/> says nothing where there is not.</summary>
+    internal bool WasRead { get; private set; }
+
     /// <summary>What went wrong while the options were read, for the output. The page is read as it is made, before anybody can listen to it.</summary>
     internal ConcurrentQueue<string> Problems { get; } = new();
 
@@ -210,6 +213,7 @@ public sealed class OptionsPage : DialogPage
     /// <summary>One that was kept with a value that is refused now stays as it is by default, and the others are read.</summary>
     protected override void LoadSettingFromStorage(PropertyDescriptor prop)
     {
+        WasRead = true;
         try
         {
             base.LoadSettingFromStorage(prop);

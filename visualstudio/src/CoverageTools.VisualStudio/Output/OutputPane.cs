@@ -13,30 +13,42 @@ internal sealed class OutputPane
 {
     private const string Name = "Coverage Tools";
 
-    private readonly IAsyncServiceProvider _services;
     private readonly JoinableTaskFactory _mainThread;
     private readonly OutputPump _pump;
+    private volatile IAsyncServiceProvider? _services;
 
     /// <summary>Of the UI thread.</summary>
     private IVsOutputWindowPane? _pane;
 
-    public OutputPane(IAsyncServiceProvider services, JoinableTaskFactory mainThread)
+    public OutputPane(JoinableTaskFactory mainThread)
     {
-        (_services, _mainThread) = (services, mainThread);
+        _mainThread = mainThread;
         _pump = new OutputPump(SystemClock.Instance, WriteAsync, error => LogWithoutPane($"Could not write to the output: {error}"));
     }
+
+    private IAsyncServiceProvider Services => _services ?? throw new InvalidOperationException("There is no output before the extension is loaded.");
 
     /// <summary>For what there is no pane to say in: the activity log, which Visual Studio keeps in a file.</summary>
     public static void LogWithoutPane(string text) => ActivityLog.TryLogError(Name, text);
 
-    /// <summary>Any thread; it neither waits nor goes to the UI thread. Lines come out in the order they are written.</summary>
+    /// <summary>Visual Studio can be asked for the pane from now on. Called once, not on the UI thread.</summary>
+    public void Start(IAsyncServiceProvider services)
+    {
+        _services = services;
+        _pump.Start();
+    }
+
+    /// <summary>
+    /// Any thread; it neither waits nor goes to the UI thread. Lines come out in the order they are written. Those that come before <see cref="Start"/> wait
+    /// for it.
+    /// </summary>
     public void WriteLine(string line) => _pump.WriteLine(line);
 
     /// <summary>Opens the Output window at this pane.</summary>
     public async Task ShowAsync(CancellationToken cancellationToken)
     {
         var pane = await GetPaneAsync(cancellationToken);
-        var shell = await _services.GetAsync<SVsUIShell, IVsUIShell>(_mainThread, cancellationToken);
+        var shell = await Services.GetAsync<SVsUIShell, IVsUIShell>(_mainThread, cancellationToken);
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
         ErrorHandler.ThrowOnFailure(pane.Activate());
         var window = VSConstants.StandardToolWindows.Output;
@@ -57,7 +69,7 @@ internal sealed class OutputPane
     {
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
         if (_pane is not null) return _pane;
-        var window = await _services.GetAsync<SVsOutputWindow, IVsOutputWindow>(_mainThread, cancellationToken);
+        var window = await Services.GetAsync<SVsOutputWindow, IVsOutputWindow>(_mainThread, cancellationToken);
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
         var id = Ids.OutputPane;
         // Where it is already there, this gives the same one.

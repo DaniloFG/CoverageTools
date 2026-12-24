@@ -50,7 +50,8 @@ internal sealed class FakeSettings : ISettingsManager3
     public ValueTask<IReadOnlyList<string>> GetSettingMonikersAsync(string monikerPrefix, int startIndex, int maxCount, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public ValueTask<IReadOnlyList<SettingInfo>> GetSettingInfosAsync(string monikerPrefix, int startIndex, int maxCount, CancellationToken cancellationToken) =>
+    public ValueTask<IReadOnlyList<SettingInfo>> GetSettingInfosAsync(
+        string monikerPrefix, int startIndex, int maxCount, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     public ValueTask<SettingInfo> GetSettingInfoAsync(string moniker, CancellationToken cancellationToken) => throw new NotSupportedException();

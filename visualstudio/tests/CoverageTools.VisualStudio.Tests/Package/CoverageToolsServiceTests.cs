@@ -6,6 +6,7 @@ using CoverageTools.VisualStudio.Services;
 using CoverageTools.VisualStudio.Tests.Support;
 using Microsoft.VisualStudio.Sdk.TestFramework;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Threading;
 
 namespace CoverageTools.VisualStudio.Tests.Package;
@@ -52,6 +53,7 @@ public class CoverageToolsServiceTests
         service.Stop();
         service.Clear();
         service.ToggleMarks();
+        service.Log("Nobody reads it yet.");
         service.Dismiss(new Notice(NoticeSeverity.Error, "Not there."));
         service.Dispose();
         service.Dispose();
@@ -59,6 +61,23 @@ public class CoverageToolsServiceTests
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         Assert.Empty(service.Notices);
         Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public async Task What_the_window_and_the_editor_log_is_in_the_pane_even_what_came_before_the_start()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var window = new FakeOutputWindow();
+        var package = new CoverageToolsPackage();
+        package.AddService(typeof(SVsOutputWindow), (_, _, _) => Task.FromResult<object>(window));
+        using var service = Service();
+
+        service.Log("early");
+        await service.StartAsync(package, CancellationToken.None).WithTimeout(Limit);
+        service.Log("late");
+        await Eventually.IsTrueAsync(() => window.Text.EndsWith($"late{Environment.NewLine}", StringComparison.Ordinal), () => window.Text);
+
+        Assert.StartsWith($"early{Environment.NewLine}", window.Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -82,6 +101,40 @@ public class CoverageToolsServiceTests
         var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "a.cs");
         await service.OpenFileAsync(missing, 3).WithTimeout(Limit);
         Assert.Equal($"Could not open the file: {missing} is not there any more.", Assert.Single(service.Notices).Text);
+    }
+
+    [Fact]
+    public async Task Once_started_it_follows_what_is_open_and_the_options()
+    {
+        var home = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
+        var solution = new FakeSolution { IsFolder = true, Directory = home };
+        var service = Service();
+        try
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var package = new CoverageToolsPackage();
+            package.AddService(typeof(SVsSolution), (_, _, _) => Task.FromResult<object>(solution));
+            await service.StartAsync(package, CancellationToken.None).WithTimeout(Limit);
+
+            Assert.Equal("", string.Join("; ", service.Notices.Select(notice => notice.Text)));
+            Assert.Equal(home, service.Place);
+            Assert.Equal([new NamedFolder(Path.GetFileName(home), home)], service.Folders);
+
+            Assert.True(service.AreMarksShown);
+            service.ToggleMarks();
+            await Eventually.IsTrueAsync(() => !service.AreMarksShown, () => "the marks are still shown");
+
+            (solution.IsFolder, solution.Directory) = (false, null);
+            solution.Raise<IVsSolutionEvents7>(events => events.OnAfterCloseFolder(home));
+            await Eventually.IsTrueAsync(() => service.Folders.Count == 0, () => $"{service.Place} is still open");
+            Assert.Null(service.Place);
+        }
+        finally
+        {
+            service.Dispose();
+            await Eventually.IsTrueAsync(() => solution.Listeners == 0, () => "it still listens to the solution");
+            Directory.Delete(home, recursive: true);
+        }
     }
 
     private static CoverageToolsService Service() =>
