@@ -126,19 +126,13 @@ public static class DotnetSource
     /// <summary>Whether a path is a <c>.cs</c> file of the project, outside <c>bin</c> and <c>obj</c>, with test attributes.</summary>
     public static bool IsTestFile(string projectDirectory, string path, IFileReader files) =>
         IsSource(path)
-        && files.Rules.RelativePosix(projectDirectory, path) is var relative
-        && !relative.StartsWith("../", StringComparison.Ordinal)
-        && !files.Rules.IsAbsolute(relative)
-        && !IsBuildOutput(relative)
+        && files.Rules.RelativeWithin(projectDirectory, path) is { } relative
+        && !relative.Split(files.Rules.Separator).Any(IsBuildOutput)
         && files.ReadText(path) is { } text
         && HasTestAttributes(text);
 
-    private static bool IsBuildOutput(string relative)
-    {
-        var folders = relative.Split('/');
-        return folders.Take(folders.Length - 1).Any(folder =>
-            folder.Equals("bin", StringComparison.OrdinalIgnoreCase) || folder.Equals("obj", StringComparison.OrdinalIgnoreCase));
-    }
+    private static bool IsBuildOutput(string folder) =>
+        folder.Equals("bin", StringComparison.OrdinalIgnoreCase) || folder.Equals("obj", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The test classes of the files, and of the <c>.cs</c> files under the folders, of a partial run, each once.</summary>
     public static IReadOnlyList<DotnetTestType> TestTypesOf(
