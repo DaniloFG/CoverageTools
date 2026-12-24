@@ -4,6 +4,8 @@ namespace CoverageTools.Core.Parsers;
 /// <remarks>One thread at a time. The token is asked before each piece is read: whoever reads from here stops when it says so.</remarks>
 internal sealed class ReportText
 {
+    private const int MaxLineLength = 1024 * 1024;
+
     private readonly TextReader _source;
     private readonly CancellationToken _cancellationToken;
     private char[] _buffer = new char[16 * 1024];
@@ -39,30 +41,21 @@ internal sealed class ReportText
         return true;
     }
 
-    /// <summary>The next line, without the line feed it ends in and a carriage return before that; null at the end.</summary>
+    /// <summary>
+    /// The next line, without the line feed it ends in and a carriage return before that; null at the end. One that goes on and on, as in a file that
+    /// is no text, comes in pieces.
+    /// </summary>
     public string? ReadLine()
     {
         var length = 0;
-        var next = _start;
-        for (;;)
+        do
         {
             var end = Array.IndexOf(_buffer, '\n', _start + length, _end - _start - length);
-            if (end >= 0)
-            {
-                length = end - _start;
-                next = end + 1;
-                break;
-            }
+            if (end >= 0) return TakeLine(end - _start, 1);
             length = _end - _start;
-            if (Fill()) continue;
-            if (length == 0) return null;
-            next = _end;
-            break;
         }
-        if (length > 0 && _buffer[_start + length - 1] == '\r') length--;
-        var line = new string(_buffer, _start, length);
-        _start = next;
-        return line;
+        while (length < MaxLineLength && Fill());
+        return length > 0 ? TakeLine(length, 0) : null;
     }
 
     /// <summary>
@@ -82,6 +75,14 @@ internal sealed class ReportText
         }
         while (Fill());
         return false;
+    }
+
+    private string TakeLine(int length, int lineFeed)
+    {
+        var start = _start;
+        _start += length + lineFeed;
+        if (length > 0 && _buffer[start + length - 1] == '\r') length--;
+        return new string(_buffer, start, length);
     }
 
     /// <summary>Reads more, after what is there. False at the end.</summary>

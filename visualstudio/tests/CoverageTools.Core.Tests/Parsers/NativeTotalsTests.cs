@@ -1,3 +1,4 @@
+using System.Globalization;
 using CoverageTools.Core.Parsers;
 using CoverageTools.Core.Tests.Support;
 
@@ -28,6 +29,19 @@ public class NativeTotalsTests
         var totals = ParserCases.Totals(ReadCobertura("mscoverage"));
         Assert.Equal(new CoverageCount(143, 244), totals.Statements);
         Assert.Equal(new CoverageCount(46, 92), totals.Branches);
+    }
+
+    [Fact]
+    public void The_test_runner_of_Node()
+    {
+        var text = ParserCases.Fixture("native", "node-test.info");
+        CoverageCount Said(string covered, string total) => new(Sum(covered), Sum(total));
+        int Sum(string tag) => text.Split('\n').Where(line => line.StartsWith(tag + ":", StringComparison.Ordinal))
+            .Sum(line => int.Parse(line.AsSpan(tag.Length + 1), CultureInfo.InvariantCulture));
+
+        Assert.Equal(
+            new FileSummary(Said("LH", "LF"), Said("BRH", "BRF"), Said("FNH", "FNF")),
+            ParserCases.Totals(Lcov.Parse(text, Context).Files));
     }
 
     /// <summary>As with two test projects over one library.</summary>

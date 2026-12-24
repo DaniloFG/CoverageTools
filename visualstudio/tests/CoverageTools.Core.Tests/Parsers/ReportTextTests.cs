@@ -28,6 +28,17 @@ public class ReportTextTests
         Assert.Empty(Lines(Of("\ufeff")));
     }
 
+    [Fact]
+    public void A_line_that_goes_on_and_on_comes_in_pieces()
+    {
+        var text = new string('x', 5 * 1024 * 1024) + "\nb";
+
+        var lines = Lines(Of(text));
+
+        Assert.InRange(lines.Count, 3, 10);
+        Assert.Equal(text, string.Concat(lines.Take(lines.Count - 1)) + "\n" + lines[^1]);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(Long)]

@@ -22,15 +22,29 @@ public sealed class FileCollector
     }
 
     /// <summary>The builder of a file, the same for every entry of the report about it: their records are all kept.</summary>
-    public FileBuilder BuilderFor(string raw, IReadOnlyList<string>? sources = null) => FileOf(raw, sources ?? []).Records[0];
-
-    /// <summary>A new builder for one more complete record of a file: the records of one file are added up (see <see cref="Merge.UnionFiles"/>).</summary>
-    public FileBuilder RecordFor(string raw)
+    public FileBuilder BuilderFor(string raw, IReadOnlyList<string>? sources = null)
     {
-        var file = FileOf(raw, []);
-        if (file.IsStarted) file.Records.Add(new FileBuilder(file.Path));
-        file.IsStarted = true;
-        return file.Records[file.Records.Count - 1];
+        var file = FileOf(raw, sources ?? []);
+        return file.Builder ??= new FileBuilder(file.Path);
+    }
+
+    /// <summary>
+    /// Takes one complete record of a file, whose path is the one in the report. The records of one file are added up (see <see cref="Merge.UnionFiles"/>).
+    /// </summary>
+    public void Add(FileCoverage record)
+    {
+        var file = FileOf(record.Path, []);
+        var records = file.Records;
+        records.Add(new FileCoverage(file.Path, record.StatementArray, record.BranchArray, record.DeclarationArray));
+        // A tracefile may have a record of each file for each test, too many to wait for the end. Only neighbours of about one size are added up:
+        // to add each record to the sum of those before would copy that sum every time.
+        for (var last = records.Count - 1; last > 0 && SizeOf(records[last - 1]) <= 2 * SizeOf(records[last]); last--)
+        {
+            records[last - 1] = Merge.UnionFiles([records[last - 1], records[last]], _context.Rules);
+            records.RemoveAt(last);
+        }
+
+        static long SizeOf(FileCoverage part) => part.StatementArray.Length + part.BranchArray.Length + part.DeclarationArray.Length;
     }
 
     /// <summary>The report. The collector is of no more use after it.</summary>
@@ -42,7 +56,9 @@ public sealed class FileCollector
             foreach (var file in _byPath.Values.OrderBy(file => file.Path, StringComparer.Ordinal))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                files.Add(Merge.UnionFiles(file.Records.ConvertAll(record => record.Build()), _context.Rules));
+                if (file.Builder is { } builder) file.Records.Add(builder.Build());
+                file.Builder = null;
+                files.Add(Merge.UnionFiles(file.Records, _context.Rules));
                 file.Records.Clear();
             }
         }
@@ -67,9 +83,8 @@ public sealed class FileCollector
     {
         public string Path { get; } = path;
 
-        public List<FileBuilder> Records { get; } = [new FileBuilder(path)];
+        public FileBuilder? Builder { get; set; }
 
-        /// <summary>Whether <see cref="RecordFor"/> has given out the first of the records.</summary>
-        public bool IsStarted { get; set; }
+        public List<FileCoverage> Records { get; } = [];
     }
 }
