@@ -46,7 +46,12 @@ public class MarkedRowsTests
     {
         var rows = MarkedRows.Of(
             Rows("1 2 2 3:9 10 11:12"),
-            [new(1, LineState.Covered, 12, 0, 0), new(2, LineState.PartiallyCovered, 3, 1, 2), new(4, LineState.Covered, 1, 0, 0), new(9, LineState.NotCovered, 0, 0, 0)]);
+            [
+                new(1, LineState.Covered, 12, 0, 0),
+                new(2, LineState.PartiallyCovered, 3, 1, 2),
+                new(4, LineState.Covered, 1, 0, 0),
+                new(9, LineState.NotCovered, 0, 0, 0),
+            ]);
 
         Assert.Equal(
             ["Covered, 12 hits", "Partially covered: 1 of 2 branches", "Partially covered: 1 of 2 branches", "Lines 3-9: 1 covered, 1 not covered", null, null],
@@ -77,6 +82,10 @@ public class MarkedRowsTests
     [InlineData(36, null)]
     public void Every_height_in_sight_is_of_one_row(double y, int? expected) =>
         Assert.Equal(expected, MarkedRows.Of(Rows("1 ^2 3"), []).RowAt(y));
+
+    [Fact]
+    public void A_row_takes_the_room_above_its_text_too() =>
+        Assert.Equal([(0, 10), (10, 26), (26, 36)], Enumerable.Range(0, 3).Select(MarkedRows.Of(Rows("1 ^2 3"), []).PlaceOf));
 
     [Fact]
     public void Without_rows_there_is_nothing()

@@ -75,6 +75,9 @@ internal sealed class MarkedRows
         return null;
     }
 
+    /// <summary>From where to where a row goes, with the room above it.</summary>
+    public (double Top, double Bottom) PlaceOf(int row) => (_rows[row].Row.Top, _rows[row].Row.Bottom);
+
     private static LineState? StateOf(IReadOnlyList<LineStatus> marks, int first, int end)
     {
         if (first == end) return null;
