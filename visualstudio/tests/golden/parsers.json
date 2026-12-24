@@ -1148,6 +1148,49 @@
       }
     },
     {
+      "name": "a document type with quotes and brackets in its comments",
+      "context": "dotnet",
+      "text": [
+        "<!DOCTYPE coverage [ <!-- it's \"here -->",
+        " <!-- a[1]]> --> <?tool it's ]> here?> ]><coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a document type with brackets in its quotes",
+      "context": "dotnet",
+      "text": "<!DOCTYPE coverage PUBLIC '-//x//[' \"it's>.dtd\" [ <!ATTLIST coverage a CDATA \"<!-- ]> <?\"> ]><coverage><sources><source>/w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/w/src/Calc.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
       "name": "attributes in single quotes and over several lines",
       "context": "dotnet",
       "text": [
@@ -3653,6 +3696,57 @@
       }
     },
     {
+      "name": "Cobertura with a document type whose comments have quotes and brackets",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<!DOCTYPE coverage [",
+        "  <!-- it's a[1]]> -->",
+        "  <?tool it's ]> here?>",
+        "]>",
+        "<coverage><sources><source>.</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/a.js\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cobertura with a document type whose quotes have brackets",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": [
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+        "<!DOCTYPE coverage SYSTEM \"a[1>b.dtd\">",
+        "<coverage><sources><source>.</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/a.js\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+      ],
+      "expected": {
+        "signature": "P",
+        "dropped": 0,
+        "totals": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "${root}/src/a.js",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
       "name": "Istanbul",
       "file": "coverage/coverage-final.json",
       "text": "{\"src/a.js\":{\"statementMap\":{\"0\":{\"start\":{\"line\":1,\"column\":0},\"end\":{\"line\":1,\"column\":3}}},\"s\":{\"0\":1}}}",
@@ -3799,6 +3893,18 @@
       "name": "XML cut in the document type",
       "file": "TestResults/x/coverage.cobertura.xml",
       "text": "<!DOCTYPE coverage [ <!ELEMENT x (y)> ",
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated XML: the root element is incomplete" } }
+    },
+    {
+      "name": "XML cut in a comment of the document type",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": "<!DOCTYPE coverage [ <!-- x ]><coverage>",
+      "expected": { "error": { "type": "ReportParseError", "message": "Truncated XML: the root element is incomplete" } }
+    },
+    {
+      "name": "XML cut in the quotes of the document type",
+      "file": "TestResults/x/coverage.cobertura.xml",
+      "text": "<!DOCTYPE coverage SYSTEM \"x.dtd><coverage>",
       "expected": { "error": { "type": "ReportParseError", "message": "Truncated XML: the root element is incomplete" } }
     },
     {

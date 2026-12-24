@@ -79,6 +79,18 @@ test('a coverage.xml whose root element is not <coverage> throws NotCoverageRepo
   expect(() => loadReport(write('coverage.xml', 'not xml at all'), [root])).toThrow(NotCoverageReportError);
 });
 
+test.each([
+  'SYSTEM "a>b.dtd"',
+  "[ <!-- it's here --> <!ELEMENT coverage ANY> ]",
+  '[ <!-- a[1]]> --> <?tool ]>?> ]',
+])('a coverage.xml is found to be a report behind any document type: %s', type => {
+  const xml = `<?xml version="1.0"?>\n<!DOCTYPE coverage ${type}>\n<coverage><packages><package name="p"><classes><class filename="src/a.js"><lines>` +
+    '<line number="1" hits="2"/></lines></class></classes></package></packages></coverage>';
+  expect(loadReport(write('coverage.xml', xml), [root]).files.map(lines)).toEqual([[[1, 2]]]);
+  // Cut in its document type, it is still being written.
+  expect(() => loadReport(write('coverage.xml', xml.slice(0, 45)), [root])).toThrow(ReportParseError);
+});
+
 test('a .json that is not an Istanbul coverage map throws NotCoverageReportError', () => {
   expect(() => loadReport(write('coverage/coverage-summary.json', '{"total":{"lines":{"pct":50}}}'), [root]))
     .toThrow(NotCoverageReportError);

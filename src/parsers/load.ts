@@ -4,6 +4,7 @@ import { parseCobertura } from './cobertura';
 import { parseIstanbul } from './istanbul';
 import { parseLcov } from './lcov';
 import { NotCoverageReportError, ReportParseError, type ParseContext, type ParsedReport, type ReportFormat } from './types';
+import { endOfDeclaration } from './xml';
 
 export { FORMAT_PRIORITY } from './types';
 
@@ -44,17 +45,9 @@ function rootElementName(text: string): string | undefined {
       continue;
     }
     if (text.startsWith('<!', i)) {
-      // A DOCTYPE, possibly with an internal subset in brackets.
-      let depth = 0;
-      let j = i + 2;
-      for (; j < text.length; j++) {
-        const c = text.charCodeAt(j);
-        if (c === 91 /* [ */) depth++;
-        else if (c === 93 /* ] */) depth--;
-        else if (c === 62 /* > */ && depth <= 0) break;
-      }
-      if (j >= text.length) return undefined;
-      i = skipSpace(text, j + 1);
+      const end = endOfDeclaration(text, i + 2);
+      if (end < 0) return undefined;
+      i = skipSpace(text, end);
       continue;
     }
     let j = i + 1;

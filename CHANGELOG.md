@@ -84,6 +84,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   folders of its `<sources>`.
 - A Cobertura report that gives the total of its lines as 0, or leaves it empty,
   shows its coverage. It used to load without a single line.
+- A Cobertura report whose `<!DOCTYPE>` has a comment, or a `>` in quotes, is no
+  longer taken for a file that is not a report.
 
 ## [0.1.2] - 2026-12-23
 
