@@ -13,6 +13,12 @@ namespace CoverageTools.Core;
 /// </remarks>
 public sealed class DiskReader : IFileReader
 {
+    /// <summary>
+    /// The longest file whose text is read, in bytes. No source, project or settings file is as long, and reading one takes four times as much
+    /// memory: one that a repository has to do harm would leave Visual Studio without any.
+    /// </summary>
+    internal const int MaxTextLength = 64 * 1024 * 1024;
+
     public PathRules Rules => PathRules.Current;
 
     /// <summary>For tests: told of each folder that is read.</summary>
@@ -26,6 +32,7 @@ public sealed class DiskReader : IFileReader
         {
             // An editor or a compiler may have it open.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length > MaxTextLength) return null;
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd();
         }

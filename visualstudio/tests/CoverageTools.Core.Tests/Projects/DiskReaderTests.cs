@@ -154,6 +154,17 @@ public sealed class DiskReaderTests : IDisposable
     }
 
     [Fact]
+    public void A_file_that_would_fill_the_memory_reads_as_absent()
+    {
+        Write("a.cs");
+        // The disk keeps nothing of what is not written.
+        using (var file = File.OpenWrite(At("a.cs"))) file.SetLength(DiskReader.MaxTextLength + 1L);
+
+        Assert.Null(new DiskReader().ReadText(At("a.cs")));
+        Assert.Equal(PathKind.File, new DiskReader().KindOf(At("a.cs")));
+    }
+
+    [Fact]
     public void Tells_when_a_file_was_written()
     {
         Write("a.cs");
