@@ -224,8 +224,8 @@ public class CoberturaTests
     [InlineData("")]
     public void Lines_count_when_the_total_of_the_report_says_that_there_are_none(string linesValid)
     {
-        var file = Assert.Single(Read($"""<coverage lines-valid="{linesValid}"><class filename="{Calc}"><lines>{Line(1, 1)}</lines></class></coverage>""").Files);
-        Assert.Equal([(1, 1)], ParserCases.Lines(file));
+        var report = Read($"""<coverage lines-valid="{linesValid}"><class filename="{Calc}"><lines>{Line(1, 1)}</lines></class></coverage>""");
+        Assert.Equal([(1, 1)], ParserCases.Lines(Assert.Single(report.Files)));
     }
 
     /// <summary>As Istanbul writes the path of a folder with an ampersand in its name.</summary>

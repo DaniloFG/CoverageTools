@@ -147,10 +147,13 @@ public class IstanbulTests
         const string Counts = """ "f": {"0": 3}, "s": {"1": 2, "0": 1}, "b": {"0": [0, [7, {"x": 1}], 4]} """;
         const string Places = """
             "branchMap": {"0": {"type": "if", "locations": [{"end": {}, "start": {"column": 1, "line": 8}}, {"start": {"line": 9}}], "line": 7}},
-            "fnMap": {"0": {"decl": {"start": {"line": 5, "column": 9}}, "name": "f", "loc": {"end": {"line": 6, "column": 1}, "start": {"line": 5, "column": 2}}}},
+            "fnMap": {"0": {
+                "decl": {"start": {"line": 5, "column": 9}}, "name": "f", "loc": {"end": {"line": 6, "column": 1}, "start": {"line": 5, "column": 2}}}},
             "statementMap": {"0": {"end": {"line": 1, "column": 9}, "start": {"line": 1, "column": 0}}, "1": {"start": {"line": 2, "column": 0}}}
             """;
-        const string Else = """ "inputSourceMap": {"mappings": ";;", "sources": ["a", {"s": {"0": 5}}], "s": {"0": 9}}, "_coverageSchema": "x", "all": false, "hash": null """;
+        const string Else = """
+            "inputSourceMap": {"mappings": ";;", "sources": ["a", {"s": {"0": 5}}], "s": {"0": 9}}, "_coverageSchema": "x", "all": false, "hash": null
+            """;
 
         foreach (var sections in new[] { $"{Counts},{Places},{Else}", $"{Places},{Else},{Counts}", $"{Else},{Counts},{Places}" })
         {
