@@ -12,7 +12,18 @@ internal sealed class MovingMarks<THold>
 {
     private readonly Mark[] _marks;
 
-    private MovingMarks(Mark[] marks) => _marks = marks;
+    private MovingMarks(Mark[] marks)
+    {
+        _marks = marks;
+        HasUncovered = Array.Exists(marks, mark => mark.Status.State == LineState.NotCovered);
+    }
+
+    public static MovingMarks<THold> None { get; } = new([]);
+
+    public bool IsEmpty => _marks.Length == 0;
+
+    /// <summary>Whether a line that did not run was marked. Asked often, so it does not look whether that line is still there.</summary>
+    public bool HasUncovered { get; }
 
     /// <summary>Puts each mark at the line of the text that it is about. Those past its end are left out.</summary>
     /// <param name="lines">In ascending order of line.</param>
@@ -40,7 +51,7 @@ internal sealed class MovingMarks<THold>
     {
         var lines = new List<LineStatus>();
         if (first > last || first > text.LineCount) return lines;
-        for (var i = FirstFrom(text.Line(first).Start, text, 0); i < _marks.Length; i++)
+        for (var i = FirstFrom(text.StartOf(first), text, 0); i < _marks.Length; i++)
         {
             var piece = text.Find(_marks[i].Hold);
             var line = text.LineAt(piece.Start);

@@ -10,13 +10,19 @@ internal sealed class EditedText
 {
     private readonly List<Version> _versions = [];
     private readonly Stack<Version> _undo = [];
+    private readonly Stack<Version> _redo = [];
+    private readonly Thread _thread = Thread.CurrentThread;
+    private int _findsElsewhere;
 
     public EditedText(string text) => _versions.Add(new Version(this, 0, text, default, 0));
 
     public Version Now => _versions[^1];
 
-    /// <summary>How often a piece was looked for.</summary>
+    /// <summary>How often a piece was looked for, on the thread that made the text.</summary>
     public int Finds { get; private set; }
+
+    /// <summary>The same on other threads.</summary>
+    public int FindsElsewhere => Volatile.Read(ref _findsElsewhere);
 
     /// <summary>Types at the caret, which is the <c>|</c> of a place in the text: <c>a();|</c>.</summary>
     public void Type(string place, string typed) => Edit(Caret(place), 0, typed);
@@ -40,7 +46,16 @@ internal sealed class EditedText
         var before = _undo.Pop();
         var after = _versions[before.Number + 1];
         var (start, oldLength, newLength) = after.Change;
+        _redo.Push(after);
         Add(new Change(start, newLength, oldLength), before.Text.Substring(start, oldLength), before.Repeats);
+    }
+
+    /// <summary>Right after an undo.</summary>
+    public void Redo()
+    {
+        var after = _redo.Pop();
+        _undo.Push(Now);
+        Add(after.Change, after.Text.Substring(after.Change.Start, after.Change.NewLength), after.Repeats);
     }
 
     private void Add(Change change, string text, int repeats) =>
@@ -83,11 +98,13 @@ internal sealed class EditedText
 
         public TextLine Line(int line)
         {
-            var start = _starts[line - 1];
+            var start = StartOf(line);
             var end = line == LineCount ? text.Length : _starts[line];
             var code = text.Substring(start, end - start).TrimEnd('\r', '\n');
             return new TextLine(start, code, end - start - code.Length);
         }
+
+        public int StartOf(int line) => _starts[line - 1];
 
         public int LineAt(int position)
         {
@@ -104,7 +121,8 @@ internal sealed class EditedText
 
         public TextPiece Find(Held held)
         {
-            owner.Finds++;
+            if (Thread.CurrentThread == owner._thread) owner.Finds++;
+            else Interlocked.Increment(ref owner._findsElsewhere);
             return owner.Follow(held, number);
         }
 

@@ -13,10 +13,18 @@ internal readonly record struct TextLine(int Start, string Text, int BreakLength
 /// <typeparam name="THold">What holds on to a piece: a tracking span.</typeparam>
 internal interface IMarkedText<THold>
 {
+    /// <summary>Grows with each edit.</summary>
+    int Number { get; }
+
+    /// <summary>The number of the first text that this one is again, by undoing or redoing; its own when it is a new one.</summary>
+    int Repeats { get; }
+
     /// <summary>At least one.</summary>
     int LineCount { get; }
 
     TextLine Line(int line);
+
+    int StartOf(int line);
 
     int LineAt(int position);
 
