@@ -10,6 +10,9 @@ internal static class CoverageTexts
 {
     public const string Total = "Total";
 
+    /// <summary>In the filter box while it is empty.</summary>
+    public const string FilterHint = "Filter files by path";
+
     /// <summary>The covered part of the lines, from 0 to 1.</summary>
     public static double Fraction(FileSummary summary) => CoverageFormat.Fraction(summary, DisplayedPercent.Statement);
 
@@ -33,6 +36,9 @@ internal static class CoverageTexts
         var counts = $"{node.Path}\n{Percent(node.Summary)} ({CoverageFormat.Counts(node.Summary)})";
         return node.IsFolder ? FormattableString.Invariant($"{counts}, {node.FileCount} {(node.FileCount == 1 ? "file" : "files")}") : counts;
     }
+
+    /// <summary>How the list is sorted by a column; "" when it is by another one.</summary>
+    public static string SortStatus(bool isSorted, bool isDescending) => !isSorted ? "" : isDescending ? "sorted descending" : "sorted ascending";
 
     public static string Title(CoverageSnapshot coverage) => coverage.IsEmpty ? "Coverage" : $"Coverage - {Percent(coverage.Summary)}";
 

@@ -77,6 +77,7 @@ public class CoverageViewModelTests
         window.Filter = "zzz";
         await window.UpToDate;
         Assert.Empty(window.Rows);
+        Assert.Null(window.Total);
         Assert.Equal(EmptyState.NoMatch, window.Empty);
 
         await window.RunEmptyActionAsync();
@@ -318,6 +319,8 @@ public class CoverageViewModelTests
 
         await FilterAsync("a");
         Assert.Equal(["src", "> a.cs", "tests", "> a.cs"], Names(window));
+        await FilterAsync("a.cs");
+        Assert.Equal(["src", "> a.cs", "tests", "> a.cs"], Names(window));
 
         await FilterAsync("");
         Assert.Equal(["src", "tests", "> a.cs"], Names(window));
@@ -538,7 +541,7 @@ public class CoverageViewModelTests
         Assert.Equal([nameof(window.Notices)], told);
 
         window.Dismiss(hint);
-        window.ShowOutput();
+        await window.ShowOutputAsync();
         Assert.Equal(["Dismiss No tests to run here.", "ShowOutput"], _service.Calls);
     });
 
@@ -556,12 +559,13 @@ public class CoverageViewModelTests
         await RaiseAsync(window, StateParts.Coverage);
         Assert.Equal(["a.cs"], Names(window));
         var notice = Assert.Single(window.Notices);
-        Assert.Equal((NoticeSeverity.Error, "The coverage could not be shown: no such thing"), (notice.Severity, notice.Text));
+        Assert.Equal(new Notice(NoticeSeverity.Error, "The coverage could not be shown: no such thing", ShowOutput: true), notice);
+        Assert.StartsWith("Log The coverage could not be shown: System.InvalidOperationException: no such thing", Assert.Single(_service.Calls));
 
         // It is the window's own, so the service is not asked to dismiss it.
         window.Dismiss(notice);
         Assert.Empty(window.Notices);
-        Assert.Empty(_service.Calls);
+        Assert.Single(_service.Calls);
 
         await RaiseAsync(window, StateParts.Coverage);
         Assert.Single(window.Notices);
@@ -600,7 +604,22 @@ public class CoverageViewModelTests
         await window.ActivateAsync(window.Rows[0].Node);
 
         Assert.Equal("/w/a.cs could not be opened: no such thing", Assert.Single(window.Notices).Text);
-        Assert.Empty(_service.Calls);
+        Assert.StartsWith("Log /w/a.cs could not be opened: System.InvalidOperationException", Assert.Single(_service.Calls));
+    });
+
+    [Fact]
+    public void What_a_key_or_a_click_asks_for_may_fail_and_is_told() => Run(async factory =>
+    {
+        using var window = await OpenAsync(factory);
+        var done = false;
+
+        window.Try(() => done = true);
+        Assert.True(done);
+        Assert.Empty(window.Notices);
+
+        window.Try(() => throw new InvalidOperationException("no such thing"));
+        Assert.Equal("Something went wrong in the coverage window: no such thing", Assert.Single(window.Notices).Text);
+        Assert.StartsWith("Log Something went wrong in the coverage window: System.InvalidOperationException", Assert.Single(_service.Calls));
     });
 
     [Fact]

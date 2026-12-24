@@ -49,6 +49,65 @@ public class RowNavigationTests
     }
 
     [Theory]
+    [InlineData(nameof(RowMove.Up), 5, 4)]
+    [InlineData(nameof(RowMove.Up), 0, 0)]
+    [InlineData(nameof(RowMove.Down), 5, 6)]
+    [InlineData(nameof(RowMove.Down), 99, 99)]
+    [InlineData(nameof(RowMove.First), 50, 0)]
+    [InlineData(nameof(RowMove.Last), 50, 99)]
+    public void The_keys_go_up_and_down_and_not_past_the_ends(string move, int from, int to)
+    {
+        Assert.Equal(to, RowNavigation.To(Named(move), from, count: 100, top: 0, rowsInSight: 10));
+    }
+
+    /// <summary>With the rows 20 to 29 in sight.</summary>
+    [Theory]
+    [InlineData(nameof(RowMove.PageDown), 20, 29)]
+    [InlineData(nameof(RowMove.PageDown), 28, 29)]
+    [InlineData(nameof(RowMove.PageDown), 29, 38)]
+    [InlineData(nameof(RowMove.PageUp), 29, 20)]
+    [InlineData(nameof(RowMove.PageUp), 21, 20)]
+    [InlineData(nameof(RowMove.PageUp), 20, 11)]
+    // From a row that is out of sight, a page further than it.
+    [InlineData(nameof(RowMove.PageDown), 50, 59)]
+    [InlineData(nameof(RowMove.PageDown), 5, 14)]
+    [InlineData(nameof(RowMove.PageUp), 50, 41)]
+    [InlineData(nameof(RowMove.PageUp), 5, 0)]
+    [InlineData(nameof(RowMove.PageDown), 95, 99)]
+    public void A_page_goes_to_the_last_row_in_sight_and_then_a_page_further(string move, int from, int to)
+    {
+        Assert.Equal(to, RowNavigation.To(Named(move), from, count: 100, top: 20, rowsInSight: 10));
+    }
+
+    [Theory]
+    [InlineData(nameof(RowMove.Up), 20)]
+    [InlineData(nameof(RowMove.Down), 20)]
+    [InlineData(nameof(RowMove.PageUp), 20)]
+    [InlineData(nameof(RowMove.PageDown), 29)]
+    [InlineData(nameof(RowMove.First), 0)]
+    [InlineData(nameof(RowMove.Last), 99)]
+    public void With_no_row_selected_the_keys_begin_at_what_is_in_sight(string move, int to)
+    {
+        Assert.Equal(to, RowNavigation.To(Named(move), -1, count: 100, top: 20, rowsInSight: 10));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void In_a_window_with_no_room_a_page_is_still_a_row(int rowsInSight)
+    {
+        Assert.Equal(6, RowNavigation.To(RowMove.PageDown, 5, count: 100, top: 5, rowsInSight));
+        Assert.Equal(4, RowNavigation.To(RowMove.PageUp, 5, count: 100, top: 5, rowsInSight));
+    }
+
+    [Fact]
+    public void An_empty_list_has_no_row_to_go_to()
+    {
+        foreach (RowMove move in Enum.GetValues(typeof(RowMove)))
+            Assert.Equal(-1, RowNavigation.To(move, -1, count: 0, top: 0, rowsInSight: 10));
+    }
+
+    [Theory]
     [InlineData(-1)]
     [InlineData(6)]
     public void Without_a_row_there_is_nothing_to_do(int row)
@@ -56,4 +115,6 @@ public class RowNavigationTests
         Assert.Equal(new RowStep(row, IsToggled: false), RowNavigation.Left(Rows, row));
         Assert.Equal(new RowStep(row, IsToggled: false), RowNavigation.Right(Rows, row));
     }
+
+    private static RowMove Named(string move) => (RowMove)Enum.Parse(typeof(RowMove), move);
 }

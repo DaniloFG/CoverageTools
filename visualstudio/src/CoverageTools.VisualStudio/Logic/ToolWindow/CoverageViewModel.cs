@@ -51,7 +51,7 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>The title of the window: <c>Coverage - 71.43%</c>, or without a percentage when there is no coverage. The filter does not matter to it.</summary>
     public string Title { get; private set; }
 
-    /// <summary>The totals of the files that are shown; null when there is no coverage.</summary>
+    /// <summary>The totals of the files that are shown; null when there are none.</summary>
     public FileSummary? Total { get; private set; }
 
     /// <summary>The rows of the list, all of them: only those in sight have an element on the screen. The same object while they say the same.</summary>
@@ -108,40 +108,40 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Opens a file at its first uncovered line, or opens or closes a folder.</summary>
-    public async Task ActivateAsync(CoverageNode node)
+    public Task ActivateAsync(CoverageNode node) => RunAsync($"{node.Path} could not be opened", async () =>
+    {
+        if (node.File is not { } file)
+        {
+            Toggle(node);
+            return;
+        }
+        await TaskScheduler.Default;
+        var line = LineStatuses.FirstUncovered(LineStatuses.Of(file.Union()));
+        await _service.OpenFileAsync(file.Path, line);
+    });
+
+    /// <summary>Does what <see cref="Empty"/> offers.</summary>
+    public Task RunEmptyActionAsync()
+    {
+        if (Empty?.Action == EmptyAction.RunAll) return RunAsync("The tests could not be run", _service.RunAllAsync);
+        if (Empty?.Action == EmptyAction.ClearFilter) Filter = "";
+        return Task.CompletedTask;
+    }
+
+    public Task ShowOutputAsync() => RunAsync("The output could not be shown", _service.ShowOutputAsync);
+
+    /// <summary>Does what a key or a click asks for. What fails is told: an exception that gets to WPF takes Visual Studio down.</summary>
+    public void Try(Action action)
     {
         try
         {
-            if (node.File is not { } file)
-            {
-                Toggle(node);
-                return;
-            }
-            await TaskScheduler.Default;
-            var line = LineStatuses.FirstUncovered(LineStatuses.Of(file.Union()));
-            await _service.OpenFileAsync(file.Path, line);
+            action();
         }
         catch (Exception error)
         {
-            await FailAsync($"{node.Path} could not be opened: {error.Message}");
+            Fail("Something went wrong in the coverage window", error);
         }
     }
-
-    /// <summary>Does what <see cref="Empty"/> offers.</summary>
-    public async Task RunEmptyActionAsync()
-    {
-        switch (Empty?.Action)
-        {
-            case EmptyAction.RunAll:
-                await _service.RunAllAsync();
-                break;
-            case EmptyAction.ClearFilter:
-                Filter = "";
-                break;
-        }
-    }
-
-    public void ShowOutput() => _joinableTaskFactory.RunAsync(_service.ShowOutputAsync);
 
     public void Dismiss(Notice notice)
     {
@@ -242,7 +242,8 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception error)
         {
-            await FailAsync($"The coverage could not be shown: {error.Message}");
+            await _joinableTaskFactory.SwitchToMainThreadAsync();
+            Fail("The coverage could not be shown", error);
             return asked == _asked || _isDisposed;
         }
     }
@@ -250,19 +251,19 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
     private void Show(ShownTree tree, IReadOnlyList<CoverageRow> rows)
     {
         _shown = tree;
-        var hasCoverage = tree.Request.Files.Count > 0;
+        if (tree.Request.Filter != _closedInFilter.Filter) _closedInFilter = (tree.Request.Filter, _noneClosed);
         ShowRows(rows);
 
-        FileSummary? total = hasCoverage ? tree.Tree.Summary : null;
+        FileSummary? total = rows.Count > 0 ? tree.Tree.Summary : null;
         if (total != Total)
         {
             Total = total;
             Tell(nameof(Total));
         }
 
-        var empty = !hasCoverage ? EmptyState.WithoutCoverage(_service.Folders, _service.Discovery, _service.IsRunning)
-            : rows.Count == 0 ? EmptyState.NoMatch
-            : null;
+        var empty = rows.Count > 0 ? null
+            : tree.Request.Files.Count > 0 ? EmptyState.NoMatch
+            : EmptyState.WithoutCoverage(_service.Folders, _service.Discovery, _service.IsRunning);
         if (empty != Empty)
         {
             Empty = empty;
@@ -277,10 +278,25 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
         Tell(nameof(Rows));
     }
 
-    private async Task FailAsync(string text)
+    /// <summary>Starts something that nobody waits for. The task never fails.</summary>
+    private Task RunAsync(string failure, Func<Task> work) => _joinableTaskFactory.RunAsync(async () =>
     {
-        await _joinableTaskFactory.SwitchToMainThreadAsync();
-        ShowNotices(new Notice(NoticeSeverity.Error, text));
+        try
+        {
+            await work();
+        }
+        catch (Exception error)
+        {
+            await _joinableTaskFactory.SwitchToMainThreadAsync();
+            Fail(failure, error);
+        }
+    }).Task;
+
+    /// <summary>Tells what went wrong here, with the details in the output.</summary>
+    private void Fail(string text, Exception error)
+    {
+        _service.Log($"{text}: {error}");
+        ShowNotices(new Notice(NoticeSeverity.Error, $"{text}: {error.Message}", ShowOutput: true));
     }
 
     /// <summary>Those of the service, after what went wrong here.</summary>

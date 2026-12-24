@@ -66,4 +66,13 @@ public class CoverageTextsTests
             CultureInfo.CurrentCulture = before;
         }
     }
+
+    /// <summary>What a screen reader says after the name of a heading.</summary>
+    [Fact]
+    public void A_heading_tells_how_the_list_is_sorted()
+    {
+        Assert.Equal("sorted ascending", CoverageTexts.SortStatus(isSorted: true, isDescending: false));
+        Assert.Equal("sorted descending", CoverageTexts.SortStatus(isSorted: true, isDescending: true));
+        Assert.Equal("", CoverageTexts.SortStatus(isSorted: false, isDescending: true));
+    }
 }
