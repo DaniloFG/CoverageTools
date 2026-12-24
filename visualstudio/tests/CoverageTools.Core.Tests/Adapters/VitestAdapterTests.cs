@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using CoverageTools.Core.Adapters;
 
 namespace CoverageTools.Core.Tests.Adapters;
@@ -92,7 +91,7 @@ public class VitestAdapterTests
 
     /// <summary>Each of these is quadratic when what is open, or what follows, is looked through again for every key.</summary>
     [Theory]
-    [InlineData("{", "test:{", "")]
+    [InlineData("a:{", "test:{", "")]
     [InlineData("[", "{test:1,", "")]
     [InlineData("", "(", "{test")]
     [InlineData("", "a ", "")]
@@ -103,10 +102,8 @@ public class VitestAdapterTests
     [InlineData("", "'\\", "")]
     public void Reads_a_configuration_of_any_kind_in_one_pass(string start, string repeated, string end)
     {
-        var text = start + string.Concat(Enumerable.Repeat(repeated, 400_000 / repeated.Length)) + end;
-        var clock = Stopwatch.StartNew();
-        for (var i = 0; i < 5; i++) VitestAdapter.HasTopLevelTestKey(text.Replace("{test:1", "[{test:1"));
-        Assert.True(clock.ElapsedMilliseconds < 2000, $"{clock.ElapsedMilliseconds} ms");
+        var text = Hostile.Text(start, repeated, end);
+        Hostile.IsReadInOnePass(() => VitestAdapter.HasTopLevelTestKey(text));
     }
 
     [Fact]
@@ -297,10 +294,10 @@ public class VitestAdapterTests
     [Fact]
     public void Splits_a_selection_of_many_thousands_of_files()
     {
-        var all = Enumerable.Range(0, 20_000).Select(i => $"packages/part-{i % 97}/src/components/module-{i}/index-{i}.test.ts").Order(StringComparer.Ordinal).ToArray();
-        var clock = Stopwatch.StartNew();
-        var runs = VitestAdapter.Selections(all, all, PathRules.Windows, 200, 6000);
-        Assert.True(clock.ElapsedMilliseconds < 5000, $"{clock.ElapsedMilliseconds} ms");
+        var all = Enumerable.Range(0, 20_000).Select(i => $"packages/part-{i % 97}/src/components/module-{i}/index-{i}.test.ts")
+            .Order(StringComparer.Ordinal).ToArray();
+        IReadOnlyList<IReadOnlyList<string>> runs = [];
+        Hostile.IsReadInOnePass(() => runs = VitestAdapter.Selections(all, all, PathRules.Windows, 200, 6000));
         Assert.Equal(all, runs.SelectMany(run => run));
         Assert.All(runs, run => Assert.True(200 + run.Sum(NodeShared.ArgumentCost) <= 6000));
     }

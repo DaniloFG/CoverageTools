@@ -81,10 +81,10 @@ public static class NodeShared
     internal const string Space = @"[\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]";
 
     /// <summary>
-    /// More words than the commands of any script have. A <c>test</c> script that leads to another one many times over would otherwise be read as the
-    /// product of the two.
+    /// More characters than the commands of any script have. When a <c>test</c> script leads to another one many times over, what they run together is
+    /// otherwise as long as the product of the two.
     /// </summary>
-    private const int MaxWords = 100_000;
+    private const int MaxLengthOfCommands = 200_000;
 
     private static readonly char[] Spaces =
         "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff".ToCharArray();
@@ -185,16 +185,18 @@ public static class NodeShared
     public static IReadOnlyList<IReadOnlyList<string>> ScriptCommandWords(PackageJson package)
     {
         var result = new List<IReadOnlyList<string>>();
-        var words = 0;
+        var others = new Dictionary<string, List<Command>>(StringComparer.Ordinal);
+        var length = 0;
         foreach (var command in CommandsOf("test", package))
         {
             result.Add(command.Texts);
             if (Parse(command, package) is not ScriptCommand script) continue;
-            foreach (var inner in CommandsOf(script.Name, package))
+            if (!others.TryGetValue(script.Name, out var commands)) others.Add(script.Name, commands = CommandsOf(script.Name, package).ToList());
+            foreach (var other in commands)
             {
-                words += inner.Words.Count + script.Arguments.Count;
-                if (words > MaxWords) return result;
-                result.Add([.. inner.Texts, .. script.Arguments]);
+                length += other.End - other.Start + script.Arguments.Sum(argument => argument.Length + 1);
+                if (length > MaxLengthOfCommands) return result;
+                result.Add([.. other.Texts, .. script.Arguments]);
             }
         }
         return result;

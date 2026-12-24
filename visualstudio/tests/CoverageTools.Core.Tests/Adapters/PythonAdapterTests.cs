@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using CoverageTools.Core.Adapters;
 using CoverageTools.Core.Tests.Support;
 
@@ -432,10 +431,8 @@ public class PythonConfigurationTests
     [InlineData("[pytest]\n", "[[]", "")]
     public void Reads_a_configuration_of_any_kind_in_one_pass(string start, string repeated, string end)
     {
-        _files.Write("tox.ini", start + string.Concat(Enumerable.Repeat(repeated, 400_000 / repeated.Length)) + end);
-        var clock = Stopwatch.StartNew();
-        for (var i = 0; i < 5; i++) Assert.False(HasCoverage());
-        Assert.True(clock.ElapsedMilliseconds < 2000, $"{clock.ElapsedMilliseconds} ms");
+        _files.Write("tox.ini", Hostile.Text(start, repeated, end));
+        Hostile.IsReadInOnePass(() => Assert.False(HasCoverage()));
     }
 
     [Theory]
@@ -447,9 +444,7 @@ public class PythonConfigurationTests
     public async Task Reads_whatever_an_interpreter_prints_in_one_pass(string repeated)
     {
         var bench = new AdapterBench(new PythonAdapter()) { ["app/test_a.py"] = "" };
-        bench.Answer = _ => string.Concat(Enumerable.Repeat(repeated, 400_000 / repeated.Length));
-        var clock = Stopwatch.StartNew();
-        Assert.Empty((await bench.Plan()).Steps);
-        Assert.True(clock.ElapsedMilliseconds < 5000, $"{clock.ElapsedMilliseconds} ms");
+        bench.Answer = _ => Hostile.Text("", repeated);
+        await Hostile.IsReadInOnePassAsync(async () => Assert.Empty((await bench.Plan()).Steps));
     }
 }

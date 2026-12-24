@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using CoverageTools.Core.Adapters;
 using CoverageTools.Core.Tests.Support;
+using Newtonsoft.Json.Linq;
 
 namespace CoverageTools.Core.Tests.Adapters;
 
@@ -211,6 +212,35 @@ public class ScriptLineTests
         Assert.Equal("1", Assert.Single(posix.Environment).Value);
         Assert.Equal("""tsc && node --test --more x 'a b' '' 'it'\''s' | tee y""", posix.Line);
         Assert.Equal("""tsc && node --test --more x "a b" "" "50%" | tee y""", windows.Line);
+    }
+
+    /// <summary>The <c>package.json</c> of a folder that is only opened is read, too. Each of these made something quadratic.</summary>
+    [Theory]
+    [InlineData("a ", "")]
+    [InlineData(";", "")]
+    [InlineData("''", "")]
+    [InlineData("\"", "")]
+    [InlineData("A=1 ", "")]
+    [InlineData("npx ", "")]
+    [InlineData("node -r ", "")]
+    [InlineData("node_modules/", "")]
+    [InlineData("node --test;", "")]
+    [InlineData("yarn x;", ";")]
+    [InlineData("yarn x;", "a;")]
+    [InlineData("yarn x;", "a")]
+    [InlineData("yarn x a b c;", "a b;")]
+    [InlineData("npm run x -- -w;", "mocha;")]
+    public async Task Understands_a_script_of_any_kind_in_one_pass(string repeated, string other)
+    {
+        var bench = new AdapterBench(new NodeGenericAdapter())
+        {
+            ["app/package.json"] = new JObject
+            {
+                ["scripts"] = new JObject { ["test"] = Hostile.Text("", repeated), ["x"] = other.Length == 0 ? "" : Hostile.Text("", other) },
+            }.ToString(),
+            Answer = _ => "object",
+        };
+        await Hostile.IsReadInOnePassAsync(() => bench.Plan());
     }
 
     [Fact]
