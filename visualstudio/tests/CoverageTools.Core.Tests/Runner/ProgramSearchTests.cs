@@ -25,6 +25,7 @@ public class ProgramSearchTests
     [InlineData(@"tools\run", @"C:\work\Área de teste\tools\run.exe", @"C:\work\Área de teste\tools\run.exe")]
     [InlineData("./tools/run.exe", @"C:\work\Área de teste\tools\run.exe", @"C:\work\Área de teste\tools\run.exe")]
     [InlineData(@"..\run.exe", @"C:\work\run.exe", @"C:\work\run.exe")]
+    [InlineData("C:run", @"C:\tools\run.exe|C:\work\Área de teste\run.exe", @"C:\work\Área de teste\run.exe")]
     [InlineData(@"D:\Program Files\python.exe", @"D:\Program Files\python.exe", @"D:\Program Files\python.exe")]
     [InlineData("D:/Program Files/python", @"D:\Program Files\python.exe", @"D:\Program Files\python.exe")]
     [InlineData(@"\\server\share\run.exe", @"\\server\share\run.exe", @"\\server\share\run.exe")]
@@ -36,6 +37,7 @@ public class ProgramSearchTests
     [InlineData("dotnet", @"C:\tools\dotnet")]
     [InlineData("dotnet", @"C:\tools\dotnet.cmd")]
     [InlineData("tool.txt", @"C:\elsewhere\tool.txt")]
+    [InlineData("tool.", @"C:\tools\tool.")]
     [InlineData(@"tools\run", @"C:\tools\tools\run.exe")]
     [InlineData("", @"C:\tools\.exe|C:\tools")]
     public void What_is_not_there_is_not_found(string command, string files) =>

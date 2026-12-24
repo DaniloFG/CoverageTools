@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 
@@ -10,26 +9,29 @@ internal static class ProcessOutput
     /// <summary>More than its pipes can still hold of what a process wrote before it ended.</summary>
     private const int MostLeftInPipes = 1024 * 1024;
 
+    /// <summary>Twice as many waits as reading what they hold can take: 64 KB each, 16 KB at a time.</summary>
+    private const int MostWaits = 16;
+
     /// <summary>
     /// Gives <paramref name="onOutput"/> what comes from the streams, one piece at a time, until all of them end. What the process left running
-    /// may hold them open, and even go on writing: once the process has ended, no more than <paramref name="patience"/> is spent waiting.
+    /// may hold them open, and even go on writing: once the process has ended, they are given up when nothing comes for as long as
+    /// <paramref name="patience"/>, and before long in any case.
     /// </summary>
     public static async Task CopyAsync(IEnumerable<Stream> streams, Task exited, TimeSpan patience, Action<string> onOutput)
     {
         var readers = streams.Select(stream => new Reader(stream)).ToList();
         try
         {
-            for (var sinceExit = 0; readers.Count > 0 && sinceExit < MostLeftInPipes;)
+            var waits = 0;
+            for (var sinceExit = 0; readers.Count > 0 && sinceExit < MostLeftInPipes && waits < MostWaits;)
             {
                 if (!readers.Any(reader => reader.Next.IsCompleted))
                 {
                     var hasExited = exited.IsCompleted;
-                    if (hasExited && patience <= TimeSpan.Zero) break;
-                    // Only waiting counts: whoever shows the output may be slow, and the end of it is not lost for that.
-                    var waiting = Stopwatch.StartNew();
-                    await Task.WhenAny(readers.Select(reader => (Task)reader.Next).Append(hasExited ? Task.Delay(patience) : exited))
+                    await Task.WhenAny(readers.Select(reader => (Task)reader.Next).Append(hasExited ? PassAsync(patience) : exited))
                         .ConfigureAwait(false);
-                    if (hasExited) patience -= waiting.Elapsed;
+                    if (hasExited && !readers.Any(reader => reader.Next.IsCompleted)) break;
+                    if (hasExited) waits++;
                 }
 
                 foreach (var reader in readers.Where(reader => reader.Next.IsCompleted).ToArray())
@@ -46,6 +48,20 @@ internal static class ProcessOutput
         {
             foreach (var reader in readers) reader.Abandon();
         }
+    }
+
+    /// <summary>
+    /// Waits for the time to pass, and for the pool. A timer does not queue there as the readings do: with a busy pool, something that came long
+    /// ago would be taken for nothing.
+    /// </summary>
+    private static async Task PassAsync(TimeSpan time)
+    {
+        var half = new TimeSpan(time.Ticks / 2);
+        await Task.Delay(half).ConfigureAwait(false);
+        // Behind all that is queued by now, which then has the other half to get done.
+        await Task.Factory.StartNew(() => { }, CancellationToken.None, TaskCreationOptions.PreferFairness, TaskScheduler.Default)
+            .ConfigureAwait(false);
+        await Task.Delay(half).ConfigureAwait(false);
     }
 
     private sealed class Reader

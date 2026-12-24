@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using CoverageTools.VisualStudio.Tests.Support;
 using CoverageTools.VisualStudio.ToolWindow;
 
 namespace CoverageTools.VisualStudio.Tests.ToolWindow;
@@ -21,7 +22,7 @@ public class PercentBarTests
     {
         var bar = new PercentBar { Fraction = fraction };
         bar.SetValue(PercentBar.FillProperty, Brushes.Black);
-        VisualTreeHelper.SetRootDpi(bar, new DpiScale(scale, scale));
+        Screen.SetPixels(bar, scale);
         bar.Measure(new Size(100, 8));
         bar.Arrange(new Rect(0, 0, 100, 8));
 

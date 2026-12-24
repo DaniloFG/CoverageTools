@@ -15,10 +15,13 @@ public sealed class ProcessRunnerTests : IDisposable
     private const string StartsAnother =
         "require('child_process').spawn(process.execPath, ['-e', process.argv[1]], { stdio: 'ignore' }); setInterval(() => {}, 1000);";
 
-    /// <summary>The same for a process that holds the output, and then ends.</summary>
+    /// <summary>
+    /// The same for a process that holds the output, and then ends. Only on Windows is the other one detached: there Node would end it with
+    /// itself, and elsewhere it would leave the group that a signal reaches.
+    /// </summary>
     private const string LeavesAnother =
-        "require('child_process').spawn(process.execPath, ['-e', process.argv[1]], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref();"
-        + "console.log('left it');";
+        "require('child_process').spawn(process.execPath, ['-e', process.argv[1]],"
+        + "{ detached: process.platform === 'win32', stdio: ['ignore', 'inherit', 'inherit'] }).unref(); console.log('left it');";
 
     /// <summary>Prints its arguments, from the third on, in characters that any output can hold.</summary>
     private const string ShowsArguments = "console.log(process.argv.slice(2).map(encodeURIComponent).join(' '));";
@@ -256,9 +259,15 @@ public sealed class ProcessRunnerTests : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true,
         })!;
-        await _companion.IsThereAsync();
-        await _companion.AnswersAsync();
-        host.Kill();
+        try
+        {
+            await _companion.IsThereAsync();
+            await _companion.AnswersAsync();
+        }
+        finally
+        {
+            host.Kill();
+        }
         await _companion.EndsAsync();
     }
 

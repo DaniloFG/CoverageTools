@@ -20,6 +20,7 @@ public sealed class ExtensionTests(ExtensionFixture fixture)
         Assert.DoesNotContain(
             app.ReadActivityLog().Errors.Select(error => error.ToString()),
             error => ours.Any(name => error.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0));
+        Assert.Empty(app.Hive.ReadCompositionErrors("CoverageTools.VisualStudio"));
     });
 
     [Fact]

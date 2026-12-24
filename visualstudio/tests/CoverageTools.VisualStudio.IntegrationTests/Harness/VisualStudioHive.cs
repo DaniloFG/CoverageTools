@@ -103,6 +103,21 @@ public sealed class VisualStudioHive
             : null;
     }
 
+    /// <summary>
+    /// What Visual Studio could not do with the MEF parts of an extension, which it only tells here: a margin that imports what nobody exports, for
+    /// instance, just never shows up. Each line that has the text, with the ones around it, which say what is wrong. The list of all the assemblies, which
+    /// is in the same file, is left out.
+    /// </summary>
+    public IReadOnlyList<string> ReadCompositionErrors(string text)
+    {
+        const int Around = 4;
+        var lines = File.ReadLines(Path.Combine(LocalDirectory, "ComponentModelCache", "Microsoft.VisualStudio.Default.err"))
+            .Where(line => !line.TrimStart().StartsWith("- ", StringComparison.Ordinal))
+            .ToArray();
+        var found = Enumerable.Range(0, lines.Length).Where(line => lines[line].Contains(text)).ToArray();
+        return lines.Where((_, line) => found.Any(near => Math.Abs(near - line) <= Around)).ToArray();
+    }
+
     /// <summary>Goes through the first start on its own, and turns off everything that would talk to the user or to the network.</summary>
     public void Prepare()
     {
