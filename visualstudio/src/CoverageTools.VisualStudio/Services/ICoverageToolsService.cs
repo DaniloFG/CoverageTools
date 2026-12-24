@@ -89,6 +89,11 @@ public interface ICoverageToolsService
     /// <summary>Opens the output window at the pane of the extension.</summary>
     Task ShowOutputAsync();
 
+    /// <summary>
+    /// Writes a line to the pane of the extension: where the window and the editor tell what went wrong in them. Any thread; it neither waits nor fails.
+    /// </summary>
+    void Log(string line);
+
     /// <summary>Opens a file in the editor, with the caret at the start of a line and the line in sight.</summary>
     /// <param name="line">Counting from 1; null to leave the caret where it was. One past the end of the file is its last line.</param>
     Task OpenFileAsync(string path, int? line);

@@ -60,6 +60,8 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
 
     public Task ShowOutputAsync() => throw new NotImplementedException();
 
+    public void Log(string line) => throw new NotImplementedException();
+
     public Task OpenFileAsync(string path, int? line) => throw new NotImplementedException();
 
     public void Dismiss(Notice notice) => throw new NotImplementedException();
