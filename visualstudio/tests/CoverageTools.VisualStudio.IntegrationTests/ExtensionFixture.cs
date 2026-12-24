@@ -12,6 +12,7 @@ public sealed class ExtensionFixture : VisualStudioFixture
     public ExtensionFixture()
         : base(
             "DaniloFG.CoverageTools.VisualStudio",
+            new Guid(Ids.PackageString),
             "CoverageTools",
             Path.Combine(AppContext.BaseDirectory, "Shop", "Shop.sln"),
             ShopReports.Write)

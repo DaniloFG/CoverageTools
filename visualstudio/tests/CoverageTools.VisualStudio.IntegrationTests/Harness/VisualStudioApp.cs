@@ -29,6 +29,9 @@ public sealed class VisualStudioApp : IDisposable
     private readonly WindowWatch watch;
     private DTE2? automation;
 
+    // It was told to end, or something has failed because it ended.
+    private bool isEndKnown;
+
     private VisualStudioApp(VisualStudioHive hive, string solutionPath, string activityLog)
     {
         Hive = hive;
@@ -152,6 +155,11 @@ public sealed class VisualStudioApp : IDisposable
             limit,
             () => last is null ? "There is no such pane." : $"The pane has:{Environment.NewLine}{last}");
     }
+
+    /// <summary>The exit code of a Visual Studio that has ended and, if it crashed, what Windows wrote about that.</summary>
+    public IEnumerable<string> DescribeEnd() => tree.Root.ExitCode == 0
+        ? ["exit code 0"]
+        : [$"exit code {ExitCode}", .. CrashLog.Read(Path.GetFileName(Hive.Instance.DevenvPath), tree.Root.StartTime)];
 
     /// <summary>What Visual Studio has written about itself since it started.</summary>
     public ActivityLog ReadActivityLog() => ActivityLog.Read(ActivityLogPath);
@@ -302,6 +310,7 @@ public sealed class VisualStudioApp : IDisposable
     /// <returns>Its exit code; null when it is still there after the time given.</returns>
     public int? Quit(TimeSpan limit)
     {
+        isEndKnown = true;
         Dte(dte => dte.Quit());
         return tree.Root.WaitForExit((int)limit.TotalMilliseconds) ? tree.Root.ExitCode : null;
     }
@@ -315,6 +324,7 @@ public sealed class VisualStudioApp : IDisposable
             return true;
         }
 
+        isEndKnown = true;
         try
         {
             Dte(dte =>
@@ -331,7 +341,7 @@ public sealed class VisualStudioApp : IDisposable
 
         if (tree.Root.WaitForExit((int)CloseLimit.TotalMilliseconds))
         {
-            HarnessLog.Write($"Visual Studio ended with {tree.Root.ExitCode}");
+            HarnessLog.Write($"Visual Studio ended with {ExitCode}");
             return true;
         }
 
@@ -341,7 +351,11 @@ public sealed class VisualStudioApp : IDisposable
     }
 
     /// <summary>Ends Visual Studio and everything it started, without asking.</summary>
-    public void Kill() => tree.Kill();
+    public void Kill()
+    {
+        isEndKnown = true;
+        tree.Kill();
+    }
 
     public void Dispose()
     {
@@ -350,6 +364,20 @@ public sealed class VisualStudioApp : IDisposable
         automation = null;
         com.Dispose();
         tree.Dispose();
+    }
+
+    /// <summary>A Visual Studio that ends on its own while no test is using it has to fail one all the same.</summary>
+    /// <returns>That failure, once; null when Visual Studio is running, or when its end is no news.</returns>
+    internal VisualStudioExitedException? FindUnseenEnd()
+    {
+        if (IsRunning || isEndKnown)
+        {
+            return null;
+        }
+
+        var ended = Exited("no test was using it", null);
+        FailureReport.Write(this, "between-tests", ended);
+        return ended;
     }
 
     /// <summary>The whole text of a pane. Most of those that nothing was written to yet have no document, and only answer that they failed.</summary>
@@ -480,6 +508,9 @@ public sealed class VisualStudioApp : IDisposable
         }
     }
 
+    // The codes of Windows are known by their hexadecimal form.
+    private string ExitCode => tree.Root.ExitCode < 0 ? $"0x{tree.Root.ExitCode:X8}" : $"{tree.Root.ExitCode}";
+
     private AutomationElement FindElement(string what, Func<AutomationElement, AutomationElement?> find, TimeSpan? limit) => Wait.For(
         what,
         () =>
@@ -506,6 +537,9 @@ public sealed class VisualStudioApp : IDisposable
         }
     }
 
-    private VisualStudioExitedException Exited(string doing, Exception? cause) =>
-        new($"Visual Studio ended with {tree.Root.ExitCode} while {doing}.", cause);
+    private VisualStudioExitedException Exited(string doing, Exception? cause)
+    {
+        isEndKnown = true;
+        return new($"Visual Studio ended with {ExitCode} while {doing}.", cause);
+    }
 }

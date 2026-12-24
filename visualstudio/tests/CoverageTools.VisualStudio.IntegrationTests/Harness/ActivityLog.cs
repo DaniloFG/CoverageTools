@@ -29,18 +29,23 @@ public sealed class ActivityLog
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var reader = new StreamReader(stream, Encoding.Unicode, detectEncodingFromByteOrderMarks: true);
 
-        // Entry by entry: the document is only well formed after Visual Studio ends.
-        return new ActivityLog(EntryPattern.Matches(reader.ReadToEnd()).Cast<Match>()
-            .Where(match => !match.Value.StartsWith("<!--", StringComparison.Ordinal))
-            .Select(match => Parse(match.Value))
-            .ToArray());
+        return Parse(reader.ReadToEnd());
     }
+
+    // Entry by entry: the document is only well formed after Visual Studio ends.
+    internal static ActivityLog Parse(string text) => new(EntryPattern.Matches(text).Cast<Match>()
+        .Where(match => !match.Value.StartsWith("<!--", StringComparison.Ordinal))
+        .Select(match => ParseEntry(match.Value))
+        .ToArray());
 
     /// <summary>Whether the package finished loading.</summary>
     public bool HasLoaded(Guid package) =>
         Entries.Any(entry => entry.Description.StartsWith("End package load", StringComparison.Ordinal) && entry.Guid == package);
 
-    private static ActivityLogEntry Parse(string text)
+    /// <summary>Whether it goes up to some moment before the package began to load. One without entries does not say.</summary>
+    public bool EndsBefore(Guid package) => Entries.Count > 0 && Entries.All(entry => entry.Guid != package);
+
+    private static ActivityLogEntry ParseEntry(string text)
     {
         try
         {

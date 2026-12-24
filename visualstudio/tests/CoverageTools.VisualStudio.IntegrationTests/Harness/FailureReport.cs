@@ -39,6 +39,10 @@ internal static class FailureReport
             Part("closed", app.CloseDialogs);
             Part("output panes", () => ReadOutputPanes(app));
         }
+        else
+        {
+            Part("how Visual Studio ended", app.DescribeEnd);
+        }
 
         Part("parts of the extension that the editor could not compose", () => app.Hive.ReadCompositionErrors("CoverageTools").Take(MostLines));
         Part("errors in the activity log", () => app.ReadActivityLog().Errors.Select(entry => entry.ToString()));

@@ -57,9 +57,9 @@ dotnet test visualstudio/probe/ProbeTests -c Release --no-build --logger "consol
 
 The tests use the mouse and the keyboard, so the machine is theirs while they run. Everything is done in a hive of its own (`/rootSuffix`), which is deleted before each run. Two things reach further: `RemoteSettings\TurnOffSwitch`, a value of the user that has no place in a hive, and the installer, which ends by running `devenv /updateconfiguration` without naming the hive.
 
-**What a run leaves** in the results folder: `harness.log` (the same lines that the console shows), `VSIXInstaller.log`, `ActivityLog.xml` and the photographs. In CI they are the artifact `results-2022` or `results-2026`.
+**What a run leaves** in the results folder: `harness.log` (the same lines that the console shows), `VSIXInstaller.log`, `ActivityLog.xml` and the photographs. In CI they are the artifact `results-2022` or `results-2026`, with a `devenv.exe.<process>.dmp` if Visual Studio crashed, to open in another one.
 
-**When a test fails**, look for `FAILED` and its name in the log. After it come the windows that were open, the text of the dialogs, what was closed, the end of each output pane, the parts of the extension that the editor could not compose, and the activity log: its errors and its end. The photographs are `failed-<test>.png`, of Visual Studio, and `failed-<test>-screen.png`.
+**When a test fails**, look for `FAILED` and its name in the log. After it come the windows that were open, the text of the dialogs, what was closed, the end of each output pane, the parts of the extension that the editor could not compose, and the activity log: its errors and its end. If Visual Studio is gone, its exit code and what Windows wrote about the crash are there too. The photographs are `failed-<test>.png`, of Visual Studio, and `failed-<test>-screen.png`.
 
 The photographs are also in the log of the job, in base64, for where artifacts cannot be downloaded:
 
@@ -77,7 +77,7 @@ Visual Studio opens once for the whole run: it takes minutes to prepare and seco
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 public sealed class SampleFixture()
-    : VisualStudioFixture("the Id in the manifest", rootSuffix: "CoverageTools", solutionPath);
+    : VisualStudioFixture("the Id in the manifest", new Guid(Ids.PackageString), rootSuffix: "CoverageTools", solutionPath);
 
 [CollectionDefinition(Name)]
 public sealed class SampleCollection : ICollectionFixture<SampleFixture>
@@ -105,6 +105,7 @@ public sealed class WindowTests(SampleFixture fixture)
 - **The fixture copies the folder of the solution** and opens the copy (`fixture.SolutionDirectory`): tests may write to it. The names of the folders above it change from run to run.
 - **Tests run in no particular order**, in the same Visual Studio: each opens what it needs, and counts on nothing being closed. The classes, though, have always run by the name of their files.
 - **A test may end Visual Studio**: `app.Quit(limit)` gives the exit code, and the next test that takes `fixture.App` opens another one, with an `ActivityLog-2.xml`. It takes half a minute, so its place is the last class.
+- **A Visual Studio that ends on its own fails the test that was using it**, or the next one if none was, and the one after that has another. There is one exception, once in a run: when it ends while it opens and its activity log has nothing about the package yet, nothing of the extension had run, and it is opened again. The log says so in capitals, with the cause, and the page of the run has a warning.
 - **The project of the tests needs nothing that it does not have.** The tests run in 64 bits, and the attribute above turns the parallelism off without a file of settings.
 - **Nothing is ready when the call returns.** `FindElement`, `WaitForOutput`, `WaitForPackage` and `SelectInSolutionExplorer` wait on their own, and say what there was instead when the time runs out. For anything else there is `Wait.Until`.
 
@@ -166,6 +167,7 @@ The first three and the last are what the tests of Roslyn set, and nothing was t
 - A hive that is new stops at "Sign in to Visual Studio", with nobody to answer. `/resetsettings` with `/command File.Exit` goes through it.
 - `/resetsettings` right after the installer takes 55 to 90 s. On a hive that the installer had not touched it was still running after two and a half minutes, in both versions: hence the order.
 - Once, in 2026, it was still running after 4 minutes, with no window left. The harness gives it 30 s without a window and ends it. The next start was as good as any.
+- Once, a 2022 ended 12 s after it was told to open the solution, with 0xC0000374, a heap that something had written over, and before it loaded the extension (job 159778921073). Why is not known: since then the harness writes down what Windows says about a crash, and opens it again.
 - In 2022, a minute and a half after the start, a page asked for a work account. It belongs to no process of Visual Studio, which does not answer while the page is open: 50 s in the middle of whichever test is running. It came after the chat of Copilot and, with the settings above, never again.
 - `dotnet test` leaves `MSBUILD…` and `DOTNET_…` variables in the environment of the tests, and Visual Studio would inherit them and look for the SDK where they say. The harness takes them out.
 - So it does with `CI` and `GITHUB_ACTIONS`: with them, Microsoft.Testing.Platform writes the codes of colours to an output that shows them as text.

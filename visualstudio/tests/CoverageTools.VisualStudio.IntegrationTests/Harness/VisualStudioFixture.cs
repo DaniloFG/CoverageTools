@@ -10,15 +10,19 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 public abstract class VisualStudioFixture : IDisposable
 {
     private readonly string solution;
+    private readonly Guid package;
     private VisualStudioApp app;
     private int openings;
+    private bool isSecondChanceSpent;
 
     /// <param name="extensionId">The Id in the manifest of the .vsix.</param>
+    /// <param name="package">The package that the extension loads by itself. Until it begins to, nothing of the extension runs.</param>
     /// <param name="rootSuffix">The name of the hive. It is deleted before each run.</param>
     /// <param name="solutionPath">The solution to open. A copy of its folder is what Visual Studio sees and changes.</param>
     /// <param name="prepareSolution">What to do in the folder of the copy before it is open, while the extension is installed.</param>
-    protected VisualStudioFixture(string extensionId, string rootSuffix, string solutionPath, Action<string>? prepareSolution = null)
+    protected VisualStudioFixture(string extensionId, Guid package, string rootSuffix, string solutionPath, Action<string>? prepareSolution = null)
     {
+        this.package = package;
         if (HarnessSettings.Screen is { } screen)
         {
             Display.Resize(screen);
@@ -45,14 +49,17 @@ public abstract class VisualStudioFixture : IDisposable
     public string SolutionDirectory { get; }
 
     /// <summary>Visual Studio with the solution open. One that ended, as a test may want, is opened again.</summary>
+    /// <exception cref="VisualStudioExitedException">It ended on its own, and no test has failed for that yet. The next one has another.</exception>
     public VisualStudioApp App
     {
         get
         {
             if (!app.IsRunning)
             {
+                var unseen = app.FindUnseenEnd();
                 app.Dispose();
                 app = Open();
+                if (unseen is not null) throw unseen;
             }
 
             return app;
@@ -88,8 +95,22 @@ public abstract class VisualStudioFixture : IDisposable
 
     private VisualStudioApp Open()
     {
+        var started = DateTime.Now;
         openings++;
         var log = openings == 1 ? "ActivityLog.xml" : $"ActivityLog-{openings}.xml";
-        return HarnessLog.Time("open the solution", () => VisualStudioApp.Start(Hive, solution, log));
+        try
+        {
+            return HarnessLog.Time("open the solution", () => VisualStudioApp.Start(Hive, solution, log));
+        }
+        catch (VisualStudioExitedException ended) when (
+            !isSecondChanceSpent && ActivityLog.Read(Path.Combine(HarnessSettings.ResultsDirectory, log)).EndsBefore(package))
+        {
+            // Nothing of the extension had run, so it is not to blame. Once: a Visual Studio that never starts is a failure.
+            isSecondChanceSpent = true;
+            var cause = CrashLog.Read(Path.GetFileName(Hive.Instance.DevenvPath), started).Select(line => $"{Environment.NewLine}    {line}");
+            HarnessLog.Write(
+                $"******** VISUAL STUDIO IS OPENED AGAIN, ONLY THIS ONCE. {ended.Message} It had not begun to load the extension.{string.Concat(cause)}");
+            return Open();
+        }
     }
 }
