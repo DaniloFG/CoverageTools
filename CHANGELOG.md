@@ -49,6 +49,19 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
     runs another project of the folder.
 - A report in a folder whose name begins with two dots no longer shows its
   coverage on a file of the same name elsewhere in the workspace.
+- Running a folder with tens of thousands of Vitest test files no longer waits
+  up to a minute before it starts.
+- On Windows, running a Vitest file that was opened under another spelling of
+  its path, such as `SRC` for `src`, no longer leaves out that very file.
+- A run of pytest no longer measures more than the packages that `--cov=` names
+  in `pytest.toml`, in `.pytest.toml` or below a header with a comment, such as
+  `[pytest] ; ours`.
+- A `--cov` that belongs to another tool in `pyproject.toml`, such as a task of
+  Poe the Poet, no longer leaves a run of pytest without coverage.
+- A `test` script that has the text `--test` elsewhere, too, as in
+  `LABEL="my --test run" node --test`, no longer runs without coverage.
+- A project in the root of a drive shows the drive as its name, no longer an
+  empty one.
 
 ## [0.1.2] - 2026-12-23
 
