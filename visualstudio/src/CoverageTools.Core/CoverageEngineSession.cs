@@ -202,7 +202,8 @@ internal sealed class CoverageEngineSession
         if (state is null) return [];
         var files = _services.MakeReader();
         var items = new List<RunItem>();
-        foreach (var path in paths)
+        // Visual Studio also has items that are nowhere on the disk.
+        foreach (var path in paths.Where(_rules.IsAbsolute))
         {
             var place = _rules.Resolve(_rules.Canonical(path));
             var kind = files.KindOf(place);
