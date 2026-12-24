@@ -1,8 +1,9 @@
+import type { SpawnOptions } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
-import { cmdCommandLine, exec, quoteForCmd } from '../../../src/runner/exec';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { cmdCommandLine, exec, programOnPath, quoteForCmd } from '../../../src/runner/exec';
 
 const NODE = process.execPath;
 
@@ -135,6 +136,80 @@ test('a command that does not exist rejects with a spawn error', async () => {
     { command: 'ct-no-such-command-for-sure', args: [], cwd: dir },
     { onOutput: () => {}, signal: new AbortController().signal },
   )).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+test('a program in the folder of the project does not stand in for the one on the PATH', async () => {
+  // Windows looks in the folder a program is to run in first, when it is left to it.
+  writeFileSync(path.join(dir, process.platform === 'win32' ? 'node.exe' : 'node'), 'not Node', { mode: 0o755 });
+  let out = '';
+  const r = await exec(
+    { command: 'node', args: ['-p', '6 * 7'], cwd: dir, env: { PATH: [path.dirname(NODE), process.env.PATH].join(path.delimiter) } },
+    { onOutput: c => { out += c; }, signal: new AbortController().signal },
+  );
+  expect([r.code, out.trim()]).toEqual([0, '42']);
+});
+
+/** What `programOnPath` finds for a command run in a project, when there are only `files`. */
+const onPath = (command: string, files: string, env: NodeJS.ProcessEnv = { Path: 'C:\\tools;;D:\\node js\\;"C:\\quoted; dir";bin;C:\\last' }) =>
+  programOnPath(command, 'C:\\work\\\u00c1rea', env, p => files.toLowerCase().split('|').includes(p.toLowerCase()));
+
+test.each([
+  ['dotnet', 'C:\\last\\dotnet.exe', 'C:\\last\\dotnet.exe'],
+  ['dotnet', 'C:\\last\\dotnet.exe|C:\\tools\\dotnet.exe|C:\\work\\\u00c1rea\\dotnet.exe', 'C:\\tools\\dotnet.exe'],
+  ['node', 'D:\\node js\\node.exe', 'D:\\node js\\node.exe'],
+  ['node', 'C:\\quoted; dir\\node.exe', 'C:\\quoted; dir\\node.exe'],
+  ['node.exe', 'C:\\tools\\node.exe', 'C:\\tools\\node.exe'],
+  ['python3.11', 'C:\\tools\\python3.11.exe', 'C:\\tools\\python3.11.exe'],
+  ['tool', 'C:\\tools\\tool.exe|C:\\tools\\tool.com', 'C:\\tools\\tool.com'],
+  ['tool.com', 'C:\\tools\\tool.com.exe|C:\\tools\\tool.com', 'C:\\tools\\tool.com'],
+  ['tool', 'C:\\work\\\u00c1rea\\bin\\tool.exe', 'C:\\work\\\u00c1rea\\bin\\tool.exe'],
+])('on Windows, %s is looked for in the PATH: %s', (command, files, expected) => {
+  expect(onPath(command, files)).toBe(expected);
+});
+
+test.each([
+  ['dotnet', 'C:\\work\\\u00c1rea\\dotnet.exe'], ['dotnet', 'C:\\tools\\dotnet'], ['dotnet', 'C:\\tools\\dotnet.cmd'],
+  ['tool.txt', 'C:\\elsewhere\\tool.txt'], ['', 'C:\\tools\\.exe'],
+  // A path is one already.
+  ['tools\\run', 'C:\\tools\\tools\\run.exe'], ['./run', 'C:\\tools\\run.exe'], ['C:run', 'C:\\tools\\run.exe'], ['D:\\py\\python.exe', 'D:\\py\\python.exe'],
+])('on Windows, %j is not on the PATH: %s', (command, files) => {
+  expect(onPath(command, files)).toBeUndefined();
+});
+
+test('the PATH is the one Node gives a process on Windows: the first of its spellings', () => {
+  const both = 'C:\\one\\node.exe|C:\\two\\node.exe';
+  expect(onPath('node', both, { path: 'C:\\one', PATH: 'C:\\two' })).toBe('C:\\two\\node.exe');
+  expect(onPath('node', both, {})).toBeUndefined();
+});
+
+test('Windows is given the program that the PATH has, under the name it was asked by', async () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  const started: Array<[string, string[], SpawnOptions]> = [];
+  vi.resetModules();
+  vi.doMock('node:child_process', () => ({ spawn: (...call: [string, string[], SpawnOptions]) => { started.push(call); throw new Error('not here'); } }));
+  vi.doMock('node:fs', () => ({
+    lstatSync: (p: string) => {
+      if (p === 'C:\\locked\\node.exe') throw new Error('EPERM');
+      return /^C:\\(?:folder|tools)\\node\.exe$/.test(p) ? { isDirectory: () => p.startsWith('C:\\folder') } : undefined;
+    },
+  }));
+  Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+  try {
+    const onWindows = (await import('../../../src/runner/exec')).exec;
+    for (const command of ['node', 'python']) {
+      await expect(onWindows(
+        { command, args: ['-v'], cwd: 'C:\\w', env: { PATH: 'C:\\locked;C:\\folder;C:\\tools' } },
+        { onOutput: () => {}, signal: new AbortController().signal },
+      )).rejects.toThrow('not here');
+    }
+  } finally {
+    Object.defineProperty(process, 'platform', platform);
+    vi.doUnmock('node:child_process');
+    vi.doUnmock('node:fs');
+    vi.resetModules();
+  }
+  // What the PATH does not have is left to Windows, as it was.
+  expect(started.map(([program, args, options]) => [program, args, options.argv0])).toEqual([['C:\\tools\\node.exe', ['-v'], 'node'], ['python', ['-v'], 'python']]);
 });
 
 test('shell: true runs a full command line', async () => {
