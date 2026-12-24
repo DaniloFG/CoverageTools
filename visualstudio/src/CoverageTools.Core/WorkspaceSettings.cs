@@ -14,5 +14,6 @@ public static class WorkspaceSettings
     /// user's; so does everything when the file is not a JSON object. Comments and trailing commas are taken, as VS Code takes them.
     /// </summary>
     /// <param name="json">The content of the file; null when there is none.</param>
-    public static EngineSettings Apply(string? json, EngineSettings user) => throw new NotImplementedException();
+    public static EngineSettings Apply(string? json, EngineSettings user) =>
+        json is not null && WorkspaceSettingsFile.Read(json, RelativePath, static _ => { }) is { } file ? file.Over(user) : user;
 }
