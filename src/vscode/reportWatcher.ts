@@ -239,9 +239,9 @@ export class ReportWatcher {
   }
 
   /**
-   * The owning project's key. When projects share a directory (Node and Python at one root) and the
-   * report's format does not tell them apart, each format gets its own key, so that their reports
-   * do not replace each other; the store unions them when it merges.
+   * The owning project's key. When projects share a directory (two .NET projects) and neither the
+   * report's name nor its format tells them apart, each format gets its own key, so that their
+   * reports do not replace each other; the store unions them when it merges.
    */
   private ownerKeyOf(path: string): string | undefined {
     const format = formatOf(path);

@@ -116,13 +116,14 @@ public class MergeTests
         Assert.Throws<ArgumentException>(() => Union());
         var file = Files.Of("/w/a.ts", (1, 1));
         Assert.Throws<ArgumentException>(() => Union(file, Files.Of("/w/A.ts", (1, 1))));
-        Assert.Throws<ArgumentException>(() => Union(file, file, Files.Of("/w/b.ts", (1, 1))));
+        var error = Assert.Throws<ArgumentException>(() => Union(file, file, Files.Of("/w/b.ts", (1, 1))));
+        Assert.Contains("/w/a.ts and /w/b.ts", error.Message);
     }
 
     [Fact]
     public void A_file_given_many_times_takes_a_time_that_grows_with_its_records()
     {
-        const int Count = 40_000;
+        const int Count = 80_000;
         var once = Enumerable.Range(1, Count).Select(line => Files.Of("/w/a.ts", (0, 1), ((uint)line, 1))).ToArray();
 
         var file = Assert.Single(Bounded.Run(() => Merge.UnionFileLists(once, once, PathRules.Posix)));

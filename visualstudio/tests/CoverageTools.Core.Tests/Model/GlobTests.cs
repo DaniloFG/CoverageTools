@@ -101,6 +101,14 @@ public class GlobTests
     }
 
     [Fact]
+    public void Characters_beyond_ASCII_are_told_apart_also_when_one_was_asked_about_before()
+    {
+        var set = new GlobSet(["\u00e9.cs", "\u00fc.ts"]);
+        string[] paths = ["\u00e9.cs", "\u00fc.cs", "\u00e8.cs", "\u00e9.ts", "\u00fc.ts", "\u00e8.ts"];
+        for (var round = 0; round < 2; round++) Assert.Equal(["\u00e9.cs", "\u00fc.ts"], paths.Where(set.IsMatch));
+    }
+
+    [Fact]
     public void Upper_and_lower_case_differ_in_every_culture()
     {
         var before = Thread.CurrentThread.CurrentCulture;
@@ -220,6 +228,16 @@ public class GlobTests
         Assert.Equal(expected, Bounded.Run(() => Glob.MatchesAny(path, [glob])));
     }
 
+    /// <summary>At each character the path can be at 80,000 places of the glob, which are worked out once.</summary>
+    [Theory]
+    [InlineData("a")]
+    [InlineData("\u00e9")]
+    public void A_long_path_goes_quickly_through_many_alternatives(string part)
+    {
+        var glob = $"{{{string.Join(",", Enumerable.Range(0, 40_000).Select(i => $"*{i}"))}}}";
+        Assert.False(Bounded.Run(() => Glob.MatchesAny(Bounded.Repeat(part), [glob])));
+    }
+
     [Fact]
     public void A_long_list_of_alternatives_takes_a_time_that_grows_with_its_length()
     {
@@ -247,8 +265,8 @@ public class GlobTests
     public void Globs_are_prepared_once_and_not_kept_without_limit()
     {
         // The other tests use the same memo, which may start over between two calls.
-        const string Known = "**/node_modules/**";
-        Assert.Contains(Enumerable.Range(0, 20), _ => ReferenceEquals(Glob.Compile(Known), Glob.Compile(Known)));
+        string[] known = ["**/node_modules/**", "**/bin/**"];
+        Assert.Contains(Enumerable.Range(0, 20), _ => known.Select(Glob.Compile).ToArray().SequenceEqual(known.Select(Glob.Compile)));
 
         for (var i = 0; i < 2_000; i++) Glob.MatchesAny("a", [$"**/{i}"]);
 
