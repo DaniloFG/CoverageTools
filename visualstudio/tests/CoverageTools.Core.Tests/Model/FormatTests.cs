@@ -72,7 +72,8 @@ public class FormatTests
             var exponent = (int)(bits >> 52) - 1075;
             var mantissa = new BigInteger((bits & ((1L << 52) - 1)) | (percent == 0 ? 0 : 1L << 52));
             // Half up: (2 * 100 * value + 1) / 2, in whole numbers.
-            var hundredths = (((mantissa * 200) + BigInteger.Pow(2, -exponent)) / BigInteger.Pow(2, 1 - exponent)).ToString("000", CultureInfo.InvariantCulture);
+            var rounded = ((mantissa * 200) + BigInteger.Pow(2, -exponent)) / BigInteger.Pow(2, 1 - exponent);
+            var hundredths = rounded.ToString("000", CultureInfo.InvariantCulture);
             Assert.Equal($"{hundredths[..^2]}.{hundredths[^2..]}%", CoverageFormat.Percent(fraction));
         });
     }
@@ -155,6 +156,7 @@ public class FormatTests
         Assert.Equal("/repo/a", CoverageFormat.ProjectLabel("/repo/a", [new("odd", "repo")], PathRules.Posix));
     }
 
-    private static FileSummary Summary((int Covered, int Total) statements, (int Covered, int Total) branches = default, (int Covered, int Total) declarations = default) =>
+    private static FileSummary Summary(
+        (int Covered, int Total) statements, (int Covered, int Total) branches = default, (int Covered, int Total) declarations = default) =>
         new(new(statements.Covered, statements.Total), new(branches.Covered, branches.Total), new(declarations.Covered, declarations.Total));
 }
