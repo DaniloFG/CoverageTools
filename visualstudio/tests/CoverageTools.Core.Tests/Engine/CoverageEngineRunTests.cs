@@ -40,7 +40,8 @@ public sealed class CoverageEngineRunTests : IDisposable
             "coverage /w/api/a.js /w/web/a.js",
         ], _bench.Told.Skip(told).Where(line => line != "busy"));
         Assert.Empty(_bench.Notices);
-        await Eventually.TrueAsync(() => !Engine.IsBusy && _bench.Told.Last() == "busy");
+        // The queue tells that it is idle on its own, before or after what the last run changed.
+        await Eventually.TrueAsync(() => !Engine.IsBusy && _bench.Told.Count(line => line == "busy") >= 2);
         Assert.Equal(2, _bench.Told.Count(line => line == "busy"));
     }
 
