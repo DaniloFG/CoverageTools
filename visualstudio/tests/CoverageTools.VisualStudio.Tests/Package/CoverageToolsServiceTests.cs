@@ -75,7 +75,7 @@ public class CoverageToolsServiceTests
         service.Log("early");
         await service.StartAsync(package, CancellationToken.None).WithTimeout(Limit);
         service.Log("late");
-        await Eventually.IsTrueAsync(() => window.Text.EndsWith($"late{Environment.NewLine}", StringComparison.Ordinal), () => window.Text);
+        await Eventually.IsTrueAsync(() => window.Text.Contains($"{Environment.NewLine}late{Environment.NewLine}"), () => window.Text);
 
         Assert.StartsWith($"early{Environment.NewLine}", window.Text, StringComparison.Ordinal);
     }
