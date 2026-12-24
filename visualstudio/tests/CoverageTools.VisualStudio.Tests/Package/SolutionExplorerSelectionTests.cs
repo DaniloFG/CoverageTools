@@ -58,7 +58,11 @@ public class SolutionExplorerSelectionTests
         _selection.Several = new FakeItems([(_project, 2), (null, VSConstants.VSITEMID_ROOT), (_project, 1)]);
 
         Assert.Equal(
-            [new SelectedNode(false, null, @"c:\w\a\sub\"), new SelectedNode(true, null, null), new SelectedNode(false, @"C:\w\a\Tests.cs", @"c:\w\a\tests.cs")],
+            [
+                new SelectedNode(false, null, @"c:\w\a\sub\"),
+                new SelectedNode(true, null, null),
+                new SelectedNode(false, @"C:\w\a\Tests.cs", @"c:\w\a\tests.cs"),
+            ],
             SolutionExplorerSelection.Nodes(_selection));
     }
 

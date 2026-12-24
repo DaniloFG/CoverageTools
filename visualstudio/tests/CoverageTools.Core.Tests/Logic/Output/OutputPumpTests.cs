@@ -14,14 +14,28 @@ public class OutputPumpTests
     private readonly OutputPump _pump;
     private Func<Task> _finish = () => Task.CompletedTask;
 
-    public OutputPumpTests() => _pump = new OutputPump(
-        _clock,
-        text =>
-        {
-            _written.Add(text);
-            return _finish();
-        },
-        _failures.Enqueue);
+    public OutputPumpTests()
+    {
+        _pump = Pump();
+        _pump.Start();
+    }
+
+    [Fact]
+    public void What_comes_before_there_is_something_to_write_to_goes_first()
+    {
+        var pump = Pump();
+        pump.WriteLine("1");
+        pump.WriteLine("2");
+        Assert.False(_written.TryTake(out var early, TimeSpan.FromMilliseconds(50)), $"It wrote {early}");
+
+        pump.Start();
+        Assert.Equal(Text("1", "2"), Written());
+
+        WaitForPause();
+        pump.WriteLine("3");
+        _clock.Advance(OutputPump.Interval);
+        Assert.Equal(Text("3"), Written());
+    }
 
     [Fact]
     public void The_first_line_is_written_at_once()
@@ -120,6 +134,15 @@ public class OutputPumpTests
         _clock.Advance(OutputPump.Interval);
         Assert.Equal(Text("2"), Written());
     }
+
+    private OutputPump Pump() => new(
+        _clock,
+        text =>
+        {
+            _written.Add(text);
+            return _finish();
+        },
+        _failures.Enqueue);
 
     private static string Text(params string[] lines) => string.Concat(lines.Select(line => line + Environment.NewLine));
 

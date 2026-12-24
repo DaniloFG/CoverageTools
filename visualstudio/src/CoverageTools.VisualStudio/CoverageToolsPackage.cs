@@ -62,7 +62,7 @@ public sealed class CoverageToolsPackage : AsyncPackage
         // Asked for by the first menu that opens. One that cannot be made only takes its two commands along.
         var navigator = new Lazy<IUncoveredLineNavigator>(components.GetService<IUncoveredLineNavigator>);
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-        PackageCommands.Register(menu, new CommandTable(service, navigator, SelectedPathsNow, service.Tasks, service.WriteLine));
+        PackageCommands.Register(menu, new CommandTable(service, navigator, SelectedPathsNow, service.Tasks, service.Log));
 
         IReadOnlyList<string> SelectedPathsNow() => SelectedPaths.Of(SolutionExplorerSelection.Nodes(selection), service.Place, PathRules.Current);
     }
@@ -101,7 +101,7 @@ public sealed class CoverageToolsPackage : AsyncPackage
         }
         catch (Exception error)
         {
-            if (_service is { } service) service.WriteLine($"{failure}: {error}");
+            if (_service is { } service) service.Log($"{failure}: {error}");
             else OutputPane.LogWithoutPane($"{failure}: {error}");
         }
     }

@@ -9,7 +9,7 @@ namespace CoverageTools.VisualStudio.Logic.Output;
 /// </summary>
 /// <param name="write">Writes a text, which ends in a line break. Not called again before it ends.</param>
 /// <param name="failed">Gets what <paramref name="write"/> fails with: there is no output to say it in.</param>
-/// <remarks>Any thread. Lines come out in the order they come in.</remarks>
+/// <remarks>Any thread. Lines come out in the order they come in, and none before <see cref="Start"/>.</remarks>
 internal sealed class OutputPump(IClock clock, Func<string, Task> write, Action<Exception> failed)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(100);
@@ -17,8 +17,11 @@ internal sealed class OutputPump(IClock clock, Func<string, Task> write, Action<
     private readonly object _lock = new();
     private StringBuilder _waiting = new();
 
-    /// <summary>Whether a text is being written, or the pause after it is under way.</summary>
-    private bool _isBusy;
+    /// <summary>Whether a text is being written, or the pause after it is under way. The pause before the first one ends with <see cref="Start"/>.</summary>
+    private bool _isBusy = true;
+
+    /// <summary>There is something to write to from now on. Called once, not on the UI thread.</summary>
+    public void Start() => OnPauseEnded();
 
     /// <summary>Neither waits nor goes to the UI thread.</summary>
     public void WriteLine(string line)

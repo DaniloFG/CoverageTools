@@ -22,8 +22,8 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
 {
     private readonly JoinableTaskFactory _mainThread;
     private readonly Lazy<IProjectPicker> _picker;
+    private readonly OutputPane _output;
     private readonly StateStore _state;
-    private volatile OutputPane? _output;
     private volatile PackageWindows? _windows;
     private volatile Started? _started;
     private volatile bool _isDisposed;
@@ -34,8 +34,9 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         // Not the factory of the package, which waits for its tasks when Visual Studio closes: a run is left behind.
         _mainThread = joinableTaskContext.Factory;
         _picker = picker;
-        _state = new StateStore(_mainThread, this, WriteLine);
-        Tasks = new LooseTasks(_mainThread, WriteLine);
+        _output = new OutputPane(_mainThread);
+        _state = new StateStore(_mainThread, this, Log);
+        Tasks = new LooseTasks(_mainThread, Log);
     }
 
     public CoverageSnapshot Coverage => _state.Current.Coverage;
@@ -75,9 +76,8 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
     public async Task StartAsync(AsyncPackage package, CancellationToken cancellationToken)
     {
         await TaskScheduler.Default;
-        var output = new OutputPane(package, _mainThread);
-        _output = output;
-        var windows = new PackageWindows(package, _mainThread, output);
+        _output.Start(package);
+        var windows = new PackageWindows(package, _mainThread, _output);
         _windows = windows;
         try
         {
@@ -110,7 +110,7 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
 
     public Task ShowOutputAsync() => ShowAsync("Could not open the output", windows => windows.ShowOutputAsync());
 
-    public void Log(string line) => WriteLine(line);
+    public void Log(string line) => _output.WriteLine(line);
 
     public Task OpenFileAsync(string path, int? line) => ShowAsync("Could not open the file", windows => windows.OpenFileAsync(path, line));
 
@@ -125,13 +125,6 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
             options.ShowMarks = !options.ShowMarks;
             options.SaveSettingsToStorage();
         });
-    }
-
-    /// <summary>For the output pane; before there is one, for the log of Visual Studio. Any thread.</summary>
-    public void WriteLine(string line)
-    {
-        if (_output is { } output) output.WriteLine(line);
-        else OutputPane.LogWithoutPane(line);
     }
 
     /// <summary>Tells the user that something could not be done, with the details in the output.</summary>
@@ -150,15 +143,15 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
     {
         var options = ReadOptions(package);
         var taskCenter = await package.GetServiceAsync(typeof(SVsTaskStatusCenterService)) as IVsTaskStatusCenterService;
-        if (taskCenter is null) WriteLine("Visual Studio did not give IVsTaskStatusCenterService: the progress of the runs is not shown.");
+        if (taskCenter is null) Log("Visual Studio did not give IVsTaskStatusCenterService: the progress of the runs is not shown.");
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
         var preparation = new RunPreparation(package, _mainThread);
         await TaskScheduler.Default;
 
-        var host = new ServiceHost(windows, options, new Preparation(preparation, preparation, WriteLine), taskCenter, WriteLine);
+        var host = new ServiceHost(windows, options, new Preparation(preparation, preparation, Log), taskCenter, Log);
         var engine = new EngineAdapter(new CoverageEngine(new EngineOptions { C8Bin = PackageFiles.C8Bin }));
-        var core = new ServiceCore(_mainThread, _state, engine, host, _picker, Picked, WriteLine);
-        var roots = new SolutionRoots(package, _mainThread, core.Open, error => Fail("Could not look for tests in what is open", error), WriteLine);
+        var core = new ServiceCore(_mainThread, _state, engine, host, _picker, Picked, Log);
+        var roots = new SolutionRoots(package, _mainThread, core.Open, error => Fail("Could not look for tests in what is open", error), Log);
         _started = new Started(core, options, roots);
 
         options.Applied += (_, _) => Apply(core, options);
@@ -193,18 +186,20 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
     {
         try
         {
-            return (OptionsPage)package.GetDialogPage(typeof(OptionsPage));
+            var options = (OptionsPage)package.GetDialogPage(typeof(OptionsPage));
+            if (!options.WasRead) Log("Visual Studio did not give its settings, so the options are the default ones, and a change in them is not kept.");
+            return options;
         }
         catch (Exception error)
         {
-            WriteLine($"Could not read the options, so they are the default ones: {error}");
+            Log($"Could not read the options, so they are the default ones: {error}");
             return new OptionsPage(_mainThread.Context, settings: null);
         }
     }
 
     private void Apply(ServiceCore core, OptionsPage options)
     {
-        while (options.Problems.TryDequeue(out var problem)) WriteLine(problem);
+        while (options.Problems.TryDequeue(out var problem)) Log(problem);
         core.Configure(options.ToOptions());
     }
 

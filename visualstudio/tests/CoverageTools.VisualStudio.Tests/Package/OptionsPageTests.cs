@@ -31,8 +31,26 @@ public class OptionsPageTests
         next.LoadSettingsFromStorage();
 
         Assert.Equal(changed, next.ToOptions());
+        Assert.True(next.WasRead);
         Assert.Empty(next.Problems);
         Assert.Equal("""["**/dist/**", "a, b"]""", _settings["Exclude"].ToString());
+    }
+
+    [Fact]
+    public async Task Without_the_settings_of_Visual_Studio_the_options_are_the_default_ones_and_it_can_be_told()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var page = new OptionsPage(ThreadHelper.JoinableTaskContext, settings: null);
+        page.LoadSettingsFromStorage();
+
+        Assert.False(page.WasRead);
+        Assert.Equal(ExtensionOptions.Default, page.ToOptions());
+
+        var marks = new List<bool>();
+        page.Applied += (_, _) => marks.Add(page.ToOptions().ShowMarks);
+        page.ShowMarks = false;
+        page.SaveSettingsToStorage();
+        Assert.Equal([false], marks);
     }
 
     [Fact]
@@ -106,8 +124,8 @@ public class OptionsPageTests
         // Visual Studio keeps the options by these names: one that changes loses what users have set.
         string[] names =
         [
-            "Commands", "DotnetCollector", "DotnetExtraArgs", "Exclude", "MaxParallel", "NestedProjects", "NodeExtraArgs", "PythonExtraArgs", "PythonInterpreter",
-            "RunMode", "ShowBackgrounds", "ShowMarks", "WatchEnabled", "WatchGlobs",
+            "Commands", "DotnetCollector", "DotnetExtraArgs", "Exclude", "MaxParallel", "NestedProjects", "NodeExtraArgs", "PythonExtraArgs",
+            "PythonInterpreter", "RunMode", "ShowBackgrounds", "ShowMarks", "WatchEnabled", "WatchGlobs",
         ];
         Assert.Equal(names, options.Select(option => option.Name).OrderBy(name => name, StringComparer.Ordinal));
         Assert.Equal(names, typeof(EditedOptions).GetProperties().Select(option => option.Name).OrderBy(name => name, StringComparer.Ordinal));
