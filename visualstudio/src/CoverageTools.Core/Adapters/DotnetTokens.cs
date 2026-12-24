@@ -95,7 +95,7 @@ internal sealed class DotnetTokens(string source)
                 case '#':
                     if (ReadDirective()) return true;
                     break;
-                case '/' when SkipComment(out _):
+                case '/' when SkipComment():
                     break;
                 case '\'':
                     SkipCharacter();
@@ -233,9 +233,9 @@ internal sealed class DotnetTokens(string source)
         }
     }
 
-    private bool SkipComment(out bool closed)
+    /// <summary>Skips a comment that begins here, to the end of the source when it is not closed; false when none does.</summary>
+    private bool SkipComment()
     {
-        closed = true;
         if (IsAt(_at, "//"))
         {
             _at = EndOfLine(_at);
@@ -243,8 +243,7 @@ internal sealed class DotnetTokens(string source)
         }
         if (!IsAt(_at, "/*")) return false;
         var end = _source.IndexOf("*/", _at + 2, StringComparison.Ordinal);
-        closed = end >= 0;
-        _at = closed ? end + 2 : _source.Length;
+        _at = end < 0 ? _source.Length : end + 2;
         return true;
     }
 
@@ -344,8 +343,9 @@ internal sealed class DotnetTokens(string source)
     /// <summary>Skips the quotes that are here in a text. Whether they end it.</summary>
     private bool SkipQuotes(Text text)
     {
-        // Two in a verbatim text are a quote in it. Fewer than began a raw one are quotes in it, and more than those end it too.
-        var quotes = text.HasEscapes ? 1 : CountOf('"');
+        // Two are a quote in a verbatim text, and in one with escapes never together. Fewer than began a raw one are quotes in it, and more than
+        // those end it too, though that is an error.
+        var quotes = CountOf('"');
         _at += quotes;
         return text.IsRaw ? quotes >= text.Quotes : quotes % 2 == 1;
     }
@@ -390,8 +390,7 @@ internal sealed class DotnetTokens(string source)
         {
             switch (_source[_at])
             {
-                case '/' when SkipComment(out var closed):
-                    if (!closed) return false;
+                case '/' when SkipComment():
                     break;
                 case '\'':
                     if (!SkipCharacter()) return false;

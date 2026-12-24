@@ -59,6 +59,8 @@ public class DotnetSourceTests
     // Verbatim, with the prefix in either order.
     [InlineData("""$@"c:\{1} ""}"" {{" """)]
     [InlineData("""@$"c:\{1} ""}"" {{" """)]
+    [InlineData("@\"a\n  { \"\" // /* '\n\"")]
+    [InlineData("$@\"a{x}\n  {{ \"\" // /* '\n\"")]
     // Verbatim, beginning with a quote: three of them are no raw string there.
     [InlineData(""""" @"""" """"")]
     [InlineData(""""" @"""x"" {" """"")]
@@ -73,6 +75,9 @@ public class DotnetSourceTests
     [InlineData("""""" """"{ """ " """" """""")]
     [InlineData(""""" $$$$$$"""{{{{{ {{{{{{x}}}}}} } " """ """"")]
     [InlineData(" \"\"\"\n  { \"\" // /* '\n  \"\"\" ")]
+    [InlineData(" \"\"\" \t\n  { \"\" // /* '\n  \"\"\" ")]
+    // Ended by more quotes than began it, which is an error.
+    [InlineData(""""" """a"""" """"")]
     // Empty, and with escapes.
     [InlineData("""" "" """")]
     [InlineData("""" @"" """")]
@@ -96,7 +101,10 @@ public class DotnetSourceTests
     [InlineData("""$"{global::System.Math.Max(1, 2)}{" """)]
     [InlineData("""$"{when:h 'o''clock'}{" """)]
     [InlineData("""$"{when:'}" """)]
+    [InlineData("""$"{when:'}{F("{")}" """)]
     [InlineData("""$"{when:h \"o'clock\"}{" """)]
+    [InlineData("""$"{when:h \"}{F("{")}" """)]
+    [InlineData("""F(new A { S = $"{{\"" }, "")""")]
     [InlineData("""$"{(yes ? "a" : "b"),10:'}" """)]
     [InlineData("""$"{{{n:N2}}}" """)]
     [InlineData("""$"{{{F("{")}}}" """)]
@@ -113,9 +121,11 @@ public class DotnetSourceTests
     [InlineData("$\"\"\"{\n  F(\"{\")\n} \\\"\"\"")]
     [InlineData("$@\"{x:'\n}\"")]
     [InlineData("$\"\"\"\n  {x:'\n}\n  \"\"\"")]
+    [InlineData("$\"\"\"{x:'\n}\"\"\"")]
     // Without the brackets that the language asks for the rest of the condition is no format.
     [InlineData("""$"{F($"a") ? null : "{"}" """)]
     [InlineData("""$@"{F($"a") ? null : "{"}" """)]
+    [InlineData("""$"{F($"a") ? null : "}"}" """)]
     public void Holes_of_interpolated_texts_are_code_with_texts_of_its_own(string text) =>
         Assert.Equal(["A", "B", "C"], ClassesAround(text));
 
@@ -126,6 +136,12 @@ public class DotnetSourceTests
     [InlineData("""$"{F('a)}""")]
     [InlineData("""$"{x:h""")]
     [InlineData("""$"{x:h" + y""")]
+    [InlineData("$\"{x:h\n; // }\" {")]
+    [InlineData("$\"{F(\"a\n#region )}\" {\n#endregion")]
+    [InlineData("$\"{F('a\n#region )}\" {\n#endregion")]
+    [InlineData("$\"{x;\n#region }\" {\n#endregion")]
+    [InlineData("F($\"{x)\n#region }\" {\n#endregion")]
+    [InlineData("y[$\"{x]\n#region }\" {\n#endregion")]
     [InlineData("""$"{ a; }""")]
     [InlineData("\"not closed")]
     [InlineData("$\"not closed")]
@@ -156,6 +172,7 @@ public class DotnetSourceTests
         Assert.Equal(["N.A", "N.B"], Classes("[Fact]\nnamespace N;\npublic class A {}\npublic class B {}"));
         Assert.Empty(Classes("public class A {}"));
         Assert.Empty(Classes("[Fact]"));
+        Assert.Empty(Classes("[Fact] classes A {} [Fact] subclass B {}"));
     }
 
     [Theory]
@@ -225,6 +242,12 @@ public class DotnetSourceTests
     [InlineData("Fact Theory Test")]
     [InlineData("")]
     public void Knows_what_is_no_attribute_of_a_test(string source) => Assert.False(DotnetSource.HasTestAttributes(source));
+
+    [Theory]
+    [InlineData("class A { [Fact]")]
+    [InlineData("class A { [Fact,")]
+    [InlineData("class A { [Fact, Other")]
+    public void An_attribute_counts_where_the_source_ends_after_it(string source) => Assert.Equal(["A"], Classes(source));
 
     [Fact]
     public void Names_that_are_not_ASCII()
@@ -301,6 +324,8 @@ public class DotnetSourceTests
     {
         foreach (var x in new[] { " ", "\t", "\r\n", "\r", "\u000B", "\u000C", "\u0085", "\u00A0", "\u2028", "\u2029", "\u3000" })
             Assert.Equal(["N.A"], Classes($"namespace{x}N{x};{x}class{x}A{x}{{{x}[{x}Fact{x}]void T(){{}}}}"));
+        foreach (var end in new[] { "\n", "\r\n", "\r", "\u0085", "\u2028", "\u2029" })
+            Assert.Equal(["A"], Classes($"class A {{ string s = \"{{{end}; [Fact] void T() {{ }} }}"));
     }
 
     [Fact]
@@ -308,6 +333,7 @@ public class DotnetSourceTests
     {
         Assert.Equal(["N.A"], Classes("\uFEFF\uFEFFnamespace N;\uFEFF\uFEFFclass \uFEFFA {\uFEFF[\uFEFFFact]\uFEFF void T(){}}"));
         Assert.Equal(["N.Ab"], Classes("namespace N\uFEFF; class A\u200Bb\uFEFF { [Fa\uFEFFct] void T(){}}"));
+        Assert.Equal(["A"], Classes("#if false\n\uFEFF#endif\nclass A { [Fact] void T(){} }"));
         // It makes a name of a keyword.
         Assert.Equal(["B"], Classes("name\uFEFFspace N; cl\u00ADass A { } class B { [Fact] void T(){}}"));
     }
@@ -542,7 +568,7 @@ public class DotnetSourceTests
     public void Neither_do_a_long_name_and_all_that_comes_after_it()
     {
         var name = new string('n', Bounded.Size);
-        AssertIsBounded($"[{name}{Bounded.Repeat(",")}");
+        AssertIsBounded($"using A = Fact; [{name}{Bounded.Repeat(",")}");
         AssertIsBounded($"using {name} = Fact;{Bounded.Repeat($"class A {{ [A] }}")}");
         AssertIsBounded($"namespace {name};{Bounded.Repeat("class A { [Fact] }")}");
         AssertIsBounded($"namespace A{Bounded.Repeat(".A")}{Bounded.Repeat(";class A : XTests")}");
