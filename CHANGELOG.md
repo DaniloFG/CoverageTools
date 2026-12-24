@@ -39,8 +39,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   test classes that come after a string such as `@""""`.
 - With a .NET and a Node or Python project in the same folder, a report that
   a run of the extension writes there is no longer counted twice.
-- Folders whose name begins with two dots work like any other: the test files
-  in them can be run with coverage, and a report in one no longer shows its
+- A report in a folder whose name begins with two dots no longer shows its
   coverage on a file of the same name elsewhere in the workspace.
 
 ## [0.1.2] - 2026-12-23
