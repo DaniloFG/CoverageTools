@@ -85,7 +85,7 @@ public sealed class ProbeTests(ProbeFixture fixture)
 
         app.SelectInSolutionExplorer("Sample", "Dependencies");
         Assert.False(app.IsCommandAvailable(ProbeIds.CommandSet, ProbeIds.ItemCommand));
-        HarnessLog.Write(app.ReadOutputPane(ProbeIds.OutputPaneName)!);
+        HarnessLog.Write(app.WaitForOutput(ProbeIds.OutputPaneName, "Nothing on the disk is selected: ", Limit));
 
         void RunOn(string path, params string[] names)
         {
