@@ -173,6 +173,8 @@ The first three and the last are what the tests of Roslyn set, and nothing was t
 
 - A context menu is opened with the real right button. Before pressing any, the harness makes sure that what is under the pointer is the window of the element: a notice is on top of it now and then.
 - An item of a WPF tree is as wide as the tree, and as tall as all that is below it: a click in its middle hits nothing. The harness aims at its text.
+- A list of WPF keeps the row that has the keyboard when it is scrolled out of sight, and UI Automation gives it in no particular place: only what is inside the list, by its height on the screen, is what a person sees.
+- A row of a property grid, as in Tools > Options, is a `TreeItem` with an edge to drag in its middle. Two clicks on its name, at the left, change a value that is on or off.
 - Menus are windows of their own. One that a failed test leaves open takes the next click, so the report closes it with Escape.
 
 **The machine**
@@ -203,6 +205,8 @@ The first three and the last are what the tests of Roslyn set, and nothing was t
 | Page for a work account | In all 3 runs without the settings | Never |
 | Windows open after the reset | Solution Explorer | Solution Explorer, Git Changes |
 | Notice of an update, a few seconds in a corner | Always | Always |
+| Tools > Options | A dialog | A document. For an extension with a `DialogPage` it has a link, "General", that opens the dialog of 2022 |
+| The line of the caret, in an editor | Has a frame around it | Is washed from side to side, over the margins of the extensions too |
 
 Nothing in the extension nor in the tests asks which version it is.
 

@@ -33,7 +33,7 @@ internal static class FailureReport
         {
             Part("text of the other windows of Visual Studio", () => app.Windows()
                 .Where(window => window.Handle != app.MainWindow && window.IsLarge)
-                .SelectMany(window => AutomationElement.FromHandle(window.Handle).DescribeTree(maximumLines: 60).Prepend(window.ToString())));
+                .SelectMany(window => AutomationElement.FromHandle(window.Handle).DescribeTree().Prepend(window.ToString())));
 
             // Before the output: Visual Studio answers no call while a dialog is open. The next test needs it closed too.
             Part("closed", app.CloseDialogs);

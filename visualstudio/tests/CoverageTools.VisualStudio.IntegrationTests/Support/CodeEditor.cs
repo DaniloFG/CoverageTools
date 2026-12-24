@@ -11,16 +11,19 @@ public sealed class CodeEditor(VisualStudioApp app)
     // Of the 8 pixels of the stripe, where all three shapes of a mark are filled: a whole bar, the left half of one, and the frame of an empty one.
     private const int FilledColumn = 2;
 
-    private static readonly IReadOnlyDictionary<int, Mark> Colors = new Dictionary<int, Mark>
+    // How much of the colour of a mark is in the background that it gives a line.
+    private const double BackgroundStrength = 0.15;
+
+    private static readonly IReadOnlyDictionary<Mark, Color> Colors = new Dictionary<Mark, Color>
     {
-        [0x3B9A3B] = Mark.Covered,
-        [0xC27D00] = Mark.PartiallyCovered,
-        [0xDC3C41] = Mark.NotCovered,
+        [Mark.Covered] = Color.FromArgb(0x3B, 0x9A, 0x3B),
+        [Mark.PartiallyCovered] = Color.FromArgb(0xC2, 0x7D, 0x00),
+        [Mark.NotCovered] = Color.FromArgb(0xDC, 0x3C, 0x41),
     };
 
     /// <summary>Whether there is a stripe beside the text.</summary>
     public bool HasMargin =>
-        AutomationElement.FromHandle(app.MainWindow).Find(AutomationIds.Margin) is { } margin && margin.Current.BoundingRectangle is { IsEmpty: false, Width: > 0 };
+        AutomationElement.FromHandle(app.MainWindow).Find(AutomationIds.Margin)?.Current.BoundingRectangle is { IsEmpty: false, Width: > 0 };
 
     /// <summary>What the stripe says as a whole.</summary>
     public string MarginText => Margin.Text();
@@ -74,21 +77,21 @@ public sealed class CodeEditor(VisualStudioApp app)
     }
 
     /// <summary>How the lines in sight are marked, by the colours in the stripe. Those without a mark are not there.</summary>
-    public IReadOnlyDictionary<int, Mark> ReadMarks()
+    public IReadOnlyList<(int Line, Mark Mark)> ReadMarks()
     {
         var stripe = (int)Margin.Current.BoundingRectangle.Left + FilledColumn;
-        var lines = FindLines().ToArray();
-        var colors = Photo.ColorsAt(lines.Select(line => new Point(stripe, MiddleOf(line.Value))).ToArray());
-        var marks = new Dictionary<int, Mark>();
-        for (var index = 0; index < lines.Length; index++)
-        {
-            if (Colors.TryGetValue(colors[index].ToArgb() & 0xFFFFFF, out var mark))
-            {
-                marks[lines[index].Key] = mark;
-            }
-        }
 
-        return marks;
+        // Visual Studio 2026 washes the line of the caret from side to side, and the stripe with it.
+        return Read(_ => stripe, Colors, tolerance: 24);
+    }
+
+    /// <summary>The same, by the colours behind the text.</summary>
+    public IReadOnlyList<(int Line, Mark Mark)> ReadBackgrounds()
+    {
+        // Below the last line there is nothing but the colour of the editor.
+        var view = TextView.Current.BoundingRectangle;
+        var plain = Photo.ColorsAt([new Point((int)view.Left + 200, (int)view.Bottom - 10)])[0];
+        return Read(line => line.Right + 60, Colors.ToDictionary(color => color.Key, color => Tint(plain, color.Value)), tolerance: 2);
     }
 
     /// <summary>Rests the mouse on the stripe beside a line, and reads the tip that opens.</summary>
@@ -99,9 +102,6 @@ public sealed class CodeEditor(VisualStudioApp app)
         return app.FindElement("the tip of the stripe", new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ToolTip)).Text();
     }
 
-    /// <summary>The colour behind a line, right of its text.</summary>
-    public Color ReadBackground(Rectangle line) => Photo.ColorsAt([new Point(line.Right + 60, MiddleOf(line))])[0];
-
     /// <summary>Writes a line before the first one, without saving.</summary>
     public void InsertLineAtTheTop(string text) => app.Dte(dte =>
         ((EnvDTE.TextDocument)dte.ActiveDocument.Object("TextDocument")).StartPoint.CreateEditPoint().Insert(text + "\n"));
@@ -110,6 +110,25 @@ public sealed class CodeEditor(VisualStudioApp app)
 
     /// <summary>Closes the document without saving it.</summary>
     public void Close() => app.Dte(dte => dte.ActiveDocument.Close(EnvDTE.vsSaveChanges.vsSaveChangesNo));
+
+    private IReadOnlyList<(int Line, Mark Mark)> Read(Func<Rectangle, int> column, IReadOnlyDictionary<Mark, Color> colors, int tolerance)
+    {
+        var lines = FindLines().OrderBy(line => line.Key).ToArray();
+        var seen = Photo.ColorsAt(lines.Select(line => new Point(column(line.Value), MiddleOf(line.Value))).ToArray());
+        return lines
+            .Zip(seen, (line, color) => (line.Key, Marks: colors.Where(known => AreClose(known.Value, color, tolerance)).Select(known => known.Key).ToArray()))
+            .Where(line => line.Marks.Length > 0)
+            .Select(line => (line.Key, line.Marks.Single()))
+            .ToArray();
+    }
+
+    private static Color Tint(Color plain, Color mark) =>
+        Color.FromArgb(Tint(plain.R, mark.R), Tint(plain.G, mark.G), Tint(plain.B, mark.B));
+
+    private static int Tint(int plain, int mark) => (int)Math.Round(plain + ((mark - plain) * BackgroundStrength));
+
+    private static bool AreClose(Color one, Color other, int tolerance) =>
+        Math.Abs(one.R - other.R) <= tolerance && Math.Abs(one.G - other.G) <= tolerance && Math.Abs(one.B - other.B) <= tolerance;
 
     private static int MiddleOf(Rectangle line) => line.Top + (line.Height / 2);
 }

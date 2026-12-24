@@ -35,6 +35,22 @@ public abstract class ExtensionTest(ExtensionFixture fixture)
         Eventually.Equal(Expected.Total(), () => Window.Total);
     }
 
+    /// <summary>Opens a file that has marks, with all the room there is: every line of it is in sight.</summary>
+    /// <param name="file">From the folder of the solution.</param>
+    protected void OpenMarked(string file)
+    {
+        EnsureCoverage();
+        Window.Close();
+        App.OpenDocument(Shop.PathOf(file));
+        Eventually.Equal(Expected.Margin(file), () => Editor.MarginText);
+    }
+
+    /// <summary>The lines of a file that are marked, and how.</summary>
+    /// <param name="file">From the folder of the solution.</param>
+    /// <param name="moved">How many lines were inserted above them.</param>
+    protected IReadOnlyList<(int Line, Mark Mark)> MarksOf(string file, int moved = 0) =>
+        Expected.Marks(file).OrderBy(line => line.Key).Select(line => (line.Key + moved, line.Value.Mark)).ToArray();
+
     /// <summary>Opens Extensions > Coverage Tools.</summary>
     protected void OpenMenu()
     {

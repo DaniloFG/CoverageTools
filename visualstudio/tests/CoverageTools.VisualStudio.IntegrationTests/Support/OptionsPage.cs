@@ -1,22 +1,28 @@
 using System.Drawing;
 using System.Windows.Automation;
-using System.Windows.Forms;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
 
 namespace CoverageTools.VisualStudio.IntegrationTests.Support;
 
-/// <summary>The page of the extension in Tools > Options, which is a dialog in one version of Visual Studio and a document in another.</summary>
+/// <summary>
+/// The page of the extension in Tools > Options. The options of Visual Studio 2022 are a dialog; those of 2026 are a
+/// document, with a link to that dialog where a page of an extension would be.
+/// </summary>
 public sealed class OptionsPage(VisualStudioApp app)
 {
+    private const string Title = "Options";
+    private const int HeightForEveryOption = 600;
+
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
 
-    /// <summary>Opens the options at the page, through the menu.</summary>
+    private TopLevelWindow? Dialog => app.Windows().FirstOrDefault(window => window.Title == Title);
+
+    /// <summary>Opens the page through the menu, with room for every option.</summary>
     public void Open()
     {
         app.FindElement(ControlType.MenuItem, "Tools").Click();
         app.FindElement(ControlType.MenuItem, "Options...").Click();
         var category = app.FindElement(ControlType.TreeItem, "Coverage Tools", Limit);
-        HarnessLog.Write($"the category: {About(category)}");
         if (category.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var expansion)
             && ((ExpandCollapsePattern)expansion).Current.ExpandCollapseState != ExpandCollapseState.LeafNode)
         {
@@ -26,34 +32,44 @@ public sealed class OptionsPage(VisualStudioApp app)
         else
         {
             category.Click();
+            app.FindElement(ControlType.Hyperlink, "General").Click();
+        }
+
+        var dialog = Wait.For("the dialog of the options", () => Dialog, Limit);
+        if (AutomationElement.FromHandle(dialog.Handle).TryGetCurrentPattern(TransformPattern.Pattern, out var transform)
+            && ((TransformPattern)transform).Current.CanResize)
+        {
+            ((TransformPattern)transform).Resize(dialog.Bounds.Width, HeightForEveryOption);
         }
     }
 
-    /// <summary>Changes an option that is on or off, as two clicks on it do.</summary>
-    public void Toggle(string option)
+    /// <summary>Switches an option that is on or off, as two clicks on it do.</summary>
+    /// <returns>What it is now.</returns>
+    public string Switch(string option)
     {
         var row = app.FindElement($"the option \"{option}\"", new PropertyCondition(AutomationElement.NameProperty, option), Limit);
-        HarnessLog.Write($"the option: {About(row)} = \"{row.Text()}\"");
+        var before = row.Text();
         var bounds = row.Current.BoundingRectangle;
 
-        // On its name: between that and the value there is an edge that moves.
+        // On its name, which is at the left: in the middle of the row there is an edge to drag.
         row.DoubleClick(new Point((int)bounds.Left + 60, (int)(bounds.Top + (bounds.Height / 2))));
-        Thread.Sleep(TimeSpan.FromSeconds(1));
-        HarnessLog.Write($"the option after two clicks: \"{row.Text()}\"");
+        Wait.Until($"the option \"{option}\" to change", () => row.Text() != before, Limit);
+        return row.Text();
     }
 
-    /// <summary>What there is to work with, in every window.</summary>
-    public void Describe(string photo)
+    /// <summary>Takes what was changed, as OK does.</summary>
+    public void Accept()
     {
-        Photo.OfScreen(photo);
-        foreach (var window in app.Windows().Where(window => window.IsLarge))
-        {
-            var root = AutomationElement.FromHandle(window.Handle);
-            var part = root.Find("SettingsWindowControl") ?? root;
-            HarnessLog.Write($"{window}{Environment.NewLine}{string.Join(Environment.NewLine, part.DescribeTree(maximumLines: 500))}");
-        }
-    }
+        app.FindElement(ControlType.Button, "OK").Click();
+        Wait.Until("the dialog of the options to close", () => Dialog is null, Limit);
 
-    private static string About(AutomationElement element) =>
-        $"{element.Describe()} with {string.Join(", ", element.GetSupportedPatterns().Select(pattern => pattern.ProgrammaticName))}";
+        // The document, where there is one, stays.
+        app.Dte(dte =>
+        {
+            foreach (var window in dte.Windows.Cast<EnvDTE.Window>().Where(window => window.Caption == Title).ToArray())
+            {
+                window.Close();
+            }
+        });
+    }
 }

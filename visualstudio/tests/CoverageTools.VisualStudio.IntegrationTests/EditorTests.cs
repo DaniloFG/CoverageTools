@@ -13,16 +13,16 @@ public sealed class EditorTests(ExtensionFixture fixture) : ExtensionTest(fixtur
     {
         foreach (var file in new[] { Discounts, "src/Shop.Shipping/Tracking.cs", "web/src/money.js" })
         {
-            Open(file);
-            Eventually.Equal(MarksOf(file), () => Sorted(Editor.ReadMarks()));
+            OpenMarked(file);
+            Eventually.Equal(MarksOf(file), Editor.ReadMarks);
         }
     });
 
     [Fact]
     public void The_tip_says_how_the_line_under_the_mouse_is_covered() => App.Check(() =>
     {
-        Open(Discounts);
-        Eventually.Equal(MarksOf(Discounts), () => Sorted(Editor.ReadMarks()));
+        OpenMarked(Discounts);
+        Eventually.Equal(MarksOf(Discounts), Editor.ReadMarks);
         var tips = Expected.Marks(Discounts);
 
         foreach (var kind in tips.GroupBy(line => line.Value.Tip).Select(lines => lines.First()))
@@ -38,16 +38,16 @@ public sealed class EditorTests(ExtensionFixture fixture) : ExtensionTest(fixtur
     [Fact]
     public void The_marks_go_with_their_lines_when_one_is_inserted_above() => App.Check(() =>
     {
-        Open(Discounts);
-        Eventually.Equal(MarksOf(Discounts), () => Sorted(Editor.ReadMarks()));
+        OpenMarked(Discounts);
+        Eventually.Equal(MarksOf(Discounts), Editor.ReadMarks);
         try
         {
             Editor.InsertLineAtTheTop("// Checked by the accountants.");
-            Eventually.Equal(MarksOf(Discounts, moved: 1), () => Sorted(Editor.ReadMarks()));
+            Eventually.Equal(MarksOf(Discounts, moved: 1), Editor.ReadMarks);
             Assert.Equal(Expected.Margin(Discounts), Editor.MarginText);
 
             Editor.Undo();
-            Eventually.Equal(MarksOf(Discounts), () => Sorted(Editor.ReadMarks()));
+            Eventually.Equal(MarksOf(Discounts), Editor.ReadMarks);
         }
         finally
         {
@@ -58,7 +58,7 @@ public sealed class EditorTests(ExtensionFixture fixture) : ExtensionTest(fixtur
     [Fact]
     public void The_uncovered_lines_are_gone_through_one_group_after_the_other_and_from_the_last_to_the_first() => App.Check(() =>
     {
-        Open(Discounts);
+        OpenMarked(Discounts);
         var uncovered = Expected.Marks(Discounts).Where(line => line.Value.Mark == Mark.NotCovered).Select(line => line.Key).ToArray();
         var groups = uncovered.Where(line => !uncovered.Contains(line - 1)).ToArray();
         Assert.Equal(2, groups.Length);
@@ -78,8 +78,8 @@ public sealed class EditorTests(ExtensionFixture fixture) : ExtensionTest(fixtur
     [Fact]
     public void The_command_of_the_menu_hides_the_marks_and_shows_them_again() => App.Check(() =>
     {
-        Open(Discounts);
-        Eventually.Equal(MarksOf(Discounts), () => Sorted(Editor.ReadMarks()));
+        OpenMarked(Discounts);
+        Eventually.Equal(MarksOf(Discounts), Editor.ReadMarks);
         try
         {
             ChooseInMenu("Show Coverage in the Editor");
@@ -93,21 +93,6 @@ public sealed class EditorTests(ExtensionFixture fixture) : ExtensionTest(fixtur
             }
         }
 
-        Eventually.Equal(MarksOf(Discounts), () => Sorted(Editor.ReadMarks()));
+        Eventually.Equal(MarksOf(Discounts), Editor.ReadMarks);
     });
-
-    /// <summary>Opens a file that has marks, with all the room there is: every line of it is in sight.</summary>
-    private void Open(string file)
-    {
-        EnsureCoverage();
-        Window.Close();
-        App.OpenDocument(Shop.PathOf(file));
-        Eventually.Equal(Expected.Margin(file), () => Editor.MarginText);
-    }
-
-    private IReadOnlyList<(int Line, Mark Mark)> MarksOf(string file, int moved = 0) =>
-        Expected.Marks(file).Select(line => (line.Key + moved, line.Value.Mark)).ToArray();
-
-    private static IReadOnlyList<(int Line, Mark Mark)> Sorted(IReadOnlyDictionary<int, Mark> marks) =>
-        marks.OrderBy(line => line.Key).Select(line => (line.Key, line.Value)).ToArray();
 }
