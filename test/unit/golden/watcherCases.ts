@@ -14,6 +14,13 @@ export const WITHIN: ReadonlyArray<readonly [Rules, directory: string, path: str
 
 const at = (dir: string, ecosystem: Ecosystem = 'custom', key = dir): Owner => ({ key, dir, ecosystem });
 const PYTHON_AND_NODE = [at('/w', 'python', 'python'), at('/w', 'node', 'node')];
+const DOTNET_AND_NODE = [at('/w', 'dotnet', 'dotnet'), at('/w', 'node', 'node')];
+/** Reports named as the tools of .NET, of Node and of Python name them. */
+const NAMED: ReadonlyArray<readonly [report: string, format: ReportFormat]> = [
+  ['TestResults/g1/coverage.cobertura.xml', 'cobertura'], ['TestResults/g1/ana_PC_2026-12-24.03_29_15.cobertura.xml', 'cobertura'], ['TestResults/g1/coverage.info', 'lcov'],
+  ['coverage/coverage-final.json', 'istanbul'], ['coverage/lcov.info', 'lcov'], ['coverage/cobertura-coverage.xml', 'cobertura'],
+  ['coverage.xml', 'cobertura'], ['coverage.lcov', 'lcov'], ['.coverage', 'coveragepy'],
+];
 
 export const OWNERS: ReadonlyArray<{ name: string; rules: Rules; report: string; format?: ReportFormat; projects: readonly Owner[] }> = [
   { name: 'the nearest project above', rules: 'posix', report: '/w/api/Tests/TestResults/g1/coverage.cobertura.xml', projects: [at('/w/api/Tests'), at('/w/api')] },
@@ -29,10 +36,16 @@ export const OWNERS: ReadonlyArray<{ name: string; rules: Rules; report: string;
   { name: 'a directory whose name begins like that of the project, Windows', rules: 'windows', report: 'C:\\Work\\Api2\\coverage\\lcov.info', projects: [at('C:\\Work\\Api'), at('C:\\Work\\Api\\Tests')] },
   ...(['lcov', 'istanbul', 'coveragepy', 'cobertura'] as const).map(format => ({ name: `Python and Node in one directory, ${format}`, rules: 'posix' as const, report: '/w/out/report', format, projects: PYTHON_AND_NODE })),
   { name: 'Python and Node in one directory, an unknown format', rules: 'posix', report: '/w/out/report', projects: PYTHON_AND_NODE },
-  ...(['lcov', 'cobertura'] as const).map(format => ({ name: `.NET and Node in one directory, ${format}`, rules: 'posix' as const, report: '/w/out/report', format, projects: [at('/w', 'dotnet', 'dotnet'), at('/w', 'node', 'node')] })),
+  ...(['lcov', 'cobertura'] as const).map(format => ({ name: `.NET and Node in one directory, ${format}`, rules: 'posix' as const, report: '/w/out/report', format, projects: DOTNET_AND_NODE })),
   { name: 'two Node projects in one directory', rules: 'posix', report: '/w/lcov.info', format: 'lcov', projects: [at('/w', 'node', 'b'), at('/w', 'python', 'c'), at('/w', 'node', 'a')] },
   { name: 'the format does not matter when one project is nearest', rules: 'posix', report: '/w/api/lcov.info', format: 'lcov', projects: [at('/w', 'node'), at('/w/api', 'python')] },
   { name: 'no project of the format in the nearest directory', rules: 'posix', report: '/w/lcov.info', format: 'lcov', projects: [at('/w', 'python', 'python'), at('/w', 'dotnet', 'dotnet')] },
+  ...NAMED.map(([report, format]) => ({ name: `Python, .NET and Node in one directory, ${report}`, rules: 'posix' as const, report: `/w/${report}`, format, projects: [PYTHON_AND_NODE[0], ...DOTNET_AND_NODE] })),
+  { name: 'a name in another letter case, Windows', rules: 'windows', report: 'C:\\w\\TestResults\\g\\Coverage.Cobertura.XML', format: 'cobertura', projects: [at('C:\\w', 'node', 'node'), at('C:\\w', 'dotnet', 'dotnet')] },
+  { name: 'a name that ends almost like one of .NET', rules: 'posix', report: '/w/x-cobertura.xml', format: 'cobertura', projects: DOTNET_AND_NODE },
+  ...(['coverage.xml', 'coverage.lcov'] as const).map(report => ({ name: `no Python project in the directory, ${report}`, rules: 'posix' as const, report: `/w/${report}`, format: report === 'coverage.xml' ? 'cobertura' as const : 'lcov' as const, projects: DOTNET_AND_NODE })),
+  { name: 'two .NET projects and a Node one in one directory', rules: 'posix', report: '/w/TestResults/g1/coverage.cobertura.xml', format: 'cobertura', projects: [at('/w', 'dotnet', 'b'), at('/w', 'node', 'node'), at('/w', 'dotnet', 'a')] },
+  { name: 'the name does not matter when one project is nearest', rules: 'posix', report: '/w/api/coverage.xml', format: 'cobertura', projects: [at('/w', 'python'), at('/w/api', 'node')] },
 ];
 
 export const RESULTS: ReadonlyArray<readonly [Rules, report: string]> = [
@@ -104,6 +117,7 @@ const LCOV = 'one/coverage/lcov.info';
 const WEB: WatchedProject = { key: 'web', dir: 'one/web', ecosystem: 'node' };
 const API: WatchedProject = { key: 'api', dir: 'one/api', ecosystem: 'dotnet' };
 const SHARED: readonly WatchedProject[] = [{ key: 'python', dir: 'one', ecosystem: 'python' }, { key: 'node', dir: 'one', ecosystem: 'node' }];
+const DOTNET: WatchedProject = { key: 'dotnet', dir: 'one', ecosystem: 'dotnet' };
 const WEB_LCOV = 'one/web/coverage/lcov.info';
 const WEB_FINAL = 'one/web/coverage/coverage-final.json';
 const web = (...hits: number[]): Report => report(lines('one/web/w.js', ...hits));
@@ -159,10 +173,42 @@ export const SEQUENCES: readonly Sequence[] = [
     events: [runs(0, 3_000, 'web', 'full', web(1, 1)), wrote(1_000, WEB_LCOV, web(9)), wrote(1_000, 'one/api/coverage.xml', report(lines('one/api/1.cs', 1))), wrote(1_000, 'two/coverage/lcov.info', TWO)],
   },
   {
-    name: 'two projects in one directory: a report that may be of either is left alone while one of them is run', projects: SHARED,
+    name: 'two projects in one directory: a report that may be of either is left alone while one of them is run', projects: [DOTNET, SHARED[1]],
+    events: [
+      runs(0, 1_000, 'dotnet', 'full', report(lines('one/b.cs', 1))), wrote(500, 'one/coverage.xml', report(lines('one/b.cs', 9))),
+      runs(10_000, 11_000, 'node', 'full', A), wrote(12_000, 'one/coverage.xml', report(lines('one/b.cs', 9))), wrote(13_000, 'one/coverage.xml', report(lines('one/c.cs', 1))),
+    ],
+  },
+  {
+    name: 'two .NET projects in one directory, next to a Node one', projects: [DOTNET, SHARED[1], { key: 'dotnet2', dir: 'one', ecosystem: 'dotnet' }],
+    events: [
+      runs(0, 1_000, 'dotnet2', 'full', report(lines('one/b.cs', 1))), wrote(500, 'one/TestResults/g1/coverage.cobertura.xml', report(lines('one/b.cs', 9))),
+      runs(10_000, 11_000, 'node', 'full', A), wrote(10_500, 'one/TestResults/g2/coverage.cobertura.xml', report(lines('one/c.cs', 1))),
+    ],
+  },
+  {
+    name: 'two projects in one directory: a report is left alone while its project is run, not while the other is', projects: SHARED,
     events: [
       runs(0, 1_000, 'python', 'full', report(lines('one/b.py', 1))), wrote(500, 'one/coverage.xml', report(lines('one/b.py', 9))),
       runs(10_000, 11_000, 'node', 'full', A), wrote(12_000, 'one/coverage.xml', report(lines('one/b.py', 9))), wrote(13_000, 'one/coverage.xml', report(lines('one/c.py', 1))),
+    ],
+  },
+  {
+    name: 'Python, Node and .NET projects in one directory, each with a Cobertura report', projects: [...SHARED, DOTNET],
+    events: [wrote(0, 'one/coverage.xml', report(lines('one/b.py', 1))), wrote(0, 'one/coverage/cobertura-coverage.xml', A), wrote(0, 'one/TestResults/g1/coverage.cobertura.xml', report(lines('one/b.cs', 1)))],
+  },
+  {
+    name: 'two projects in one directory, each with its report in several formats', projects: SHARED,
+    events: [
+      wrote(0, 'one/coverage/coverage-final.json', A), wrote(0, LCOV), wrote(0, 'one/coverage/cobertura-coverage.xml'),
+      wrote(0, 'one/coverage.lcov'), wrote(0, 'one/coverage.xml', report(lines('one/b.py', 1))),
+    ],
+  },
+  {
+    name: 'two projects in one directory: a report, a full run of its project, and the report of that run after the two seconds', projects: SHARED,
+    events: [
+      wrote(0, LCOV, A), wrote(0, 'one/coverage.lcov', report(lines('one/b.py', 1, 0))),
+      runs(5_000, 6_000, 'python', 'full', report(lines('one/b.py', 0, 1, 1))), wrote(5_900, 'one/coverage.lcov'), wrote(8_000, 'one/coverage.lcov', report(lines('one/b.py', 0, 1, 1))),
     ],
   },
   { name: 'two projects in one directory: a report that can only be of the one that is not run is read', projects: SHARED, events: [runs(0, 3_000, 'python', 'full', report(lines('one/b.py', 1))), wrote(500, LCOV, A)] },
