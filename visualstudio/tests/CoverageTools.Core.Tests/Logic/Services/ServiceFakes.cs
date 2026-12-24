@@ -2,6 +2,7 @@ using CoverageTools.Core.Adapters;
 using CoverageTools.Core.Runner;
 using CoverageTools.VisualStudio.Logic.Services;
 using CoverageTools.VisualStudio.Services;
+using Microsoft.VisualStudio.Threading;
 
 namespace CoverageTools.Core.Tests.Logic.Services;
 
@@ -84,7 +85,7 @@ internal sealed class FakeEngine(Journal journal) : IEngine
 
     public void Configure(EngineSettings settings) => journal.Add($"Configure {settings.Run.Mode} {settings.Run.MaxParallel}");
 
-    public Task WhenReadyAsync(CancellationToken cancellationToken) => Ready.WaitAsync(cancellationToken);
+    public Task WhenReadyAsync(CancellationToken cancellationToken) => Ready.WithCancellation(cancellationToken);
 
     public bool IsRunnable(string path) => Discovery.RunnablePaths.Contains(path);
 
@@ -117,6 +118,9 @@ internal sealed class FakeHost(Journal journal) : IHost
 
     public Action<RunMode> SaveMode { get; set; } = _ => { };
 
+    /// <summary>What brings the window in sight.</summary>
+    public Func<Task> Reveal { get; set; } = () => Task.CompletedTask;
+
     public List<FakeRunDisplay> Displays { get; } = [];
 
     public int Builds { get; set; }
@@ -144,7 +148,7 @@ internal sealed class FakeHost(Journal journal) : IHost
     public Task RevealWindowAsync()
     {
         journal.Add("RevealWindow");
-        return Task.CompletedTask;
+        return Reveal();
     }
 }
 

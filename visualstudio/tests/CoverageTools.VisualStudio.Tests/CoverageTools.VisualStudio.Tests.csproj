@@ -18,6 +18,7 @@
     <Compile Include="../CoverageTools.Core.Tests/Runner/Companion.cs" Link="Runner/Companion.cs" />
     <Compile Include="../CoverageTools.Core.Tests/Runner/Waits.cs" Link="Runner/Waits.cs" />
     <Compile Include="../CoverageTools.Core.Tests/Logic/ToolWindow/Sample.cs" Link="ToolWindow/Sample.cs" />
+    <Compile Include="../CoverageTools.Core.Tests/Logic/Services/ServiceFakes.cs" Link="Support/ServiceFakes.cs" />
   </ItemGroup>
 
   <ItemGroup>
