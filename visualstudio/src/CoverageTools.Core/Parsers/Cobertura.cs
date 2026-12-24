@@ -222,7 +222,6 @@ public static class Cobertura
             {
                 _methodLines++;
                 @class.OfMethods.Add(LineOf(number, hits));
-                if (_method is null) return;
                 // A method is at its first line, and it ran when any of its lines did, which is how coverlet counts it.
                 var isFirst = _methodLine == 0 || number < _methodLine;
                 if (isFirst) _methodLine = number;

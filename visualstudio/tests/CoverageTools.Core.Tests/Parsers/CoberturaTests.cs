@@ -102,6 +102,28 @@ public class CoberturaTests
         Assert.Single(Read(Report(Class("Lib/Greeter.cs", Line(1, 1)), "/nowhere", "/w")).Files).Path);
 
     [Fact]
+    public void A_source_may_be_a_section_of_characters() => Assert.Equal(
+        ["/elsewhere/Shared.cs"], ParserCases.Paths(Read(Report(Class("Shared.cs", Line(1, 1)), "<![CDATA[/else]]>where"))));
+
+    /// <summary>A file that is missing is said to be in the first source, or in the first root when there is none.</summary>
+    [Theory]
+    [InlineData("", "/w/gone.cs")]
+    [InlineData(" \n", "/w/gone.cs")]
+    [InlineData("/s", "/s/gone.cs")]
+    public void A_source_without_a_name_is_none(string source, string expected) =>
+        Assert.Contains(expected, ParserCases.Paths(Read(Report(Class(Calc, Line(1, 1)) + Class("gone.cs", Line(1, 1)), source))));
+
+    [Fact]
+    public void What_is_outside_the_lines_of_a_class_does_not_count()
+    {
+        var method = $"""<method name="M"><lines>{Line(5, 1)}</lines></method>""";
+        var file = OneFile(
+            $"""{method}<class filename="{Calc}"><other>{Line(2, 1)}</other><lines>{Line(1, 1)}<group>{Line(3, 1)}</group></lines></class>{method}""");
+        Assert.Equal([(1, 1)], ParserCases.Lines(file));
+        Assert.Empty(file.Declarations);
+    }
+
+    [Fact]
     public void A_file_that_does_not_exist_keeps_its_place_in_the_totals()
     {
         var report = Read(Report(
@@ -176,20 +198,53 @@ public class CoberturaTests
         for (var rate = -0.05; rate < 1.1; rate += 0.0203)
         {
             foreach (var asWritten in new[] { rate, Math.Floor(rate * 10000) / 10000, Math.Round(rate, 2), Math.Round(rate * 7) / 7 })
-            {
-                (int, int)? expected = null;
-                for (var more = 1; more <= 200 && expected is null; more++)
-                for (var ran = 0; ran <= more && expected is null; ran++)
-                {
-                    if (Math.Abs((double)(covered + ran) / (total + more) - asWritten) < 1.1e-4) expected = (ran, more);
-                }
-                Assert.Equal(expected, Cobertura.FindUnplaced(covered, total, asWritten, 200));
-            }
+                Check(covered, total, asWritten);
         }
+        // So many that one more or less makes no difference to the rate.
+        foreach (var rate in new[] { 0.4995, 0.4999, 0.5, 0.50005, 0.5005 }) Check(10_000, 20_000, rate);
         Assert.Null(Cobertura.FindUnplaced(1, 2, double.NaN, 200));
         Assert.Null(Cobertura.FindUnplaced(1, 2, double.PositiveInfinity, 200));
         Assert.Null(Cobertura.FindUnplaced(0, 0, 0.5, 1));
         Assert.Equal((1, 2), Cobertura.FindUnplaced(0, 0, 0.5, 2));
+
+        static void Check(int covered, int total, double rate)
+        {
+            (int, int)? expected = null;
+            for (var more = 1; more <= 200 && expected is null; more++)
+            for (var ran = 0; ran <= more && expected is null; ran++)
+            {
+                if (Math.Abs((double)(covered + ran) / (total + more) - rate) < 1.1e-4) expected = (ran, more);
+            }
+            Assert.Equal(expected, Cobertura.FindUnplaced(covered, total, rate, 200));
+        }
+    }
+
+    /// <summary>Two classes, each with a rate that asks for the same.</summary>
+    [Theory]
+    [InlineData("0.5", 2, 4, 4)]
+    [InlineData("0.5", 1, 4, 0)]
+    [InlineData("0.5", 2, 5, 0)]
+    // 200 in each, then 201, for which no class is searched.
+    [InlineData("0.0049", 2, 400, 400)]
+    [InlineData("0.00488", 2, 402, 0)]
+    public void Branches_on_no_line_count_when_those_of_all_classes_make_the_total(string rate, int covered, int total, int expected)
+    {
+        var @class = $"""<class filename="{Calc}" branch-rate="{rate}"/>""";
+        var report = Read($"""<coverage branches-covered="{covered}" branches-valid="{total}">{@class}{@class}</coverage>""");
+        Assert.Equal(expected, Assert.Single(report.Files).Branches.Count);
+    }
+
+    /// <summary>In the total of the report, then on a line.</summary>
+    [Theory]
+    [InlineData("0.75", 3, 4, "0% (0/2)", 0)]
+    [InlineData("1", 3, 3, "100% (3/2)", 2)]
+    public void No_more_branches_ran_than_there_are(string rate, int covered, int total, string condition, int expected)
+    {
+        var report = Read($"""
+            <coverage branches-covered="{covered}" branches-valid="{total}"><class filename="{Calc}" branch-rate="{rate}">
+            <lines><line number="1" hits="1" branch="True" condition-coverage="{condition}"/></lines></class></coverage>
+            """);
+        Assert.Equal(new CoverageCount(expected, 2), Assert.Single(report.Files).Summary.Branches);
     }
 
     [Theory]
@@ -208,6 +263,7 @@ public class CoberturaTests
 
     [Theory]
     [InlineData("50% (1/2000000000)")]
+    [InlineData("0% (0/5000001)")]
     [InlineData("100% (1/1e9999)", 1)]
     [InlineData("100% (99999999999999999999/99999999999999999999)")]
     public void More_branches_than_there_can_be_are_refused(string condition, int arms = 0) => Bounded.Run(() =>
@@ -217,6 +273,13 @@ public class CoberturaTests
         else Assert.Throws<NotCoverageReportException>(() => Read(Report(classes)));
         return true;
     });
+
+    [Fact]
+    public void So_are_they_when_it_takes_several_lines_to_have_them()
+    {
+        const string Million = """<line number="1" hits="1" branch="True" condition-coverage="0% (0/1000000)"/>""";
+        Assert.Throws<NotCoverageReportException>(() => Read(Report(Class(Calc, string.Concat(Enumerable.Repeat(Million, 6))))));
+    }
 
     /// <summary>The report says 0 lines, and none is in a method: that does not make its lines those of the methods.</summary>
     [Theory]
