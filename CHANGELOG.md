@@ -51,6 +51,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   - Those that only inherit their tests. A class with a base class counts as a
     test class, in the menu too, when its name or the name of its base class
     ends in `Test`, `Tests`, `Spec` or `Specs`.
+  - Those that are generic, when a class of the same name in another file runs
+    with them.
 - Running only the file of an abstract C# test class with coverage now says that
   its tests run with the classes that derive from it. It used to build the
   project and run no test.
