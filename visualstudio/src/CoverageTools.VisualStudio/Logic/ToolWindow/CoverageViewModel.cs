@@ -248,27 +248,22 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Whoever is told of one of the three that change finds the others in step with it.</summary>
     private void Show(ShownTree tree, IReadOnlyList<CoverageRow> rows)
     {
         _shown = tree;
         if (tree.Request.Filter != _closedInFilter.Filter) _closedInFilter = (tree.Request.Filter, _noneClosed);
-        ShowRows(rows);
 
         FileSummary? total = rows.Count > 0 ? tree.Tree.Summary : null;
-        if (total != Total)
-        {
-            Total = total;
-            Tell(nameof(Total));
-        }
-
         var empty = rows.Count > 0 ? null
             : tree.Request.Files.Count > 0 ? EmptyState.NoMatch
             : EmptyState.WithoutCoverage(_service.Folders, _service.Discovery, _service.IsRunning);
-        if (empty != Empty)
-        {
-            Empty = empty;
-            Tell(nameof(Empty));
-        }
+        var (isTotalNew, isEmptyNew) = (total != Total, empty != Empty);
+        Total = total;
+        Empty = empty;
+        ShowRows(rows);
+        if (isTotalNew) Tell(nameof(Total));
+        if (isEmptyNew) Tell(nameof(Empty));
     }
 
     private void ShowRows(IReadOnlyList<CoverageRow> rows)

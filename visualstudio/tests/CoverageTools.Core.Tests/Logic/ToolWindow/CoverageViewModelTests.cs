@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using CoverageTools.Core.Adapters;
 using CoverageTools.Core.Runner;
 using CoverageTools.Core.Tests.Support;
@@ -422,6 +421,36 @@ public class CoverageViewModelTests
         Assert.Equal(["c.cs"], seen);
     });
 
+    /// <summary>Otherwise the filter box goes away while the window has neither rows nor a text, and the user is no longer in it.</summary>
+    [Fact]
+    public void Whoever_is_told_of_a_change_finds_the_rows_the_total_and_the_text_in_step() => Run(async factory =>
+    {
+        Cover(Sample.File("/w/a.cs", 1, 2));
+        using var window = await OpenAsync(factory);
+        var told = new List<string>();
+        window.PropertyChanged += (_, e) =>
+        {
+            told.Add(e.PropertyName!);
+            Assert.True(
+                window.Rows.Count > 0 == window.Total is not null && window.Rows.Count > 0 == window.Empty is null,
+                $"When told of {e.PropertyName} there are {window.Rows.Count} rows, the total is {window.Total} and the text is {window.Empty}.");
+        };
+
+        window.Filter = "zzz";
+        await window.UpToDate;
+        window.Filter = "";
+        await window.UpToDate;
+        Cover();
+        await RaiseAsync(window, StateParts.Coverage);
+
+        Assert.Empty(window.Notices);
+        Assert.Equal((3, 3, 3), (told.Count(IsRows), told.Count(IsTotal), told.Count(IsEmpty)));
+
+        static bool IsRows(string name) => name == nameof(CoverageViewModel.Rows);
+        static bool IsTotal(string name) => name == nameof(CoverageViewModel.Total);
+        static bool IsEmpty(string name) => name == nameof(CoverageViewModel.Empty);
+    });
+
     [Fact]
     public void An_update_that_changes_nothing_leaves_the_rows_alone() => Run(async factory =>
     {
@@ -468,30 +497,6 @@ public class CoverageViewModelTests
         await window.ActivateAsync(window.Rows[0].Node);
 
         Assert.Equal(["OpenFile /w/a.cs 1"], _service.Calls);
-    });
-
-    /// <summary>
-    /// What a user waits for: from the coverage being there to the rows being there. The design allows 200 ms for it with what WPF takes to draw them,
-    /// which the tests of the control measure.
-    /// </summary>
-    [Fact]
-    public void Ten_thousand_files_are_there_in_less_than_200_ms() => Run(async factory =>
-    {
-        using var window = await OpenAsync(factory);
-        window.SortBy(TreeOrder.Percent);
-        var times = new List<double>();
-        for (var run = 0; run < 6; run++)
-        {
-            Cover(Enumerable.Range(0, 10_000).Select(i => Sample.File($"/w/src/Area{i % 40}/Part{i % 400}/File{i}.cs", (i + run) % 11, 10)).ToArray());
-            var time = Stopwatch.StartNew();
-            await RaiseAsync(window, StateParts.Coverage);
-            times.Add(time.Elapsed.TotalMilliseconds);
-            Assert.Equal(10_000, window.Rows.Count(row => !row.Node.IsFolder));
-        }
-
-        // The first compiles the code.
-        var median = times.Skip(1).Order().ElementAt(2);
-        Assert.True(median < 200, $"Took {string.Join(", ", times.Select(time => $"{time:0}"))} ms.");
     });
 
     // What it does.

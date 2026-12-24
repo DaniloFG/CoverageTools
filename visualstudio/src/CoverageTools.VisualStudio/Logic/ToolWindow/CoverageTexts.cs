@@ -10,6 +10,9 @@ internal static class CoverageTexts
 {
     public const string Total = "Total";
 
+    /// <summary>What a screen reader says on the way into the list.</summary>
+    public const string ListName = "Coverage of folders and files";
+
     /// <summary>In the filter box while it is empty.</summary>
     public const string FilterHint = "Filter files by path";
 
