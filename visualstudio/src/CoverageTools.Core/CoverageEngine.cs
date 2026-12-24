@@ -228,7 +228,7 @@ public sealed class CoverageEngine : IDisposable
     /// <summary>Forgets the coverage of every project.</summary>
     public void Clear() => Session?.ClearCoverage();
 
-    /// <summary>As <see cref="Close"/>, for good. No event is raised after it.</summary>
+    /// <summary>As <see cref="Close"/>, for good. No event is raised after it, but one that is being raised may still reach a handler.</summary>
     public void Dispose()
     {
         lock (_lock)
