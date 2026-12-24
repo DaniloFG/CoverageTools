@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using CoverageTools.Core.Adapters;
 using CoverageTools.Core.Runner;
 using CoverageTools.Core.Tests.Support;
@@ -104,6 +105,8 @@ public class CoverageViewModelTests
         Assert.Equal(["src", "> Calculator.cs", "tests", "> Test.cs"], Names(window));
         Assert.Null(window.Empty);
         Assert.Equal([nameof(window.Empty), nameof(window.Rows), nameof(window.Title), nameof(window.Total)], told.OrderBy(name => name));
+        // The columns of the rows are as wide as the numbers of the total.
+        Assert.True(told.IndexOf(nameof(window.Total)) < told.IndexOf(nameof(window.Rows)), $"What was told of, in order: {string.Join(", ", told)}.");
     });
 
     [Fact]
@@ -315,6 +318,9 @@ public class CoverageViewModelTests
         Cover(Sample.File("/w/src/a.cs", 2, 2), Sample.File("/w/src/b.cs", 1, 2), Sample.File("/w/tests/a.cs", 1, 1));
         await RaiseAsync(window, StateParts.Coverage);
         Assert.Equal(["src", "> a.cs", "tests"], Names(window));
+        // With more space around its words it is the same filter.
+        await FilterAsync(" a.cs ");
+        Assert.Equal(["src", "> a.cs", "tests"], Names(window));
 
         await FilterAsync("a");
         Assert.Equal(["src", "> a.cs", "tests", "> a.cs"], Names(window));
@@ -381,6 +387,23 @@ public class CoverageViewModelTests
     });
 
     [Fact]
+    public void Another_filter_or_order_does_not_go_through_the_files_again() => Run(async factory =>
+    {
+        var files = new SpyList<CoveredFile>([Sample.File("/w/a.cs", 1, 2), Sample.File("/w/b.cs", 1, 2)]);
+        _service.Coverage = new CoverageSnapshot(1, files, [], PathRules.Posix);
+        using var window = await OpenAsync(factory);
+        files.Readers.Clear();
+
+        window.Filter = "a.cs";
+        await window.UpToDate;
+        Assert.Equal(["a.cs"], Names(window));
+        window.SortBy(TreeOrder.Percent);
+        await window.UpToDate;
+
+        Assert.Empty(files.Readers);
+    });
+
+    [Fact]
     public void Of_several_trees_asked_for_only_the_last_is_shown() => Run(async factory =>
     {
         Cover(Sample.File("/w/a.cs", 1, 2), Sample.File("/w/ab.cs", 1, 2), Sample.File("/w/abc.cs", 1, 2));
@@ -391,8 +414,12 @@ public class CoverageViewModelTests
             if (e.PropertyName == nameof(window.Rows)) seen.Add(string.Join(" ", Names(window)));
         };
 
-        foreach (var text in new[] { "a", "ab", "abc" }) window.Filter = text;
-        await window.UpToDate;
+        window.Filter = "a";
+        var upToDate = window.UpToDate;
+        foreach (var text in new[] { "ab", "abc" }) window.Filter = text;
+        // Trees do not pile up: the one that is being built is followed by that of the last filter.
+        Assert.Same(upToDate, window.UpToDate);
+        await upToDate;
 
         Assert.Equal(["abc.cs"], seen);
     });
@@ -485,6 +512,39 @@ public class CoverageViewModelTests
         Assert.Equal(new CoverageCount(2, 2), Row(window, "a.cs").Node.Summary.Statements);
     });
 
+    [Fact]
+    public void A_closed_folder_says_what_is_new_in_it() => Run(async factory =>
+    {
+        var other = Sample.File("/w/x.cs", 1, 1);
+        Cover(Sample.File("/w/src/a.cs", 1, 2), other);
+        using var window = await OpenAsync(factory);
+        window.Toggle(Row(window, "src").Node);
+
+        Cover(Sample.File("/w/src/a.cs", 2, 2), other);
+        await RaiseAsync(window, StateParts.Coverage);
+        Assert.Equal(new CoverageCount(2, 2), Row(window, "src").Node.Summary.Statements);
+
+        // A file with nothing to cover changes only how many there are.
+        Cover(Sample.File("/w/src/a.cs", 2, 2), Sample.File("/w/src/b.cs", 0, 0), other);
+        await RaiseAsync(window, StateParts.Coverage);
+        Assert.Equal(2, Row(window, "src").Node.FileCount);
+    });
+
+    [Fact]
+    public void A_folder_of_the_workspace_that_gets_another_name_is_called_by_it() => Run(async factory =>
+    {
+        _service.Folders = [new("w", "/w"), new("v", "/v")];
+        Cover(Sample.File("/v/b.cs", 1, 2), Sample.File("/w/a.cs", 1, 2));
+        using var window = await OpenAsync(factory);
+        Assert.Equal(["v", "> b.cs", "w", "> a.cs"], Names(window).OrderBy(name => name.TrimStart('>', ' ') is "v" or "b.cs" ? 0 : 1));
+
+        _service.Folders = [new("w", "/w"), new("other", "/v")];
+        await RaiseAsync(window, StateParts.Folders);
+
+        Assert.Contains("other", Names(window));
+        Assert.DoesNotContain("v", Names(window));
+    });
+
     /// <summary>Its totals are the same ones, and it opens at another line.</summary>
     [Fact]
     public void A_file_with_other_lines_covered_takes_the_place_of_the_one_before() => Run(async factory =>
@@ -511,6 +571,23 @@ public class CoverageViewModelTests
         await window.ActivateAsync(Row(window, "b.cs").Node);
 
         Assert.Equal(["OpenFile /w/a.cs 3", "OpenFile /w/b.cs"], _service.Calls);
+    });
+
+    /// <summary>What several projects cover of a file is added up each time.</summary>
+    [Fact]
+    public void The_line_a_file_opens_at_is_looked_for_on_the_pool() => Run(async factory =>
+    {
+        var main = Environment.CurrentManagedThreadId;
+        var parts = new SpyList<FileCoverage>(Lines("/w/a.cs", 1, 0).Parts);
+        Cover(new CoveredFile(parts, PathRules.Posix));
+        using var window = await OpenAsync(factory);
+        parts.Readers.Clear();
+
+        await window.ActivateAsync(window.Rows[0].Node);
+
+        Assert.Equal(["OpenFile /w/a.cs 2"], _service.Calls);
+        Assert.NotEmpty(parts.Readers);
+        Assert.DoesNotContain(main, parts.Readers.Keys);
     });
 
     [Fact]
@@ -646,6 +723,27 @@ public class CoverageViewModelTests
 
         Assert.DoesNotContain(nameof(window.Rows), told);
         Assert.Equal(["a.cs"], Names(window));
+    });
+
+    /// <summary>The service lives as long as Visual Studio does, and the window does not.</summary>
+    [Fact]
+    public void Once_closed_the_window_is_let_go_by_the_service() => Run(factory =>
+    {
+        var window = OpenAndClose();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.False(window.IsAlive, "The service still holds it.");
+        return Task.CompletedTask;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        WeakReference OpenAndClose()
+        {
+            var opened = new CoverageViewModel(_service, factory, PathRules.Posix);
+            opened.Dispose();
+            return new WeakReference(opened);
+        }
     });
 
     private static void Run(Func<JoinableTaskFactory, Task> test) => MainThread.Run(test);

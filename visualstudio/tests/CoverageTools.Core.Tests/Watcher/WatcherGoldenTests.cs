@@ -119,7 +119,6 @@ public class WatcherGoldenTests
     }
     [Theory]
     [MemberData(nameof(SequencesWithRuns))]
-    [Trait(Phase.Name, Phase.Integration)]
     public void Sequences_of_events_with_the_runs_of_the_engine(string name)
     {
         var @case = Golden.Case(File, "sequences", name);

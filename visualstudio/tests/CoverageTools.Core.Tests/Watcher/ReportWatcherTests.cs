@@ -722,7 +722,11 @@ public sealed class ReportWatcherTests : IDisposable
         for (var i = 0; i < 20; i++) _files.Write($"one/moved{i}/coverage/lcov.info", "", _clock.UtcNow);
         var changing = Task.Run(() =>
         {
-            for (var i = 0; i < 2000; i++) _watcher.Watch([One, Two], new Dictionary<string, Settings> { [One.Path] = i % 2 == 0 ? other : Settings.Default, [Two.Path] = other });
+            for (var i = 0; i < 2000; i++)
+            {
+                var settings = new Dictionary<string, Settings> { [One.Path] = i % 2 == 0 ? other : Settings.Default, [Two.Path] = other };
+                _watcher.Watch([One, Two], settings);
+            }
         });
         var happening = Task.Run(() =>
         {

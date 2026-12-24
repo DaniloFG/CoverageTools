@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text;
 using System.Windows.Automation;
 using EnvDTE80;
@@ -13,6 +12,7 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 internal static class FailureReport
 {
     private const int LastEntries = 25;
+    private const int MostLines = 100;
     private static readonly TimeSpan PartLimit = TimeSpan.FromSeconds(30);
 
     public static void Write(VisualStudioApp app, string name, Exception error)
@@ -40,7 +40,7 @@ internal static class FailureReport
             Part("output panes", () => ReadOutputPanes(app));
         }
 
-        Part("parts of the extension that the editor could not compose", () => ReadCompositionErrors(app.Hive));
+        Part("parts of the extension that the editor could not compose", () => app.Hive.ReadCompositionErrors("CoverageTools").Take(MostLines));
         Part("errors in the activity log", () => app.ReadActivityLog().Errors.Select(entry => entry.ToString()));
         Part("end of the activity log", () => app.ReadActivityLog().Entries.Reverse().Take(LastEntries).Reverse().Select(entry => entry.ToString()));
     }
@@ -93,14 +93,5 @@ internal static class FailureReport
                 return lines;
             },
             PartLimit);
-    }
-
-    // A margin, for instance, that imports what nobody exports just never shows up: the reason is only written here.
-    private static IEnumerable<string> ReadCompositionErrors(VisualStudioHive hive)
-    {
-        var file = Path.Combine(hive.LocalDirectory, "ComponentModelCache", "Microsoft.VisualStudio.Default.err");
-        return File.Exists(file)
-            ? File.ReadLines(file).Where(line => line.Contains("CoverageTools")).Take(LastEntries)
-            : [$"(there is no {file})"];
     }
 }

@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using CoverageTools.Core;
 using CoverageTools.VisualStudio.Editor;
 using CoverageTools.VisualStudio.Logic.Editor;
+using CoverageTools.VisualStudio.Tests.Support;
 
 namespace CoverageTools.VisualStudio.Tests.Editor;
 
@@ -63,7 +64,7 @@ internal sealed class HostedMargin
     }
 
     /// <summary>How many pixels there are in a unit, as on the screen that the window is on.</summary>
-    public void SetPixels(double pixels) => VisualTreeHelper.SetRootDpi(_window, new DpiScale(pixels, pixels));
+    public void SetPixels(double pixels) => Screen.SetPixels(_window, pixels);
 
     public void Layout()
     {

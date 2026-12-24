@@ -161,6 +161,8 @@ internal sealed class CoverageControl : UserControl
     {
         var block = new TextBlock { Text = text, FontFamily = FontFamily, FontSize = FontSize, FontStretch = FontStretch, FontWeight = FontWeight };
         TextOptions.SetTextFormattingMode(block, TextOptions.GetTextFormattingMode(this));
+        // By itself it would be measured for the main screen, and letters are not as wide in pixels of another size.
+        VisualTreeHelper.SetRootDpi(block, VisualTreeHelper.GetDpi(this));
         block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         // One more than it says, as the rows round where they begin to the pixels of the screen.
         return Math.Ceiling(block.DesiredSize.Width) + 1;

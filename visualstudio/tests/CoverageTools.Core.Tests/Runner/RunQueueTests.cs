@@ -273,6 +273,36 @@ public class RunQueueTests
     }
 
     [Fact]
+    public async Task What_happens_while_the_admission_is_asked_is_not_missed()
+    {
+        using var call = new CancellationTokenSource();
+        var changes = new ConcurrentQueue<bool>();
+        Action emptyTheQueue = () => { };
+        var queue = new RunQueue(new Admission
+        {
+            Admits = _ =>
+            {
+                emptyTheQueue();
+                return false;
+            },
+        });
+        queue.BusyChanged += (_, _) => changes.Enqueue(queue.IsBusy);
+        var jobs = new Jobs(queue);
+        emptyTheQueue = () =>
+        {
+            call.Cancel();
+            jobs.Finish("a");
+            SpinWait.SpinUntil(() => !queue.IsBusy, TimeSpan.FromSeconds(30));
+        };
+        var a = jobs.Add("a");
+        await jobs.Started("a");
+        Assert.Equal("b cancelled", await jobs.Add("b", token: call.Token).Soon());
+        Assert.Equal("a", await a.Soon());
+        await Waits.Until(() => changes.Count == 2);
+        Assert.Equal([true, false], changes);
+    }
+
+    [Fact]
     public async Task Tells_the_admission_each_time_it_leaves_idle_before_the_first_job_starts()
     {
         var log = new ConcurrentQueue<string>();

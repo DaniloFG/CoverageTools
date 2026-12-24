@@ -32,7 +32,6 @@ public class DiscoveryGoldenTests
     public void Finds_the_dotnet_projects_of_a_sample(string name) => Check("samples", name);
 
     [Theory]
-    [Trait(Phase.Name, Phase.Integration)]
     [MemberData(nameof(OtherSamples))]
     public void Finds_the_projects_of_a_sample(string name) => Check("samples", name);
 
@@ -41,7 +40,6 @@ public class DiscoveryGoldenTests
     public void Finds_dotnet_projects(string name) => Check("scenarios", name);
 
     [Theory]
-    [Trait(Phase.Name, Phase.Integration)]
     [MemberData(nameof(OtherScenarios))]
     public void Finds_projects(string name) => Check("scenarios", name);
 

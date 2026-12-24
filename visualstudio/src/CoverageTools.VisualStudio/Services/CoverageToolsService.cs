@@ -141,10 +141,10 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
 
     private async Task ConnectAsync(AsyncPackage package, PackageWindows windows, CancellationToken cancellationToken)
     {
-        var options = ReadOptions(package);
         var taskCenter = await package.GetServiceAsync(typeof(SVsTaskStatusCenterService)) as IVsTaskStatusCenterService;
         if (taskCenter is null) Log("Visual Studio did not give IVsTaskStatusCenterService: the progress of the runs is not shown.");
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
+        var options = ReadOptions(package);
         var preparation = new RunPreparation(package, _mainThread);
         await TaskScheduler.Default;
 
@@ -182,8 +182,10 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         }
     }
 
+    /// <summary>On the UI thread, where Visual Studio reads its own pages: in 17.14 the last step of <see cref="DialogPage"/> needs it.</summary>
     private OptionsPage ReadOptions(AsyncPackage package)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         try
         {
             var options = (OptionsPage)package.GetDialogPage(typeof(OptionsPage));

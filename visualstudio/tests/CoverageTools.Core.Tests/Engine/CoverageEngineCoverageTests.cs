@@ -5,7 +5,6 @@ using CoverageTools.Core.Tests.Watcher;
 namespace CoverageTools.Core.Tests.Engine;
 
 /// <summary>What is covered and when that is told. The runs are only a way to cover something at a given moment.</summary>
-[Trait(Phase.Name, Phase.Integration)]
 public sealed class CoverageEngineCoverageTests : IDisposable
 {
     private readonly EngineBench _bench = new();

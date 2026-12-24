@@ -8,7 +8,6 @@ using CoverageTools.Core.Watcher;
 namespace CoverageTools.Core.Tests.Engine;
 
 /// <summary>The three ways to run, and what is told about it. The runs do what each test says; the queue and the batch are the real ones.</summary>
-[Trait(Phase.Name, Phase.Integration)]
 public sealed class CoverageEngineRunTests : IDisposable
 {
     private readonly EngineBench _bench = new();
@@ -34,15 +33,45 @@ public sealed class CoverageEngineRunTests : IDisposable
         Assert.Equal(["/w/api/a.js", "/w/web/a.js"], Engine.Coverage.Files.Select(file => file.Path));
         Assert.Equal(
         [
+            "busy",
             "output Running coverage for api (all tests).",
             "output Finished coverage for api: ok.",
             "output Running coverage for web (all tests).",
             "output Finished coverage for web: ok.",
             "coverage /w/api/a.js /w/web/a.js",
-        ], _bench.Told.Skip(told).Where(line => line != "busy"));
-        Assert.Empty(_bench.Notices);
-        await Eventually.TrueAsync(() => !Engine.IsBusy && _bench.Told.Last() == "busy");
-        Assert.Equal(2, _bench.Told.Count(line => line == "busy"));
+            "idle",
+        ], _bench.Told.Skip(told));
+    }
+
+    [Fact]
+    public async Task It_is_busy_until_all_there_is_to_tell_about_the_last_of_the_runs_was_told()
+    {
+        await _bench.OpenAsync(EngineBench.Folder);
+        var states = new ConcurrentQueue<(string Told, bool IsBusy)>();
+        Engine.BusyChanged += (_, _) => states.Enqueue(("busy", Engine.IsBusy));
+        Engine.CoverageChanged += (_, _) => states.Enqueue(("coverage", Engine.IsBusy));
+        Engine.NoticeRaised += (_, _) => states.Enqueue(("notice", Engine.IsBusy));
+        var open = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Runs.OnRun = async run =>
+        {
+            await open.Task;
+            run.Cover();
+            return new RunOutcome(RunStatus.TestsFailed);
+        };
+        var first = Engine.RunProjectsAsync(["api"]);
+        await Eventually.TrueAsync(() => Runs.Names.Contains("api"));
+        var progress = new RecordedProgress();
+        var second = Engine.RunProjectsAsync(["web"], progress: progress);
+        await Eventually.TrueAsync(() => progress.Reports.Length > 0);
+        open.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(Limits.Long);
+
+        var told = states.ToArray();
+        Assert.Equal(("busy", true), told.First());
+        Assert.Equal(("busy", false), told.Last());
+        Assert.All(told.Skip(1).SkipLast(1), state => Assert.True(state is { Told: "coverage" or "notice", IsBusy: true }, $"{state}"));
+        Assert.Equal(2, told.Count(state => state.Told == "notice"));
+        Assert.False(Engine.IsBusy);
     }
 
     [Fact]
@@ -250,6 +279,7 @@ public sealed class CoverageEngineRunTests : IDisposable
         // The second may not have been queued yet: then it ends without a result.
         Assert.All(results.SelectMany(result => result), result => Assert.Equal(RunStatus.Cancelled, result.Outcome.Status));
         Assert.Single(results[0]);
+        Assert.Equal("idle", _bench.Told.Last());
 
         hold.Open();
         Assert.Equal(2, (await Engine.RunAllAsync().WaitAsync(Limits.Long)).Count(result => result.Outcome.Status == RunStatus.Ok));
@@ -282,6 +312,7 @@ public sealed class CoverageEngineRunTests : IDisposable
         Assert.Empty(_bench.Notices);
         Assert.Empty(_bench.Coverages);
         Assert.Same(CoverageSnapshot.Empty, Engine.Coverage);
+        Assert.Equal("idle", _bench.Told.Last());
     }
 
     [Fact]

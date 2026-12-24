@@ -48,7 +48,9 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>The title of the window: <c>Coverage - 71.43%</c>, or without a percentage when there is no coverage. The filter does not matter to it.</summary>
+    /// <summary>
+    /// The title of the window: <c>Coverage - 71.43%</c>, or without a percentage when there is no coverage. The filter does not matter to it.
+    /// </summary>
     public string Title { get; private set; }
 
     /// <summary>The totals of the files that are shown; null when there are none.</summary>

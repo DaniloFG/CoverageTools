@@ -66,14 +66,9 @@ describe('the tests in C#, in ci.yml', () => {
     expect(existsSync(path.join(ROOT, project, `${name}.csproj`))).toBe(true);
   });
 
-  test('what waits for another part is left out in one place, while there is such a thing', () => {
-    const [filter, ...more] = readdirSync(WORKFLOWS).flatMap((name) =>
-      read(name).split('\n').filter((line) => /Phase|--filter/.test(line) && !/^\s*#/.test(line)).map((line) => `${name}: ${line.trim()}`),
-    );
-    const waiting = existsSync(path.join(ROOT, 'visualstudio/tests/CoverageTools.Core.Tests/Support/Phase.cs'));
-    expect(more).toEqual([]);
-    expect(filter, 'the line and Phase.cs go away together').toBe(waiting ? 'ci.yml: VSTestTestCaseFilter: Phase!=Integration' : undefined);
-    if (waiting) expect(job.env).toEqual({ VSTestTestCaseFilter: 'Phase!=Integration' });
+  test('no test is left out', () => {
+    const filters = readdirSync(WORKFLOWS).flatMap((name) => read(name).split('\n').filter((line) => /--filter|VSTestTestCaseFilter/.test(line)));
+    expect(filters).toEqual([]);
   });
 });
 

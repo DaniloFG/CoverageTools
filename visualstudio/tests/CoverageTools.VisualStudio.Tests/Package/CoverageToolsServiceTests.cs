@@ -7,6 +7,7 @@ using CoverageTools.VisualStudio.Tests.Support;
 using Microsoft.VisualStudio.Sdk.TestFramework;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.TaskStatusCenter;
 using Microsoft.VisualStudio.Threading;
 
 namespace CoverageTools.VisualStudio.Tests.Package;
@@ -75,7 +76,7 @@ public class CoverageToolsServiceTests
         service.Log("early");
         await service.StartAsync(package, CancellationToken.None).WithTimeout(Limit);
         service.Log("late");
-        await Eventually.IsTrueAsync(() => window.Text.EndsWith($"late{Environment.NewLine}", StringComparison.Ordinal), () => window.Text);
+        await Eventually.IsTrueAsync(() => window.Text.Contains($"{Environment.NewLine}late{Environment.NewLine}"), () => window.Text);
 
         Assert.StartsWith($"early{Environment.NewLine}", window.Text, StringComparison.Ordinal);
     }
@@ -134,6 +135,54 @@ public class CoverageToolsServiceTests
             service.Dispose();
             await Eventually.IsTrueAsync(() => solution.Listeners == 0, () => "it still listens to the solution");
             Directory.Delete(home, recursive: true);
+        }
+    }
+
+    /// <summary>Visual Studio closes its packages on the UI thread, and lets nothing else have it until what they started has ended.</summary>
+    /// <param name="late">What the start waits for when Visual Studio closes, and gets afterwards.</param>
+    /// <param name="isTold">Whether the start is told of it by its token too.</param>
+    [Theory]
+    [InlineData(typeof(SVsTaskStatusCenterService), true)]
+    [InlineData(typeof(SVsTaskStatusCenterService), false)]
+    [InlineData(typeof(SVsSolution), true)]
+    [InlineData(typeof(SVsSolution), false)]
+    public async Task Closing_Visual_Studio_in_the_middle_of_the_start_neither_waits_forever_nor_leaves_anything(Type late, bool isTold)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var solution = new FakeSolution();
+        var (asked, given) = (new TaskCompletionSource<bool>(), new TaskCompletionSource<bool>());
+        var package = new CoverageToolsPackage();
+        foreach (var type in new[] { typeof(SVsTaskStatusCenterService), typeof(SVsSolution) }) package.AddService(type, (_, _, _) => GiveAsync(type));
+        var service = Service();
+        using var closing = new CancellationTokenSource();
+        var start = package.JoinableTaskFactory.RunAsync(() => service.StartAsync(package, closing.Token));
+        await asked.Task.WithTimeout(Limit);
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+
+        service.Dispose();
+        if (isTold) closing.Cancel();
+        given.SetResult(true);
+        using var patience = new CancellationTokenSource(Limit);
+        try
+        {
+            ThreadHelper.JoinableTaskFactory.Run(() => start.JoinAsync(patience.Token));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        Assert.True(start.IsCompleted, $"The start still waits after {Limit.TotalSeconds} seconds.");
+        await Eventually.IsTrueAsync(() => solution.Listeners == 0, () => "it still listens to the solution");
+        Assert.Empty(service.Notices);
+
+        async Task<object?> GiveAsync(Type type)
+        {
+            if (type == late)
+            {
+                asked.SetResult(true);
+                await given.Task;
+            }
+            return type == typeof(SVsSolution) ? solution : null;
         }
     }
 

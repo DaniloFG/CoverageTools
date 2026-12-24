@@ -72,7 +72,6 @@ public class DiscoveryRefreshTests
 
     /// <summary>As that of the package "chart.js".</summary>
     [Theory]
-    [Trait(Phase.Name, Phase.Integration)]
     [InlineData("web/lib/chart.js")]
     [InlineData("web/test_data.py")]
     public void A_folder_may_have_the_name_of_a_source(string folder)
@@ -102,7 +101,6 @@ public class DiscoveryRefreshTests
     }
 
     [Fact]
-    [Trait(Phase.Name, Phase.Integration)]
     public void The_first_test_below_a_marker_makes_a_project()
     {
         var files = FilesOf(false, ("setup.py", ""), ("tests/test_a.py", ""), ("sub/setup.cfg", ""), ("sub/deep/mod.py", ""));
@@ -119,7 +117,6 @@ public class DiscoveryRefreshTests
     }
 
     [Fact]
-    [Trait(Phase.Name, Phase.Integration)]
     public void The_last_test_of_an_outer_project_gives_way_to_those_inside_it()
     {
         var files = FilesOf(false, ("test_a.py", ""), ("test_b.py", ""), ("sub/setup.cfg", ""), ("sub/deep/test_c.py", ""));
@@ -136,7 +133,6 @@ public class DiscoveryRefreshTests
     }
 
     [Fact]
-    [Trait(Phase.Name, Phase.Integration)]
     public void A_test_that_a_command_runs_counts_when_projects_lie_in_one_another()
     {
         var files = FilesOf(false, ("test_a.py", ""), ("tool/setup.cfg", ""), ("tool/run/readme.txt", ""), ("other/deep/setup.cfg", ""));
@@ -162,7 +158,6 @@ public class DiscoveryRefreshTests
     }
 
     [Fact]
-    [Trait(Phase.Name, Phase.Integration)]
     public void A_folder_that_is_open_by_itself_keeps_its_own_excludes()
     {
         var files = FilesOf(false, ("package.json", Jest), ("inner/readme.md", ""));
@@ -198,7 +193,6 @@ public class DiscoveryRefreshTests
     /// same is the same object.
     /// </summary>
     [Theory]
-    [Trait(Phase.Name, Phase.Integration)]
     [MemberData(nameof(Seeds))]
     public void A_refresh_gives_what_a_new_discovery_finds(int seed)
     {

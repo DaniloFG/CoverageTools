@@ -39,6 +39,18 @@ public class MarkShapesTests
         }
     }
 
+    /// <summary>Any further and it would be seen to begin on another line.</summary>
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public void It_begins_at_the_pixel_nearest_to_where_its_line_does(double zoom, double pixels)
+    {
+        foreach (var top in new[] { -3.3, 0, 15.2, 30.7, 60.9 })
+        {
+            var begins = MarkShapes.Of(new Stripe(top, top + 15, LineState.Covered), zoom, pixels)[0].Top;
+            Assert.InRange((begins - (top * zoom)) * pixels, -0.5001, 0.5001);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Sizes))]
     public void The_three_are_told_apart_by_what_is_filled_from_side_to_side(double zoom, double pixels)

@@ -31,8 +31,7 @@ public sealed class CoverageEngine : IDisposable
     /// <summary>What is told, in the order it happened.</summary>
     private readonly SerialQueue _events = new();
 
-    /// <summary>Made for the first run.</summary>
-    private readonly Lazy<RunQueue> _queue;
+    private readonly RunQueue _queue;
 
     private readonly object _lock = new();
     private EngineSettings _user = EngineSettings.Default;
@@ -40,6 +39,10 @@ public sealed class CoverageEngine : IDisposable
 
     /// <summary>Cancels the runs asked for since the last time that was done.</summary>
     private CancellationTokenSource _runs = new();
+
+    /// <summary>How many calls have runs about which not all was told yet.</summary>
+    private int _busy;
+
     private volatile bool _isDisposed;
 
     public CoverageEngine(EngineOptions options)
@@ -51,12 +54,7 @@ public sealed class CoverageEngine : IDisposable
     {
         _options = options;
         _services = services;
-        _queue = new Lazy<RunQueue>(() =>
-        {
-            var queue = new RunQueue(new ParallelGovernor(() => RunSettings, services.Machine, Log));
-            queue.BusyChanged += (_, _) => _events.Post(() => Raise(BusyChanged));
-            return queue;
-        });
+        _queue = new RunQueue(new ParallelGovernor(() => RunSettings, services.Machine, Log));
     }
 
     /// <summary>What is open; null when nothing is.</summary>
@@ -75,9 +73,16 @@ public sealed class CoverageEngine : IDisposable
     /// </summary>
     public event EventHandler? CoverageChanged;
 
-    /// <summary>Whether any run waits or is under way.</summary>
-    public bool IsBusy => _queue.IsValueCreated && _queue.Value.IsBusy;
+    /// <summary>Whether any run waits or is under way, or there is still something to tell about it.</summary>
+    public bool IsBusy
+    {
+        get
+        {
+            lock (_lock) return _busy > 0;
+        }
+    }
 
+    /// <summary>Raised before anything else about the runs, and once all about the last of them was told, before its task ends.</summary>
     public event EventHandler? BusyChanged;
 
     /// <summary>
@@ -119,8 +124,9 @@ public sealed class CoverageEngine : IDisposable
                 _session.Open(roots);
                 return;
             }
-            // Under the lock, so that they are told in the order they happen: to tell is only to add to a queue.
-            _session = new CoverageEngineSession(_options, _services, roots, _user, new CoverageEngineSessionEvents(Log, TellDiscoveryChanged, TellCoverageChanged));
+            var events = new CoverageEngineSessionEvents(Log, TellDiscoveryChanged, TellCoverageChanged);
+            _session = new CoverageEngineSession(_options, _services, roots, _user, events);
+            // Under the lock, so that things are told in the order they happen: to tell is only to add to a queue.
             TellDiscoveryChanged();
             _session.Start();
         }
@@ -285,13 +291,30 @@ public sealed class CoverageEngine : IDisposable
         var items = session.InFlight.Claim(asked);
         if (items.Count == 0) return []; // All of it waits or runs already.
 
-        var results = await RunAsync(session, items, progress, cancellationToken).ConfigureAwait(false);
-        session.PublishCoverage();
-        if (session.IsClosed) return results;
-        foreach (var result in results)
-            if (Batch.FailureDetails(result.Item.Project.Name, result.Outcome) is { } details) Log(details);
-        foreach (var notice in Batch.Notices(results)) Tell(notice);
-        return results;
+        lock (_lock)
+        {
+            if (_busy++ == 0) _events.Post(() => Raise(BusyChanged));
+        }
+        try
+        {
+            var results = await RunAsync(session, items, progress, cancellationToken).ConfigureAwait(false);
+            session.PublishCoverage();
+            if (session.IsClosed) return results;
+            foreach (var result in results)
+                if (Batch.FailureDetails(result.Item.Project.Name, result.Outcome) is { } details) Log(details);
+            foreach (var notice in Batch.Notices(results)) Tell(notice);
+            return results;
+        }
+        finally
+        {
+            // When its turn comes: whoever is told of the coverage or of a failure still finds the engine busy.
+            _events.Post(() =>
+            {
+                bool isOver;
+                lock (_lock) isOver = --_busy == 0;
+                if (isOver) Raise(BusyChanged);
+            });
+        }
     }
 
     private Task<IReadOnlyList<RunResult>> RunAsync(
@@ -299,9 +322,8 @@ public sealed class CoverageEngine : IDisposable
     {
         var text = new ProgressText(items.Count);
         var finished = 0;
-        var queue = _queue.Value;
-        if (queue.IsBusy) Report(WaitingForOthers);
-        return Batch.RunAsync(items, queue, (item, token) => RunAsync(session, item, token), new BatchCallbacks
+        if (_queue.IsBusy) Report(WaitingForOthers);
+        return Batch.RunAsync(items, _queue, (item, token) => RunAsync(session, item, token), new BatchCallbacks
         {
             Started = item => Report(text.Start(item.Project.Name)),
             Ended = item =>

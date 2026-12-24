@@ -1,6 +1,6 @@
 # Contract of the Visual Studio extension
 
-Temporary: it says who writes what while ten parts are written at the same time. It is deleted once the parts are together, and the `Phase` trait of the tests (section 5) with it.
+Temporary: it says who writes what while ten parts are written at the same time. It is deleted once all of them are finished.
 
 - **What is built, and why**: the [design](../docs/superpowers/specs/2026-12-23-coverage-tools-visual-studio-design.md), in Portuguese. It is decided. A mistake of fact in it is reported, not discussed.
 - **What an engine module does**: the TypeScript module named next to it in section 8. Same behaviour, same texts, same limits, except for what the tables say.
@@ -23,7 +23,7 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 dotnet build visualstudio/CoverageTools.VisualStudio.sln          # everything; 0 warnings, 0 errors
 cd visualstudio/tests/CoverageTools.Core.Tests
 dotnet test -f net10.0 --filter "FullyQualifiedName~Core.Tests.Parsers"     # your folder, while you write
-dotnet test --filter "Phase!=Integration"                                   # both runtimes, before you finish
+dotnet test                                                                 # both runtimes, before you finish
 ```
 
 - Warnings are errors, those of the analyzers included.
@@ -113,14 +113,12 @@ What there is in `CoverageTools.Core.Tests/Support/`:
 | `FakeCoverageToolsService` | An `ICoverageToolsService` whose state the test sets; `Raise`, and what was asked of it in `Calls` |
 | `TemporaryFolder`, `Repository` | A real folder that goes away with the test; the places of `samples/` and `test/fixtures/` |
 | `[UnixFact]`, `[WindowsFact]` | A test that only makes sense on one system; it is skipped, not passed, on the other |
-| `Phase` | See below |
 
 `CoverageTools.VisualStudio.Tests` has `VisualStudioCollection`: `[Collection(VisualStudioCollection.Name)]` gives a test stand-ins for the services of Visual Studio, and it calls `GlobalServiceProvider.Reset()` first. `[WpfFact]` is for tests that make a control.
 
 - **Nothing waits for real time.** Time comes from `IClock`; a wait for another thread or a process has a limit (`task.WaitAsync(…)`).
 - Classes run in parallel. A test does not change environment variables, the current directory or anything static, and copies a sample before it runs it.
 - Every test passes on Linux and on Windows.
-- **`[Trait(Phase.Name, Phase.Integration)]`** goes on a test that needs what another part has not written yet. It has to compile, and it is run when the parts are joined. Say in your report how many there are.
 - Budgets are tests too: the median of several runs, after one that does not count.
 
 ## 6. From TypeScript to C#: what goes wrong in silence
@@ -220,7 +218,7 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 | `Discovery.cs` | frozen | `discovery.ts`, `vscode/runnablePaths.ts` | discovery 33, vscode/runnablePaths 4 | See below |
 
 - **Tests** in `Core.Tests/Dotnet/` and `Core.Tests/Projects/`; a folder named `Discovery` would hide the class. New files: in `Adapters/` with the prefix `Dotnet`, in the root of the engine beginning with `Discovery`, `Disk` or `Solution`.
-- **Golden**: `dotnet.json`; `discovery.json` `samples`, `scenarios` and `markers`, those that need the adapters of M4 as `Phase.Integration`; `plans.json` `dotnet`, and the cases of `samples` whose `adapter` is `dotnet-…`.
+- **Golden**: `dotnet.json`; `discovery.json` `samples`, `scenarios` and `markers`; `plans.json` `dotnet`, and the cases of `samples` whose `adapter` is `dotnet-…`.
 - **Discovery** also has what VS Code did not need: `DotnetProjects`, the only .NET projects that count when a solution is open; `DotnetOnly` folders, where nothing else is looked for; the path of the open solution, which runs everything in it; `.slnf` as a marker file. It runs on one pool thread and does not yield. `TestFileCache` spares reading a test file that was not written since.
 - **Budget**, from `test/perf/discovery`: 20,000 files and 30 projects take one search for each folder, and read only the `.cs` files of test projects and the files that define projects.
 
@@ -275,7 +273,7 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 - **Golden**: `watcher.json`, all of it but `within`, which `Shared/` has. `sequences` runs a `ReportWatcher` with a `ManualClock`, and the runs in it go through the real `ProjectRunner`.
 - **Keys** of `.vscode/settings.json`, all with the prefix `coverageTools.`: `run.mode`, `run.maxParallel`, `watch.enabled`, `watch.globs`, `exclude`, `nestedProjects`, `dotnet.collector`, `dotnet.extraArgs`, `node.extraArgs`, `python.interpreter`, `python.extraArgs`, `commands`. The file is read in each root. A `DotnetOnly` root without one has the settings of the folder of the solution.
 - **The facade** says what `vscode/commands.ts` and `extension.ts` say, in `NoticeRaised` and `OutputWritten`: no projects, nothing to run here, a run that waits, what was loaded, what failed. Lines of a run are tagged with the name of its project in parallel mode. `LoggedRunAsync` and `Batch.Notices` have the rest.
-- **End to end**, on copies of `samples/` with the real tools, from `test/e2e/` (`npm ci` in the root of the repository brings `c8`, and `node scripts/setup-samples.mjs` what the samples need): dotnetMtp 4, dotnetVstest 4, jest 3, nodeGeneric 3, parallel 3, parity 5, python 7, vitest 5. All of it is `Phase.Integration`.
+- **End to end**, on copies of `samples/` with the real tools, from `test/e2e/` (`npm ci` in the root of the repository brings `c8`, and `node scripts/setup-samples.mjs` what the samples need): dotnetMtp 4, dotnetVstest 4, jest 3, nodeGeneric 3, parallel 3, parity 5, python 7, vitest 5.
 - **Budgets**, from `test/perf/watch` and `test/perf/activation`: 50,000 events that matter to nobody take less than 100 ms, without touching the disk or starting a timer; at rest there is no timer.
 
 ### M7. Package

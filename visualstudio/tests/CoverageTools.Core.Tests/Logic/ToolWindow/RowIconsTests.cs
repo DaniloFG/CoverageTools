@@ -23,6 +23,8 @@ public class RowIconsTests
     [InlineData("/w/src/app.vue", nameof(RowIcon.Document))]
     [InlineData("/w/src/Makefile", nameof(RowIcon.Document))]
     [InlineData("/w/src.cs/Makefile", nameof(RowIcon.Document))]
+    [InlineData("/w/bin/py", nameof(RowIcon.Document))]
+    [InlineData("C:\\w\\src.v1\\cs", nameof(RowIcon.Document))]
     [InlineData("/w/src/what?.<cs>", nameof(RowIcon.Document))]
     public void A_file_has_the_icon_of_its_language(string path, string expected)
     {

@@ -29,6 +29,14 @@ public class WindowsCommandLineTests
     }
 
     [Theory]
+    [InlineData(@"node_modules\.bin\jest.cmd", true)]
+    [InlineData(@"C:\web\node_modules\.bin\JEST.CMD", true)]
+    [InlineData(@"node_modules\.bin\jest.cmd.bat", false)]
+    [InlineData(@"node_modules\.bin\deeper\jest.cmd", false)]
+    public void Only_the_shims_of_packages_get_their_arguments_escaped_twice(string command, bool twice) =>
+        Assert.EndsWith(" " + WindowsCommandLine.QuoteForCmd("a b", twice), WindowsCommandLine.ForCmd(command, ["a b"]));
+
+    [Theory]
     [InlineData("npm", true)]
     [InlineData("NPX", true)]
     [InlineData(@"C:\tools\build.CMD", true)]
