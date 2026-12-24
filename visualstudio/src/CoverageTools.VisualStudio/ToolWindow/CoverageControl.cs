@@ -78,8 +78,9 @@ internal sealed class CoverageControl : UserControl
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        // The first ones change before there is anything here.
-        if (_empty is not null && (e.Property == FontSizeProperty || e.Property == FontFamilyProperty)) MeasureColumns();
+        // Those of Visual Studio come when it takes the window in. The first ones change before there is anything here.
+        var isFont = e.Property == FontSizeProperty || e.Property == FontFamilyProperty || e.Property == TextOptions.TextFormattingModeProperty;
+        if (isFont && _empty is not null) MeasureColumns();
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -128,7 +129,7 @@ internal sealed class CoverageControl : UserControl
         _empty.Show(_viewModel.Empty);
         _top.Visibility = hasRows || _viewModel.Empty == EmptyState.NoMatch ? Visibility.Visible : Visibility.Collapsed;
         // What had the focus may be gone now.
-        if (hadFocus && Keyboard.FocusedElement is not UIElement { IsVisible: true }) FocusFirst();
+        if (hadFocus && Keyboard.FocusedElement is not UIElement { IsVisible: true, Focusable: true }) FocusFirst();
     }
 
     private void ShowTotal()

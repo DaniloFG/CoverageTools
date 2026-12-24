@@ -104,7 +104,10 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
         closed = closed.With(folder.Path, isClosed: !closed.Contains(folder.Path));
         if (filter.Length == 0) _closed = closed;
         else _closedInFilter = (filter, closed);
-        ShowRows(RowsOf(_shown.Tree, closed));
+        var rows = RowsOf(_shown.Tree, closed);
+        if (AreSame(rows, Rows)) return;
+        Rows = rows;
+        Tell(nameof(Rows));
     }
 
     /// <summary>Opens a file at its first uncovered line, or opens or closes a folder.</summary>
@@ -163,6 +166,7 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     private static bool AreSame(IReadOnlyList<CoverageRow> a, IReadOnlyList<CoverageRow> b)
     {
+        if (ReferenceEquals(a, b)) return true;
         if (a.Count != b.Count) return false;
         for (var i = 0; i < a.Count; i++)
         {
@@ -258,19 +262,14 @@ internal sealed class CoverageViewModel : INotifyPropertyChanged, IDisposable
         var empty = rows.Count > 0 ? null
             : tree.Request.Files.Count > 0 ? EmptyState.NoMatch
             : EmptyState.WithoutCoverage(_service.Folders, _service.Discovery, _service.IsRunning);
-        var (isTotalNew, isEmptyNew) = (total != Total, empty != Empty);
+        var (isTotalNew, areRowsNew, isEmptyNew) = (total != Total, !AreSame(rows, Rows), empty != Empty);
         Total = total;
+        if (areRowsNew) Rows = rows;
         Empty = empty;
-        ShowRows(rows);
+        // The columns are as wide as the numbers of the total, so it comes before the rows.
         if (isTotalNew) Tell(nameof(Total));
+        if (areRowsNew) Tell(nameof(Rows));
         if (isEmptyNew) Tell(nameof(Empty));
-    }
-
-    private void ShowRows(IReadOnlyList<CoverageRow> rows)
-    {
-        if (ReferenceEquals(rows, Rows) || AreSame(rows, Rows)) return;
-        Rows = rows;
-        Tell(nameof(Rows));
     }
 
     /// <summary>Starts something that nobody waits for. The task never fails.</summary>

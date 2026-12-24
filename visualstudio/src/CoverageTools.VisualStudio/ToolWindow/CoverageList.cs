@@ -84,8 +84,8 @@ internal sealed class CoverageList : ListBox
     /// <summary>Shows the rows of the view model, with the user at the same place in them as before.</summary>
     public void ShowRows()
     {
-        var before = _rows;
-        var position = ListPosition.After(before, new ListPosition(SelectedIndex, Top), RowsInSight, _viewModel.Rows, _rules);
+        if (ReferenceEquals(_rows, _viewModel.Rows)) return;
+        var position = ListPosition.After(_rows, new ListPosition(SelectedIndex, Top), RowsInSight, _viewModel.Rows, _rules);
         var hadFocus = IsKeyboardFocusWithin;
         _isShowingRows = true;
         try
@@ -94,9 +94,10 @@ internal sealed class CoverageList : ListBox
             ItemsSource = _items.Of(_rows);
             SelectedIndex = position.Selected;
             Viewer.ScrollToVerticalOffset(position.Top);
+            // The list scrolls when it is laid out. Rows that come before that would be put where these were not yet.
+            UpdateLayout();
             if (!hadFocus || _rows.Count == 0) return;
             // The row with the focus went away with its element. The list keeps it when the row is out of sight, as that must not scroll there.
-            UpdateLayout();
             if (ItemContainerGenerator.ContainerFromIndex(SelectedIndex) is CoverageListItem item) item.Focus();
             else Focus();
         }
