@@ -79,6 +79,9 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `LABEL="my --test run" node --test`, no longer runs without coverage.
 - A project in the root of a drive shows the drive as its name, no longer an
   empty one.
+- A small report that names thousands of source folders no longer keeps the disk
+  busy for minutes: the files of a report are looked for in the first 100
+  folders of its `<sources>`.
 
 ## [0.1.2] - 2026-12-23
 

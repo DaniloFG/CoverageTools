@@ -113,6 +113,19 @@ test('a file that does not exist keeps its place in the totals, and is counted i
     + '<class filename="src/Gone.cs"><lines><line number="1" hits="1"/></lines></class>'
     + '<class filename="src/Gone.cs"><lines><line number="2" hits="1"/></lines></class>',
   ), ctx);
+test('a file is looked for under the first hundred <source> roots, blank ones aside: a small report can name thousands of both', () => {
+  const nowhere = (n: number) => Array.from({ length: n }, (_, i) => `/s${i}`);
+  const greeter = '<class filename="Greeter.cs"><lines><line number="1" hits="1"/></lines></class>';
+  expect(parseCobertura(doc(greeter, [...nowhere(99), ' ', '/w/Lib']), ctx).files.map(f => f.path)).toEqual(['/w/Lib/Greeter.cs']);
+  expect(parseCobertura(doc(greeter, [...nowhere(100), '/w/Lib']), ctx)).toEqual({ files: [], signature: 'P', dropped: 1 });
+
+  const asked: string[] = [];
+  const classes = Array.from({ length: 50 }, (_, i) => `<class filename="f${i}.cs"><lines/></class>`).join('');
+  parseCobertura(doc(classes, nowhere(1_000)), { ...ctx, fileExists: p => { asked.push(p); return false; } });
+  // The directory of the report, the one above it and the root come after the sources.
+  expect(asked).toHaveLength(50 * (100 + 3));
+});
+
   expect(r.files.map(f => f.path)).toEqual(['/w/src/Calc.cs', '/w/src/Gone.cs']);
   expect(lines(r.files[1])).toEqual([[1, 1], [2, 1]]);
   expect(r.dropped).toBe(1);

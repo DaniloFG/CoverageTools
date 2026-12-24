@@ -20,6 +20,9 @@ function lineNumber(value: string | undefined): number {
   return n >= 1 ? n : 0;
 }
 
+/** Each file may be looked for under all of them. */
+const MAX_SOURCES = 100;
+
 /** Which `<line>` elements are counted: the ones directly in the class, or the ones of its methods. */
 type Level = 'class' | 'method';
 
@@ -191,7 +194,7 @@ function parseLevel(xml: string, ctx: ParseContext, level: Level): Pass {
           return;
         case 'source': {
           const source = (sourceText ?? '').trim();
-          if (source !== '') sources.push(source);
+          if (source !== '' && sources.length < MAX_SOURCES) sources.push(source);
           sourceText = undefined;
           return;
         }

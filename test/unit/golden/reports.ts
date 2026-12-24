@@ -58,6 +58,8 @@ export function coberturaCases(): ReportCase[] {
     text('a class without a file name, or with an empty one', doc(`<class name="C"><lines>${line(1, 1)}</lines></class>` + cls('', line(2, 1)) + cls('src/Calc.cs', line(3, 1)))),
     text('the first source that has the file', doc(cls('src/Calc.cs', line(1, 1)), ['/nowhere', '/w', '/elsewhere'])),
     text('a source is trimmed, relative to the report, and may be empty', doc(cls('Calc.cs', line(1, 1)), ['', ' \n ', '\n  ../../src\n '])),
+    text('the first hundred sources are looked in, blank ones aside', doc(
+      cls('Greeter.cs', line(1, 1)) + cls('GreeterTests.cs', line(2, 1)), [...Array.from({ length: 99 }, (_, i) => `/${i}`), ' ', '/w/Lib', '/w/Lib.Tests'])),
     text('a source in CDATA, with entities', doc(cls('src/Calc.cs', line(1, 1)), ['<![CDATA[/]]>w'])),
     text('a file that is missing keeps its place in the totals', doc(cls('src/Calc.cs', line(1, 1)) + cls('gone/A.cs', line(1, 1) + line(2, 0)) + cls('gone/A.cs', line(3, 1)) + cls('/abs/B.cs', line(1, 0)))),
     text('no file exists', doc(cls('gone/A.cs', line(1, 1)) + cls('gone/B.cs', line(1, 1)))),

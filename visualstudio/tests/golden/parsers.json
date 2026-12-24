@@ -760,6 +760,34 @@
       }
     },
     {
+      "name": "the first hundred sources are looked in, blank ones aside",
+      "context": "dotnet",
+      "text": "<coverage><sources><source>/0</source><source>/1</source><source>/2</source><source>/3</source><source>/4</source><source>/5</source><source>/6</source><source>/7</source><source>/8</source><source>/9</source><source>/10</source><source>/11</source><source>/12</source><source>/13</source><source>/14</source><source>/15</source><source>/16</source><source>/17</source><source>/18</source><source>/19</source><source>/20</source><source>/21</source><source>/22</source><source>/23</source><source>/24</source><source>/25</source><source>/26</source><source>/27</source><source>/28</source><source>/29</source><source>/30</source><source>/31</source><source>/32</source><source>/33</source><source>/34</source><source>/35</source><source>/36</source><source>/37</source><source>/38</source><source>/39</source><source>/40</source><source>/41</source><source>/42</source><source>/43</source><source>/44</source><source>/45</source><source>/46</source><source>/47</source><source>/48</source><source>/49</source><source>/50</source><source>/51</source><source>/52</source><source>/53</source><source>/54</source><source>/55</source><source>/56</source><source>/57</source><source>/58</source><source>/59</source><source>/60</source><source>/61</source><source>/62</source><source>/63</source><source>/64</source><source>/65</source><source>/66</source><source>/67</source><source>/68</source><source>/69</source><source>/70</source><source>/71</source><source>/72</source><source>/73</source><source>/74</source><source>/75</source><source>/76</source><source>/77</source><source>/78</source><source>/79</source><source>/80</source><source>/81</source><source>/82</source><source>/83</source><source>/84</source><source>/85</source><source>/86</source><source>/87</source><source>/88</source><source>/89</source><source>/90</source><source>/91</source><source>/92</source><source>/93</source><source>/94</source><source>/95</source><source>/96</source><source>/97</source><source>/98</source><source> </source><source>/w/Lib</source><source>/w/Lib.Tests</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"Greeter.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class><class name=\"C\" filename=\"GreeterTests.cs\"><lines><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
+      "expected": {
+        "signature": "P",
+        "dropped": 1,
+        "totals": { "statements": [2, 2], "branches": [0, 0], "declarations": [0, 0] },
+        "files": [
+          {
+            "path": "/0/GreeterTests.cs",
+            "statements": [[2, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          },
+          {
+            "path": "/w/Lib/Greeter.cs",
+            "statements": [[1, 0, 0, 0, 1]],
+            "branches": [],
+            "declarations": [],
+            "names": [],
+            "summary": { "statements": [1, 1], "branches": [0, 0], "declarations": [0, 0] }
+          }
+        ]
+      }
+    },
+    {
       "name": "a source in CDATA, with entities",
       "context": "dotnet",
       "text": "<coverage><sources><source><![CDATA[/]]>w</source></sources><packages><package name=\"P\"><classes><class name=\"C\" filename=\"src/Calc.cs\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
