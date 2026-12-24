@@ -1,15 +1,71 @@
+using CoverageTools.Core;
+using CoverageTools.VisualStudio.Logic.Workspace;
+using CoverageTools.VisualStudio.Services;
+using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.Threading;
 
 namespace CoverageTools.VisualStudio.Workspace;
 
-/// <summary>What happens before a run, so that it tests what the user sees and no build is in its way.</summary>
-internal sealed class RunPreparation
+/// <summary>The documents and the build of Visual Studio, for <see cref="Preparation"/>.</summary>
+internal sealed class RunPreparation : IOpenDocuments, IBuildStatus
 {
-    public RunPreparation(IAsyncServiceProvider services)
+    private readonly IAsyncServiceProvider _services;
+    private readonly JoinableTaskFactory _mainThread;
+
+    /// <summary>Visual Studio itself only holds it weakly.</summary>
+    private readonly UIContext _build;
+    private volatile bool _isBuilding;
+
+    /// <summary>On the UI thread.</summary>
+    public RunPreparation(IAsyncServiceProvider services, JoinableTaskFactory mainThread)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        (_services, _mainThread) = (services, mainThread);
+        _build = UIContext.FromUIContextGuid(VSConstants.UICONTEXT.SolutionBuilding_guid);
+        _build.UIContextChanged += (_, change) =>
+        {
+            _isBuilding = change.Activated;
+            Changed?.Invoke(this, EventArgs.Empty);
+        };
+        _isBuilding = _build.IsActive;
     }
 
-    /// <summary>Saves the documents that were changed, as Visual Studio does before a build, and waits for a build that is under way.</summary>
-    /// <exception cref="OperationCanceledException">The wait was cancelled.</exception>
-    public Task PrepareAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    public bool IsBuilding => _isBuilding;
+
+    public event EventHandler? Changed;
+
+    /// <summary>As Visual Studio does before a build, but without the question that it may ask then.</summary>
+    public async Task<IReadOnlyList<string>> SaveAsync(CancellationToken cancellationToken)
+    {
+        var documents = await _services.GetAsync<SVsRunningDocumentTable, IVsRunningDocumentTable>(_mainThread, cancellationToken);
+        await _mainThread.SwitchToMainThreadAsync(cancellationToken);
+        const uint Silently = (uint)__VSRDTSAVEOPTIONS.RDTSAVEOPT_SaveIfDirty | (uint)__VSRDTSAVEOPTIONS2.RDTSAVEOPT_SkipNewUnsaved
+            | (uint)__VSRDTSAVEOPTIONS3.RDTSAVEOPT_SilentSave;
+        var result = documents.SaveDocuments(Silently, null, VSConstants.VSITEMID_NIL, 0);
+        var unsaved = Unsaved(documents);
+        // The names say more than the number does.
+        if (unsaved.Count == 0) ErrorHandler.ThrowOnFailure(result);
+        return unsaved;
+    }
+
+    /// <summary>The files with changes that are only in memory.</summary>
+    private static List<string> Unsaved(IVsRunningDocumentTable documents)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        const uint NotToSave = (uint)(_VSRDTFLAGS.RDT_CantSave | _VSRDTFLAGS.RDT_DontSave);
+        var unsaved = new List<string>();
+        var details = (IVsRunningDocumentTable4)documents;
+        ErrorHandler.ThrowOnFailure(documents.GetRunningDocumentsEnum(out var enumerator));
+        var next = new uint[1];
+        while (enumerator.Next(1, next, out var fetched) == VSConstants.S_OK && fetched == 1)
+        {
+            if (!details.IsDocumentDirty(next[0]) || (details.GetDocumentFlags(next[0]) & NotToSave) != 0) continue;
+            var path = details.GetDocumentMoniker(next[0]);
+            // One that was never saved has a name and no path, and is in no project.
+            if (PathRules.Current.IsAbsolute(path)) unsaved.Add(path);
+        }
+        return unsaved;
+    }
 }
