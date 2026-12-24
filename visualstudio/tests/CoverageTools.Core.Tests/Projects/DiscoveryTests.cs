@@ -246,6 +246,7 @@ public class DiscoveryTests
         var part = Assert.Single(Resolve(state, files.At("T/Sub") + "\\", isDirectory: true));
         Assert.Equal([files.At("T/Sub") + "\\"], part.Target.Paths);
         Assert.True(state.RunnablePaths.Contains(files.At("T/Sub") + "\\"));
+        Assert.True(state.RunnablePaths.Contains(files.At("T/Sub/ATests.cs").ToUpperInvariant()));
         Assert.Equal([Whole(project)], Resolve(state, files.At("T/T.csproj").ToLowerInvariant().Replace('\\', '/')));
         // Solution folders, web sites and references are items, too.
         foreach (var item in new[] { "", "Solution Items", "http://localhost:8080/", @"..\T\T.csproj" })
