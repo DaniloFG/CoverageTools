@@ -112,6 +112,17 @@ public sealed class FileEventsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_settings_of_a_folder_are_told_whatever_its_excludes_say()
+    {
+        Watch([Outer, Inner], "**/.*/**", "**/*.json");
+        string[] others = [".vscode/launch.json", ".vscode/coverage/lcov.info", "src/.vscode", "src/.vscode/settings.json", "settings.json"];
+        foreach (var path in (string[])[".vscode", ".vscode/settings.json", .. others]) _made.First().Tell(FileEventKind.Created, path);
+        _made.Last().Tell(FileEventKind.Changed, ".vscode/settings.json");
+        await SettleAsync();
+        Assert.Equal(["Created w: .vscode", "Created w: .vscode/settings.json", "Changed inner: .vscode/settings.json"], Seen);
+    }
+
+    [Fact]
     public async Task The_excludes_follow_the_settings_without_another_watcher()
     {
         Watch(Outer);

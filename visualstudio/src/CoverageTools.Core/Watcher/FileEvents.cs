@@ -45,7 +45,10 @@ public sealed class FileEvent
 /// <summary>The file events of the folders that are open.</summary>
 public interface IFileEvents : IDisposable
 {
-    /// <summary>Raised one at a time, on a pool thread. Paths under <c>.git</c> and <c>.vs</c> and excluded ones never get here.</summary>
+    /// <summary>
+    /// Raised one at a time, on a pool thread. Paths under <c>.git</c> and <c>.vs</c> and excluded ones never get here, except for the settings of a folder
+    /// (<see cref="WorkspaceSettings.RelativePath"/>) and what they are in.
+    /// </summary>
     event Action<FileEvent>? Raised;
 
     /// <summary>Events of a folder were lost: there were more than fit. What is known of it has to be read again.</summary>
@@ -162,7 +165,7 @@ public sealed class FileEvents : IFileEvents
 
     /// <summary>Null, too, for what the watcher of another folder tells: that of a folder around this one sees the same.</summary>
     private static Place? PlaceOf(FolderWatch from, string path, WatchedFolders folders) =>
-        folders.Above(path)?.Path == from.Path ? folders.Locate(path) : null;
+        folders.Above(path)?.Path == from.Path ? folders.LocateEvent(path) : null;
 
     private void TellLost(FolderWatch watch)
     {

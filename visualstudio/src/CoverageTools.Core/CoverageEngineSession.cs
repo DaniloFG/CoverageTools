@@ -14,8 +14,6 @@ internal sealed record CoverageEngineSessionEvents(Action<string> Log, Action Di
 /// <remarks>Any thread. No member waits for the disk: what does is done on a pool thread, one thing at a time.</remarks>
 internal sealed class CoverageEngineSession
 {
-    private const string SettingsFolder = ".vscode";
-
     /// <summary>How long the settings of a folder are not written before they are read again.</summary>
     private static readonly TimeSpan QuietSettings = TimeSpan.FromMilliseconds(750);
 
@@ -384,7 +382,7 @@ internal sealed class CoverageEngineSession
     {
         // Of a folder that is moved, or created faster than it can be watched, nothing is told but that.
         if (_rules.Comparer.Equals(e.RelativePath, WorkspaceSettings.RelativePath)
-            || (e.Kind != FileEventKind.Changed && _rules.Comparer.Equals(e.RelativePath, SettingsFolder)))
+            || (e.Kind != FileEventKind.Changed && _rules.Comparer.Equals(e.RelativePath, WatchedFolders.SettingsFolder)))
         {
             ReadOnceQuiet();
         }

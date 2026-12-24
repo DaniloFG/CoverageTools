@@ -128,6 +128,19 @@ public sealed class ReportWatcherTests : IDisposable
     }
 
     [Fact]
+    public void The_settings_of_a_folder_are_told_where_they_are_excluded_but_neither_read_nor_searched()
+    {
+        Watch(Settings.Default with { WatchGlobs = ["**/*.json"], Exclude = ["**/.*/**"] }, One);
+        Written("one/.vscode/settings.json");
+        _files.Write("one/.vscode/coverage/coverage-final.json", "", _clock.UtcNow);
+        _events.Raise(FileEventKind.Created, _files.At("one/.vscode"));
+        Advance(5000);
+        Assert.Empty(_loaded);
+        Assert.Empty(_files.Searched);
+        Assert.Equal(0, _clock.Waiting);
+    }
+
+    [Fact]
     public void A_failure_that_nobody_expects_in_a_search_is_logged_and_the_next_one_goes_well()
     {
         _onFind = _ => throw new InvalidOperationException("no luck");
