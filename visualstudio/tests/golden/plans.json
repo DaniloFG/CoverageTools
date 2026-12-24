@@ -6679,6 +6679,45 @@
       ]
     },
     {
+      "name": "node --test: scripts before and after that are no texts",
+      "files": { "package.json": "{\"scripts\":{\"pretest\":[\"tsc\"],\"test\":\"node --test\",\"posttest\":1}}" },
+      "probes": { "node": { "code": 0, "stdout": "object" } },
+      "adapter": "node-generic",
+      "runs": [
+        {
+          "target": "full",
+          "expected": {
+            "steps": [
+              {
+                "command": "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=${tmp}/lcov.info --test-reporter=spec --test-reporter-destination=stdout",
+                "args": [],
+                "cwd": "${root}",
+                "env": { "PATH": "${root}/node_modules/.bin:/node_modules/.bin:${PATH}" },
+                "shell": true
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Node.js wrote no coverage report. Check that the test script runs with \"--experimental-test-coverage\".",
+            "probed": ["node"]
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "node --test --experimental-test-coverage --test-reporter=lcov \"--test-reporter-destination=${tmp}\\lcov.info\" --test-reporter=spec --test-reporter-destination=stdout",
+                "args": [],
+                "cwd": "${root}",
+                "env": { "PATH": "${root}\\node_modules\\.bin;C:\\node_modules\\.bin;${PATH}" },
+                "shell": true
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Node.js wrote no coverage report. Check that the test script runs with \"--experimental-test-coverage\".",
+            "probed": ["node"]
+          }
+        }
+      ]
+    },
+    {
       "name": "node --test: scripts before and after, Yarn",
       "files": { "package.json": "{\"scripts\":{\"pretest\":\"tsc\",\"test\":\"node --test\",\"posttest\":\"echo\"}}", "yarn.lock": "" },
       "probes": { "node": { "code": 0, "stdout": "object" } },

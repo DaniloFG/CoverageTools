@@ -1,6 +1,8 @@
 import { expect, test, vi } from 'vitest';
+import { jestAdapter } from '../../../src/adapters/jest';
+import { nodeGenericAdapter } from '../../../src/adapters/nodeGeneric';
 import { packageManagerOf, selectedTestFiles } from '../../../src/adapters/nodeShared';
-import { createPythonAdapter } from '../../../src/adapters/python';
+import { createPythonAdapter, pythonAdapter } from '../../../src/adapters/python';
 import type { PlanContext, Project } from '../../../src/adapters/types';
 import { vitestAdapter } from '../../../src/adapters/vitest';
 import { DEFAULT_SETTINGS } from '../../../src/settings';
@@ -51,4 +53,13 @@ test('unittest: a path selected in two spellings runs once', async () => {
   expect(await runs(`${DIR}\\tests`, 'c:\\w\\app\\Tests')).toEqual([['discover', '-s', 'tests']]);
   expect(await runs(`${DIR}\\tests\\unit`, 'c:\\w\\app\\Tests', `${DIR}\\TESTS\\test_a.py`)).toEqual([['discover', '-s', 'Tests']]);
   expect(await runs(`${DIR}\\a\\test_a.py`, `${DIR}\\A\\TEST_A.PY`)).toEqual([['a\\test_a.py']]);
+});
+
+test('a project in the root of a drive is named after the drive', async () => {
+  const at = (files: Record<string, string>) => ({ ...memoryFs(files), find: async () => Object.keys(files) });
+  const packageOf = (test: string) => at({ 'X:\\package.json': JSON.stringify({ scripts: { test } }) });
+  expect((await jestAdapter.detect('X:\\', packageOf('jest')))?.name).toBe('X:\\');
+  expect((await vitestAdapter.detect('X:\\', packageOf('vitest')))?.name).toBe('X:\\');
+  expect((await nodeGenericAdapter.detect('X:\\', packageOf('mocha')))?.name).toBe('X:\\');
+  expect((await pythonAdapter.detect('X:\\', at({ 'X:\\test_a.py': '' })))?.name).toBe('X:\\');
 });

@@ -129,6 +129,7 @@ export const NODE: readonly PlanCase[] = [
     files: { 'package.json': pkg({ pretest: 'tsc', test: 'A=1 npm run unit', posttest: 'echo t', preunit: 'echo u', unit: 'node --test', postunit: 'echo' }) }, probes: NODE_OBJECT,
     runs: [{}, { settings: { nodeExtraArgs: ['a b.js', 'plain.js', "it's", '100%', 'a"b', 'x&y', ''] } }],
   },
+  { name: 'node --test: scripts before and after that are no texts', files: { 'package.json': '{"scripts":{"pretest":["tsc"],"test":"node --test","posttest":1}}' }, probes: NODE_OBJECT, runs: FULL },
   { name: 'node --test: scripts before and after, Yarn', files: { 'package.json': pkg({ pretest: 'tsc', test: 'node --test', posttest: 'echo' }), 'yarn.lock': '' }, probes: NODE_OBJECT, runs: FULL },
   { name: 'node --test: pnpm runs no scripts before and after', files: { 'package.json': pkg({ pretest: 'tsc', test: 'node --test', posttest: 'echo' }), 'pnpm-lock.yaml': '' }, probes: NODE_OBJECT, runs: FULL },
   { name: 'node --test: the search path of a project in deeper directories', files: { 'packages/a b/package.json': pkg({ test: 'node --test' }) }, probes: NODE_OBJECT, runs: FULL },

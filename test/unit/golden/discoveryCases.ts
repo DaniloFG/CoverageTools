@@ -326,6 +326,7 @@ export const TOOLS: readonly ToolCase[] = [
   tool('scripts that are null', { scripts: null }),
   tool('scripts that are a text', { scripts: 'jest' }),
   tool('a redirection to a script that is no text', { scripts: { test: 'npm run unit', unit: 1 } }),
+  tool('a program with the name of a script that is no text', { scripts: { test: 'yarn jest', jest: ['x'] } }),
   tool('scripts twice: the last one counts', '{"scripts":{"test":"mocha"},"scripts":{"test":"jest"}}'),
   tool('not JSON', '{ not json'),
   tool('an empty file', ''),

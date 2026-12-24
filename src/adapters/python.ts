@@ -231,7 +231,7 @@ export function createPythonAdapter(options: PythonAdapterOptions = {}): Adapter
       }
       return {
         key: `project:${candidate}`, adapter: 'python', ecosystem: 'python', dir: candidate,
-        definingFile, name: path.basename(candidate), supportsPartial: true, meta: {},
+        definingFile, name: path.basename(candidate) || candidate, supportsPartial: true, meta: {},
       };
     },
 

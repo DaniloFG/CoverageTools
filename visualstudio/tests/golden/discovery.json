@@ -6044,6 +6044,11 @@
       "expected": { "adapter": "node-generic", "name": "app" }
     },
     {
+      "name": "a program with the name of a script that is no text",
+      "files": { "app/package.json": "{\"scripts\":{\"test\":\"yarn jest\",\"jest\":[\"x\"]}}" },
+      "expected": { "adapter": "jest", "name": "app" }
+    },
+    {
       "name": "scripts twice: the last one counts",
       "files": { "app/package.json": "{\"scripts\":{\"test\":\"mocha\"},\"scripts\":{\"test\":\"jest\"}}" },
       "expected": { "adapter": "jest", "name": "app" }
