@@ -6,6 +6,9 @@ namespace CoverageTools.Core.Adapters;
 /// <summary>What a token of a C# source is.</summary>
 internal enum DotnetTokenKind
 {
+    /// <summary>There is none: nothing was read yet, or everything was.</summary>
+    None,
+
     /// <summary>A name, a keyword or a number.</summary>
     Word,
 
@@ -105,6 +108,7 @@ internal sealed class DotnetTokens(string source)
                     break;
             }
         }
+        Kind = DotnetTokenKind.None;
         return false;
     }
 

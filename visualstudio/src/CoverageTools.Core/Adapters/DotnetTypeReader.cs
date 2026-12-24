@@ -36,6 +36,9 @@ internal sealed class DotnetTypeReader
 
     private State _state;
 
+    /// <summary>Whether an attribute of a test was read, and not yet what tells that it is one.</summary>
+    private bool _maybeTest;
+
     private bool _hasTestAttribute;
 
     public DotnetTypeReader(string source)
@@ -72,7 +75,9 @@ internal sealed class DotnetTypeReader
 
     private bool ReadToken()
     {
-        if (!_tokens.Read()) return false;
+        var isRead = _tokens.Read();
+        if (_maybeTest && (_state.Attribute is null || !isRead)) PlaceTestAttribute();
+        if (!isRead) return false;
         switch (_tokens.Kind)
         {
             case DotnetTokenKind.If:
@@ -104,14 +109,22 @@ internal sealed class DotnetTypeReader
         var ends = _tokens.Mark == ']' && _state.Brackets == 0;
         if (ends || _tokens.Mark == ',')
         {
-            if (IsTestAttribute(name))
-            {
-                _hasTestAttribute = true;
-                if (_state.Scope.Declared.IsType) _state.Scope.Declared.IsTested = true;
-            }
+            _maybeTest |= IsTestAttribute(name);
             _state.Attribute = ends ? null : "";
         }
         if (!ends) CountBracket(_tokens.Mark);
+    }
+
+    /// <summary>
+    /// Applies the attribute of a test to where the reading is. When the token after its section is a <c>=</c> or a comma there was no section,
+    /// but an index, a pattern or a list: <c>{ [Kind.Test] = 1 }</c>.
+    /// </summary>
+    private void PlaceTestAttribute()
+    {
+        _maybeTest = false;
+        if (_tokens is { Kind: DotnetTokenKind.Mark, Mark: '=' or ',' }) return;
+        _hasTestAttribute = true;
+        if (_state.Scope.Declared.IsType) _state.Scope.Declared.IsTested = true;
     }
 
     private bool IsTestAttribute(string name)
