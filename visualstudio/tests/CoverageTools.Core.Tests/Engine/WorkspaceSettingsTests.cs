@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Globalization;
+using CoverageTools.Core.Tests.Adapters;
 using CoverageTools.Core.Tests.Support;
 using Newtonsoft.Json.Linq;
 
@@ -298,9 +298,7 @@ public class WorkspaceSettingsTests
         var user = User with { Settings = User.Settings with { Commands = commands } };
         foreach (var json in hostile)
         {
-            var watch = Stopwatch.StartNew();
-            WorkspaceSettings.Apply(json, user);
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"{json.Substring(0, 40)} took {watch.Elapsed}");
+            Hostile.IsReadInOnePass(() => WorkspaceSettings.Apply(json, user));
         }
     }
 

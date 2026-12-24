@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using CoverageTools.Core.Runner;
+using CoverageTools.Core.Tests.Adapters;
 
 namespace CoverageTools.Core.Tests.Runner;
 
@@ -51,9 +51,11 @@ public class CoverageThresholdTests
     {
         var output = string.Concat(Enumerable.Repeat(part, 400_000 / part.Length));
         CoverageThreshold.IsAllThatFailed("fail-under" + part);
-        var watch = Stopwatch.StartNew();
-        Assert.False(CoverageThreshold.IsAllThatFailed(output));
-        Assert.True(CoverageThreshold.IsAllThatFailed(output + " fail-under"));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Took {watch.Elapsed}.");
+        Hostile.IsReadInOnePass(
+            () =>
+            {
+                Assert.False(CoverageThreshold.IsAllThatFailed(output));
+                Assert.True(CoverageThreshold.IsAllThatFailed(output + " fail-under"));
+            });
     }
 }
