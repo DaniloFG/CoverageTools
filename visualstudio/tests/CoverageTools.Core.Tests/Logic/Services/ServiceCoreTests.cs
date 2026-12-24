@@ -430,7 +430,7 @@ public class ServiceCoreTests
         _answer = _ =>
         {
             // The dialog lets messages through, and the command comes with one.
-            inside ??= core.ChooseProjectsAsync();
+            if (_picker!.Requests.Count == 1) inside = core.ChooseProjectsAsync();
             return null;
         };
 
