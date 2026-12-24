@@ -316,9 +316,11 @@ public sealed class FileEventsTests : IDisposable
         Directory.CreateDirectory(_folder.At("x/y"));
         var folder = Folder("x/y/root");
         Watch(folder);
-        Assert.Equal(_folder.At("x/y"), _made.Single().Path);
-        Directory.Delete(_folder.At("x/y"));
-        _made.Single().Fail(new Win32Exception(5));
+        var above = _made.Single();
+        Assert.Equal(_folder.At("x/y"), above.Path);
+        Directory.Delete(above.Path);
+        // Windows tells that by itself, too, and may have done so by now.
+        above.Fail(new Win32Exception(5));
         await Eventually.TrueAsync(() => _made.Last().Path == _folder.At("x"));
         Assert.Empty(_lost);
 
