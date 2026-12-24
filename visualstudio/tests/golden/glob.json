@@ -98,7 +98,9 @@
     "a/b/c.csproj",
     "A.CSPROJ",
     "x?y",
-    "x*y"
+    "x*y",
+    "node_modules/a\nb",
+    "src/a\r\u2028b/c.ts"
   ],
   "matches": [
     {
@@ -115,7 +117,14 @@
     },
     {
       "name": "**/node_modules/**",
-      "expected": ["node_modules/pkg/coverage/lcov.info", "web/node_modules/x", "web/node_modules", "node_modules", "web/node_modules/"]
+      "expected": [
+        "node_modules/pkg/coverage/lcov.info",
+        "web/node_modules/x",
+        "web/node_modules",
+        "node_modules",
+        "web/node_modules/",
+        "node_modules/a\nb"
+      ]
     },
     {
       "name": "**",
@@ -217,7 +226,9 @@
         "a/b/c.csproj",
         "A.CSPROJ",
         "x?y",
-        "x*y"
+        "x*y",
+        "node_modules/a\nb",
+        "src/a\r\u2028b/c.ts"
       ]
     },
     {
@@ -320,7 +331,9 @@
         "a/b/c.csproj",
         "A.CSPROJ",
         "x?y",
-        "x*y"
+        "x*y",
+        "node_modules/a\nb",
+        "src/a\r\u2028b/c.ts"
       ]
     },
     {
@@ -393,12 +406,16 @@
         "x/.pnp.cjs",
         "venv/x.py",
         "café/x.ts",
-        "a b/c d.ts"
+        "a b/c d.ts",
+        "node_modules/a\nb"
       ]
     },
     { "name": "", "expected": [""] },
     { "name": "src/*.ts", "expected": ["src/a.ts", "src/.ts", "src/calc.test.ts"] },
-    { "name": "src/**/*.ts", "expected": ["src/a.ts", "src/sub/a.ts", "src/.ts", "src/calc.test.ts", "src/[slug]/a.ts", "src/s/a.ts"] },
+    {
+      "name": "src/**/*.ts",
+      "expected": ["src/a.ts", "src/sub/a.ts", "src/.ts", "src/calc.test.ts", "src/[slug]/a.ts", "src/s/a.ts", "src/a\r\u2028b/c.ts"]
+    },
     {
       "name": "src/**",
       "expected": [
@@ -411,7 +428,8 @@
         "src/calc-test.js",
         "src/calctest.js",
         "src/[slug]/a.ts",
-        "src/s/a.ts"
+        "src/s/a.ts",
+        "src/a\r\u2028b/c.ts"
       ]
     },
     { "name": "a?.js", "expected": ["ab.js"] },
@@ -456,7 +474,8 @@
         "src/[slug]/a.ts",
         "src/s/a.ts",
         "café/x.ts",
-        "a b/c d.ts"
+        "a b/c d.ts",
+        "src/a\r\u2028b/c.ts"
       ]
     },
     { "name": "**/test_*.py", "expected": ["tests/test_a.py", "test_.py"] },

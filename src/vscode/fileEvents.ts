@@ -1,6 +1,6 @@
 import nodePath from 'node:path';
 import * as vscode from 'vscode';
-import { globToRegExp } from '../glob';
+import { GLOB_FLAGS, globToRegExp } from '../glob';
 import type { Settings } from '../settings';
 
 export type FileEventKind = 'create' | 'change' | 'delete';
@@ -70,7 +70,7 @@ export function inGitDir(rel: string): boolean {
 
 /** One expression for a list of globs (each already anchored); undefined for none. */
 export function anyOf(globs: readonly string[]): RegExp | undefined {
-  return globs.length === 0 ? undefined : new RegExp(globs.map(g => globToRegExp(g).source).join('|'));
+  return globs.length === 0 ? undefined : new RegExp(globs.map(g => globToRegExp(g).source).join('|'), GLOB_FLAGS);
 }
 
 /**

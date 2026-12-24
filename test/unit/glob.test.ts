@@ -20,6 +20,15 @@ test('a trailing /** matches everything below the directory', () => {
   expect(m('**', 'any/thing')).toBe(true);
 });
 
+test('a line break is a character of a name like any other', () => {
+  for (const c of ['\n', '\r', '\u2028', '\u2029']) {
+    expect(m('**/node_modules/**', `node_modules/a${c}b/c`)).toBe(true);
+    expect(m('**', `a${c}b/c`)).toBe(true);
+    expect(m('*/?.ts', `a${c}b/${c}.ts`)).toBe(true);
+    expect(m('*.ts', `a.ts${c}`)).toBe(false);
+  }
+});
+
 test('* and ? stay within one path segment', () => {
   expect(m('src/*.ts', 'src/a.ts')).toBe(true);
   expect(m('src/*.ts', 'src/sub/a.ts')).toBe(false);

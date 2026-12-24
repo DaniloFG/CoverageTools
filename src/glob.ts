@@ -74,6 +74,9 @@ const compiled = new Map<string, RegExp>();
 /** Bounds the memo; user settings hold a handful of globs, so this is only reached by unusual input. */
 const MAX_COMPILED = 512;
 
+/** The flags of an expression made of globs: a line break in a name is a character like any other. */
+export const GLOB_FLAGS = 's';
+
 /**
  * The expression a glob stands for, compiled once per spelling. The expression has no `g` or `y`
  * flag, so `test` keeps no state and one instance can be shared.
@@ -83,7 +86,7 @@ export function globToRegExp(glob: string): RegExp {
   let re = compiled.get(key);
   if (re === undefined) {
     if (compiled.size >= MAX_COMPILED) compiled.clear();
-    compiled.set(key, (re = new RegExp(`^${translate(key)}$`)));
+    compiled.set(key, (re = new RegExp(`^${translate(key)}$`, GLOB_FLAGS)));
   }
   return re;
 }

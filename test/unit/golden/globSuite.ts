@@ -12,6 +12,7 @@ const PATHS = [
   'web/build/index.js', 'web/builds/index.js', 'x/web/build/index.js', 'build/lib/x.py', 'py/build/lib/pkg/x.py', 'build/libs/x.py',
   '.yarn/releases/yarn.cjs', '.pnp.cjs', '.pnp.loader.mjs', 'x/.pnp.cjs', 'venv/x.py', '.venv/lib/x.py', 'a/site-packages/x.py', 'a/__pycache__/x.pyc',
   'src/[slug]/a.ts', 'src/s/a.ts', 'a^b$c|d', 'a^b', 'caf\u00e9/x.ts', 'a b/c d.ts', 'a/b/c.csproj', 'A.CSPROJ', 'x?y', 'x*y',
+  'node_modules/a\nb', 'src/a\r\u2028b/c.ts',
 ];
 
 const GLOBS = [
