@@ -20,6 +20,9 @@ internal sealed class WatchedFolders
 
     public static WatchedFolders None { get; } = new([], new Dictionary<string, IReadOnlyList<string>>(), PathRules.Current);
 
+    /// <summary>The folder that has this path itself; null when there is none.</summary>
+    public RootFolder? At(string path) => _folders.FirstOrDefault(known => known.Folder.Path == path).Folder;
+
     /// <summary>The innermost folder around a path, which a path that is a folder itself is not in; null when there is none.</summary>
     public RootFolder? Above(string path)
     {
