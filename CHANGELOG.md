@@ -80,7 +80,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - A `test` script that has the text `--test` elsewhere, too, as in
   `LABEL="my --test run" node --test`, no longer runs without coverage.
 - A project in the root of a drive shows the drive as its name, no longer an
-  empty one.
+  empty one, and so does the heading above its projects in `Run Coverage...`.
 - A small report that names thousands of source folders no longer keeps the disk
   busy for minutes: the files of a report are looked for in the first 100
   folders of its `<sources>`.
@@ -92,12 +92,26 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   its coverage also when the project is on another drive than VS Code.
 - A report that names files in a folder you may not open, as one made in a
   container does with `/root/app/a.py`, shows its coverage, no longer an error.
+- A report that lists the same file tens of thousands of times, as some do for
+  generated code, no longer takes a minute to load.
+- When several reports of a project arrive at almost the same time, the coverage
+  shown is that of the last one. It could stay that of the first.
+- Running thousands of selected test files no longer freezes VS Code, and neither
+  does a folder with thousands of them that appears in a project, as with a
+  checkout.
+- Tests that write megabytes without a line break no longer keep VS Code busy.
+- The warning that some reports of a run could not be read gives the right number
+  of them. With one of three unreadable, it said that 2 of 1 were loaded.
 
 ### Security
 
 - On Windows, a coverage report can no longer make VS Code connect to a server of
   its choice, by naming a file such as `\\server\share\a.cs`. Such files are
   looked for only on a server where the report itself or a workspace folder is.
+- On Windows, a program such as `python.exe` or `dotnet.exe` in the folder of a
+  project no longer runs in place of the installed one.
+- The settings of a repository can no longer freeze VS Code with a glob that
+  takes ages to match, such as `*a*a*a*a*ab` in `coverageTools.exclude`.
 
 ## [0.1.2] - 2026-12-23
 
