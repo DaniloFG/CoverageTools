@@ -223,9 +223,11 @@ public sealed class CoverageEngineSettingsTests : IDisposable
         await Eventually.TrueAsync(() => Searched["/w"].Exclude is ["a"]);
         Assert.Equal(new RunSettings(RunMode.Parallel, 3), Engine.RunSettings);
 
-        // The user's own, although the repository's is over it.
+        // The options of the user may only be keeping what was asked for; when they say something else, they count again.
         Engine.Configure(EngineSettings.Default with { Run = new RunSettings(RunMode.Parallel, 3) });
-        Assert.Equal(new RunSettings(RunMode.Sequential, 3), Engine.RunSettings);
+        Assert.Equal(new RunSettings(RunMode.Parallel, 3), Engine.RunSettings);
+        Engine.Configure(EngineSettings.Default);
+        Assert.Equal(RunSettings.Default, Engine.RunSettings);
 
         await AskAsync();
         _bench.WriteNow(OfFolder, """{ "coverageTools.run.mode": "parallel", "coverageTools.exclude": ["b"] }""");
@@ -240,7 +242,12 @@ public sealed class CoverageEngineSettingsTests : IDisposable
         _bench.RemoveNow(OfFolder);
         _bench.Advance(750);
         await Eventually.TrueAsync(() => Searched["/w"].Exclude.SequenceEqual(Settings.Default.Exclude));
-        Engine.Configure(EngineSettings.Default);
+        Assert.Equal(RunMode.Sequential, Engine.RunSettings.Mode);
+
+        // It is of what is open.
+        await AskAsync();
+        Engine.Close();
+        await _bench.OpenAsync(EngineBench.Folder);
         Assert.Equal(RunMode.Sequential, Engine.RunSettings.Mode);
         Assert.Empty(_bench.Notices);
     }
