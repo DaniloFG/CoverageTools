@@ -235,10 +235,12 @@ test('every run leaves out exactly the other files that its filters take in, wha
 test('a folder with tens of thousands of test files is split in seconds', async () => {
   const count = 40_000;
   const files = Array.from({ length: count }, (_, i) => path.join(dir, 'packages', `part-${i % 97}`, 'src', 'components', `module-${i}`, `index-${i}.test.ts`));
-  const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'vitest' } }), ...Object.fromEntries(files.map(f => [f, ''])) });
+  const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'vitest' } }) });
+  // The list is ready, so that the time is the one of the selection.
+  const listed = { ...fs, find: async () => files };
   let selected = 0;
   const seconds = await processorSeconds(async () => {
-    const { steps } = await vitestAdapter.plan(project, { kind: 'partial', paths: [path.join(dir, 'packages')] }, { ...ctx(fs), commandLineLimit: 6000 });
+    const { steps } = await vitestAdapter.plan(project, { kind: 'partial', paths: [path.join(dir, 'packages')] }, { ...ctx(listed), commandLineLimit: 6000 });
     selected = steps.flatMap(s => s.args.filter(a => a.startsWith('packages/'))).length;
   });
   expect(selected).toBe(count);

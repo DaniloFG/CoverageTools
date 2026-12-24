@@ -15787,6 +15787,46 @@
       ]
     },
     {
+      "name": "pytest configuration: .pytest.toml wins over pytest.ini, without its table",
+      "files": { "test_a.py": "", ".pytest.toml": ["[other]", "x = 1", ""], "pytest.ini": ["[pytest]", "addopts = --cov", ""] },
+      "probes": {
+        "python3": { "code": 0, "stdout": "{\"pytest\":true,\"pytest_cov\":true,\"coverage\":true}\n" },
+        "py": { "code": 0, "stdout": "{\"pytest\":true,\"pytest_cov\":true,\"coverage\":true}\n" }
+      },
+      "adapter": "python",
+      "runs": [
+        {
+          "target": "full",
+          "expected": {
+            "steps": [
+              {
+                "command": "python3",
+                "args": ["-m", "pytest", "--cov", "--cov-report=xml:${tmp}/coverage.xml"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.",
+            "probed": ["python3"]
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "py",
+                "args": ["-m", "pytest", "--cov", "--cov-report=xml:${tmp}\\coverage.xml"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.",
+            "probed": ["py"]
+          }
+        }
+      ]
+    },
+    {
       "name": "pytest configuration: .pytest.ini",
       "files": { "test_a.py": "", ".pytest.ini": ["[pytest]", "addopts = --cov=pkg", ""] },
       "probes": {

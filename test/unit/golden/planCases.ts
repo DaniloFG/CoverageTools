@@ -246,6 +246,7 @@ export const PYTHON: readonly PlanCase[] = [
   config('pytest.toml, the wrong table', { 'pytest.toml': '[tool.pytest]\naddopts = ["--cov"]\n' }),
   config('pytest.toml wins over .pytest.toml, without its table', { 'pytest.toml': '', '.pytest.toml': '[pytest]\naddopts = ["--cov"]\n' }),
   config('.pytest.toml wins over pytest.ini', { '.pytest.toml': '[pytest]\naddopts = ["-q"]\n', 'pytest.ini': '[pytest]\naddopts = --cov\n' }),
+  config('.pytest.toml wins over pytest.ini, without its table', { '.pytest.toml': '[other]\nx = 1\n', 'pytest.ini': '[pytest]\naddopts = --cov\n' }),
   config('.pytest.ini', { '.pytest.ini': '[pytest]\naddopts = --cov=pkg\n' }),
   config('.pytest.ini wins over pyproject.toml', { '.pytest.ini': '[pytest]\n', 'pyproject.toml': '[tool.pytest]\naddopts = ["--cov"]\n' }),
   config('pyproject.toml without the table is passed over', { 'pyproject.toml': '[project]\nname = "x"\n', 'tox.ini': '[pytest]\naddopts = --cov=pkg\n' }),

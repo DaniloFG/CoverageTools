@@ -357,5 +357,6 @@ export const TOOLS: readonly ToolCase[] = [
   vite('the test shorthand', 'export default { test };'),
   vite('a longer name', 'export default { tests: {}, mytest: {}, $test: {} };'),
   vite('a typed constant outside the object', 'const test: Options = {};\nexport default {};'),
+  vite('a parameter named test', 'export default defineConfig((test: ConfigEnv) => ({ plugins: [] }));'),
   vite('C++ colons', 'export default { test::x };'),
 ];
