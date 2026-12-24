@@ -128,6 +128,13 @@ test('a file that disappeared before it was read throws ReportParseError', () =>
   expect(() => loadReport(path.join(root, 'coverage/lcov.info'), [root])).toThrow(ReportParseError);
 });
 
+test('a file that cannot even be looked for is a missing one, not the end of the report', () => {
+  // A path in a folder of somebody else's, as `/root/app/a.py` from a container, fails the same way.
+  const report = loadReport(write('coverage/lcov.info', LCOV + 'SF:src/b\0.js\nDA:1,1\nend_of_record\n'), [root]);
+  expect(report.files.map(f => f.path)).toEqual([path.join(root, 'src/a.js'), path.join(root, 'src/b\0.js')]);
+  expect(report.dropped).toBe(1);
+});
+
 test('other read failures are plain errors', () => {
   mkdirSync(path.join(root, 'dir.json'));
   let error: unknown;

@@ -88,6 +88,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   longer taken for a file that is not a report.
 - On Windows, a report that names its files without a drive, as `/src/a.cs`, shows
   its coverage also when the project is on another drive than VS Code.
+- A report that names files in a folder you may not open, as one made in a
+  container does with `/root/app/a.py`, shows its coverage, no longer an error.
 
 ### Security
 

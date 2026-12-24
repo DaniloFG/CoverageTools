@@ -101,6 +101,14 @@ function readReport(reportPath: string): string {
   }
 }
 
+function isFile(p: string): boolean {
+  try {
+    return statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
+  } catch {
+    return false; // In a folder that may not be opened, or no path at all.
+  }
+}
+
 /** The server of a normalized `\\server\share\…`; undefined for a path on a drive, and for every POSIX path. */
 function serverOf(p: string): string | undefined {
   if (!p.startsWith('\\\\')) return undefined;
@@ -134,7 +142,7 @@ export function loadReport(reportPath: string, roots: readonly string[]): Parsed
     roots,
     fileExists: p => {
       const server = serverOf(p);
-      return (server === undefined || servers.has(server)) && (statSync(p, { throwIfNoEntry: false })?.isFile() ?? false);
+      return (server === undefined || servers.has(server)) && isFile(p);
     },
   };
   switch (format) {

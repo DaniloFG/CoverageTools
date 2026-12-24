@@ -262,6 +262,7 @@ export function loadCases(): LoadCase[] {
     { name: 'LCOV without a file', file: tracefile, text: 'TN:\n' },
     { name: 'LCOV that starts with the end of a record', file: tracefile, text: 'end_of_record\n' },
     { name: 'LCOV after blank lines', file: 'coverage.lcov', text: '\n\n  SF:src/a.js\nDA:1,1\nend_of_record' },
+    { name: 'LCOV with a file that cannot be looked for', file: tracefile, text: `${lcov}SF:src/b\0.js\nDA:1,1\nend_of_record\n` },
     { name: 'not LCOV', file: tracefile, text: 'hello world\nSF:src/a.js\n' },
     { name: 'not LCOV, with a tag inside the first line', file: tracefile, text: 'See TN: below\nSF:src/a.js\nDA:1,1\nend_of_record\n' },
     { name: 'a tag in small letters', file: tracefile, text: 'sf:src/a.js\nend_of_record\n' },
