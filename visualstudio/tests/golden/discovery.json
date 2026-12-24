@@ -5781,6 +5781,177 @@
       ]
     },
     {
+      "name": "refresh: the first test of a Python project inside another one",
+      "folders": [{ "path": "." }],
+      "files": {
+        "pyproject.toml": "",
+        "tests/test_a.py": ["def test_a():", "    assert True", ""],
+        "api/pyproject.toml": "",
+        "api/app.py": ""
+      },
+      "expected": {
+        "projects": [
+          {
+            "key": "project:${root}",
+            "adapter": "python",
+            "ecosystem": "python",
+            "name": "golden-root",
+            "dir": "${root}",
+            "definingFile": "${root}/pyproject.toml",
+            "supportsPartial": true,
+            "workspaceFolder": "${root}"
+          }
+        ],
+        "testFiles": { "project:${root}": ["${root}/tests/test_a.py"] },
+        "solutions": {},
+        "runnablePaths": ["${root}", "${root}/pyproject.toml", "${root}/tests", "${root}/tests/test_a.py"]
+      },
+      "refresh": [
+        {
+          "write": { "tests/unit/test_b.py": ["def test_a():", "    assert True", ""] },
+          "path": "tests/unit/test_b.py",
+          "expected": {
+            "rediscover": false,
+            "changed": true,
+            "testFiles": { "project:${root}": ["${root}/tests/test_a.py", "${root}/tests/unit/test_b.py"] },
+            "runnablePaths": [
+              "${root}",
+              "${root}/pyproject.toml",
+              "${root}/tests",
+              "${root}/tests/test_a.py",
+              "${root}/tests/unit",
+              "${root}/tests/unit/test_b.py"
+            ]
+          }
+        },
+        {
+          "write": { "api/tests/test_c.py": ["def test_a():", "    assert True", ""] },
+          "path": "api/tests/test_c.py",
+          "expected": { "rediscover": true, "changed": false }
+        },
+        { "path": "api/tests", "expected": { "rediscover": true, "changed": false } },
+        { "remove": ["api/tests"], "path": "api/tests", "expected": { "rediscover": false, "changed": false } }
+      ]
+    },
+    {
+      "name": "refresh: the last test of a Python project that is not inside another one",
+      "folders": [{ "path": ".", "settings": { "nestedProjects": "outer" } }],
+      "files": {
+        "test_a.py": ["def test_a():", "    assert True", ""],
+        "test_b.py": ["def test_a():", "    assert True", ""],
+        "api/setup.cfg": "",
+        "api/tests/test_c.py": ["def test_a():", "    assert True", ""]
+      },
+      "expected": {
+        "projects": [
+          {
+            "key": "project:${root}",
+            "adapter": "python",
+            "ecosystem": "python",
+            "name": "golden-root",
+            "dir": "${root}",
+            "supportsPartial": true,
+            "workspaceFolder": "${root}"
+          }
+        ],
+        "testFiles": { "project:${root}": ["${root}/api/tests/test_c.py", "${root}/test_a.py", "${root}/test_b.py"] },
+        "solutions": {},
+        "runnablePaths": [
+          "${root}",
+          "${root}/api",
+          "${root}/api/tests",
+          "${root}/api/tests/test_c.py",
+          "${root}/test_a.py",
+          "${root}/test_b.py"
+        ]
+      },
+      "refresh": [
+        { "path": "api/tests/test_c.py", "expected": { "rediscover": false, "changed": false } },
+        { "path": "api/tests", "expected": { "rediscover": false, "changed": false } },
+        {
+          "remove": ["test_a.py"],
+          "path": "test_a.py",
+          "expected": {
+            "rediscover": false,
+            "changed": true,
+            "testFiles": { "project:${root}": ["${root}/api/tests/test_c.py", "${root}/test_b.py"] },
+            "runnablePaths": ["${root}", "${root}/api", "${root}/api/tests", "${root}/api/tests/test_c.py", "${root}/test_b.py"]
+          }
+        },
+        { "remove": ["test_b.py"], "path": "test_b.py", "expected": { "rediscover": true, "changed": false } }
+      ]
+    },
+    {
+      "name": "refresh: the directory of a command that was not there",
+      "folders": [{ "path": ".", "settings": { "commands": { "tools/legacy": "make" } } }],
+      "files": { "web/package.json": "{\"name\":\"web\",\"scripts\":{\"test\":\"jest\"}}", "web/a.test.js": "" },
+      "expected": {
+        "projects": [
+          {
+            "key": "project:${root}/web/package.json",
+            "adapter": "jest",
+            "ecosystem": "node",
+            "name": "web",
+            "dir": "${root}/web",
+            "definingFile": "${root}/web/package.json",
+            "supportsPartial": true,
+            "workspaceFolder": "${root}"
+          }
+        ],
+        "testFiles": { "project:${root}/web/package.json": ["${root}/web/a.test.js"] },
+        "solutions": {},
+        "runnablePaths": ["${root}", "${root}/web", "${root}/web/a.test.js", "${root}/web/package.json"]
+      },
+      "refresh": [
+        { "write": { "tools/readme.md": "" }, "path": "tools", "expected": { "rediscover": false, "changed": false } },
+        {
+          "write": { "tools/legacy/readme.md": "" },
+          "path": "tools/legacy/readme.md",
+          "expected": { "rediscover": false, "changed": false }
+        },
+        { "path": "tools/legacy", "expected": { "rediscover": true, "changed": false } },
+        { "path": "tools", "expected": { "rediscover": true, "changed": false } }
+      ]
+    },
+    {
+      "name": "refresh: the first Python test of a workspace folder in another one",
+      "folders": [{ "path": "." }, { "path": "inner" }, { "path": "sub/deep" }],
+      "files": { "test_a.py": ["def test_a():", "    assert True", ""], "inner/readme.md": "" },
+      "expected": {
+        "projects": [
+          {
+            "key": "project:${root}",
+            "adapter": "python",
+            "ecosystem": "python",
+            "name": "golden-root",
+            "dir": "${root}",
+            "supportsPartial": true,
+            "workspaceFolder": "${root}"
+          }
+        ],
+        "testFiles": { "project:${root}": ["${root}/test_a.py"] },
+        "solutions": {},
+        "runnablePaths": ["${root}", "${root}/test_a.py"]
+      },
+      "refresh": [
+        {
+          "write": { "inner/test_b.py": ["def test_a():", "    assert True", ""] },
+          "path": "inner/test_b.py",
+          "expected": { "rediscover": true, "changed": false }
+        },
+        {
+          "write": { "inner/more/test_c.py": ["def test_a():", "    assert True", ""] },
+          "path": "inner/more",
+          "expected": { "rediscover": true, "changed": false }
+        },
+        {
+          "write": { "sub/deep/test_d.py": ["def test_a():", "    assert True", ""] },
+          "path": "sub",
+          "expected": { "rediscover": true, "changed": false }
+        }
+      ]
+    },
+    {
       "name": "refresh: a path that is spelled in another way",
       "folders": [{ "path": "." }],
       "files": { "web/package.json": "{\"name\":\"web\",\"scripts\":{\"test\":\"jest\"}}", "web/a.test.js": "" },

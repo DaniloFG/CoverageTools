@@ -573,6 +573,53 @@ test('refreshFile updates one test file without a new discovery, and asks for on
   expect((await refreshFile({ ...state }, at(root, 'web/a.test.js'), fs)).rediscover).toBe(true);
 });
 
+test('refreshFile asks for a new discovery for the first test of a Python project inside another one, and for the last one of the other', async () => {
+  const root = await tree({ 'pyproject.toml': '', 'tests/test_a.py': PY_TEST, 'api/pyproject.toml': '', 'api/app.py': '' });
+  const fs = countingFs();
+  let state = await run([root], settings(), fs);
+  expect(summary(state, root)).toEqual([['python', '.']]);
+
+  await mkdir(at(root, 'api/tests'));
+  await writeFile(at(root, 'api/tests/test_b.py'), PY_TEST);
+  expect((await refreshFile(state, at(root, 'api/tests/test_b.py'), fs)).rediscover).toBe(true);
+  expect((await refreshFile(state, at(root, 'api/tests'), fs)).rediscover).toBe(true);
+  expect(summary(await run([root], settings(), fs), root)).toEqual([['python', 'api']]);
+
+  // Outside of any other marker it is only one more test.
+  await writeFile(at(root, 'tests/test_c.py'), PY_TEST);
+  const more = await refreshFile(state, at(root, 'tests/test_c.py'), fs);
+  expect(more.rediscover).toBe(false);
+  expect([...more.state.testFiles.values()]).toEqual([[at(root, 'tests/test_a.py'), at(root, 'tests/test_c.py')]]);
+
+  // The outer project has the tests of the inner one, which do not ask for anything when they are saved.
+  const outer = settings({ nestedProjects: 'outer' });
+  state = await run([root], outer, fs);
+  expect(summary(state, root)).toEqual([['python', '.']]);
+  expect(await refreshFile(state, at(root, 'api/tests/test_b.py'), fs)).toEqual({ state, rediscover: false });
+  expect(await refreshFile(state, at(root, 'api/tests'), fs)).toEqual({ state, rediscover: false });
+  await unlink(at(root, 'tests/test_a.py'));
+  const fewer = await refreshFile(state, at(root, 'tests/test_a.py'), fs);
+  expect(fewer.rediscover).toBe(false);
+  await unlink(at(root, 'tests/test_c.py'));
+  expect((await refreshFile(fewer.state, at(root, 'tests/test_c.py'), fs)).rediscover).toBe(true);
+  expect(summary(await run([root], outer, fs), root)).toEqual([['python', 'api']]);
+});
+
+test('refreshFile asks for a new discovery when the directory of a custom command comes to be there', async () => {
+  const root = await tree({ 'web/package.json': JEST('web'), 'web/a.test.js': '' });
+  const fs = countingFs();
+  const commands = settings({ commands: { 'tools/legacy': 'make' } });
+  const state = await run([root], commands, fs);
+  expect(summary(state, root)).toEqual([['jest', 'web']]);
+
+  await mkdir(at(root, 'tools'));
+  expect(await refreshFile(state, at(root, 'tools'), fs)).toEqual({ state, rediscover: false });
+  await mkdir(at(root, 'tools/legacy'));
+  expect((await refreshFile(state, at(root, 'tools/legacy'), fs)).rediscover).toBe(true);
+  expect((await refreshFile(state, at(root, 'tools'), fs)).rediscover).toBe(true); // Moved in with it.
+  expect(summary(await run([root], commands, fs), root)).toEqual([['custom', 'tools/legacy'], ['jest', 'web']]);
+});
+
 test('custom commands apply after the nesting rule', async () => {
   const files = {
     'package.json': JEST('root'),

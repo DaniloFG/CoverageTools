@@ -41,9 +41,9 @@ export interface RefreshResult {
   state: DiscoveryState;
   /**
    * True when the path can change which projects exist (a marker or tool configuration file, a
-   * project directory, a Python test file no project owns, the last test file of a Python project)
-   * or the state did not come from `discover`: the caller must run `discover` again. `state` is then
-   * the one passed in.
+   * project directory, the directory of a custom command, a Python test file no project owns or the
+   * first one below a marker, the last test file of a Python project) or the state did not come from
+   * `discover`: the caller must run `discover` again. `state` is then the one passed in.
    */
   rediscover: boolean;
 }
@@ -182,6 +182,14 @@ function pythonProjectDir(dir: string, folder: string, markerDirs: ReadonlySet<s
   return folder;
 }
 
+/** Whether a directory above `p`, inside `around`, has a Python marker: with a test it makes a project of its own. */
+async function isBelowMarker(fs: FsReader, p: string, around: string): Promise<boolean> {
+  for (let dir = path.dirname(p); strictlyUnder(dir, around); dir = path.dirname(dir)) {
+    for (const marker of PYTHON_MARKERS) if (await fs.exists(path.join(dir, marker))) return true;
+  }
+  return false;
+}
+
 /** Drops nested projects of the same ecosystem (node and python only), keeping the inner or the outer ones. */
 function applyNesting(projects: readonly Project[], mode: Settings['nestedProjects']): Project[] {
   /** Of each ecosystem, the directories of its projects (`outer`), or those they are in (`inner`). */
@@ -219,6 +227,14 @@ function ownership(projects: readonly Project[]): (project: Project, file: strin
     }
     return false;
   };
+}
+
+/** The custom commands of a workspace folder, by the directory (inside it) that each is for. */
+function commandsOf(folder: string, settings: Settings): Array<{ dir: string; command: string }> {
+  return Object.entries(settings.commands)
+    .filter(([, command]) => typeof command === 'string' && command.trim() !== '')
+    .map(([rel, command]) => ({ dir: path.resolve(folder, rel), command }))
+    .filter(({ dir }) => atOrUnder(dir, folder));
 }
 
 function folderOf(project: Project): string {
@@ -334,12 +350,7 @@ export async function discover(
   for (const folder of folders) {
     const settings = ctx.settings.get(folder) ?? settingsOf(folder);
     const custom: Project[] = [];
-    for (const [rel, command] of Object.entries(settings.commands)) {
-      if (typeof command !== 'string' || command.trim() === '') continue;
-      const dir = path.resolve(folder, rel);
-      if (!atOrUnder(dir, folder) || !(await reader.exists(dir))) continue;
-      custom.push(customProject(dir, command, folder));
-    }
+    for (const { dir, command } of commandsOf(folder, settings)) if (await reader.exists(dir)) custom.push(customProject(dir, command, folder));
     customsOf.set(folder, custom);
   }
   // Only the outermost custom directories count: an outer command runs everything inside it, a
@@ -499,23 +510,31 @@ export async function refreshFile(state: DiscoveryState, file: string, fs: Refre
   const exists = fs.kindOf === undefined ? await fs.exists(file) : kind !== undefined;
   // A deleted directory that held a solution.
   if (!exists && [...state.solutions.keys()].some(sln => atOrUnder(sln, file))) return rediscover;
+  if (exists && kind !== 'file') {
+    // A workspace folder or the directory of a command: it has no project yet, or this would have ended above.
+    const own = [...ctx.settings].flatMap(([root, its]) => [root, ...commandsOf(root, its).map(c => c.dir)]);
+    for (const dir of own) if (atOrUnder(dir, file) && (await fs.exists(dir))) return rediscover;
+  }
   const owns = ownership(state.projects);
   const owners = state.projects.filter(p => p.supportsPartial && owns(p, file));
   const byId = new Map(ctx.adapters.map(a => [a.id, a]));
 
   const isCandidate = (p: Project) => matchesAny(posixRel(p.dir, file), CANDIDATE_GLOBS[p.ecosystem] ?? []);
-  const ownedPythonTest = (f: string) => state.projects.some(p => p.ecosystem === 'python' && owns(p, f));
   if (exists) {
-    if (matchesAny(path.basename(file), ['test_*.py', '*_test.py'])) {
-      if (!ownedPythonTest(file)) return rediscover; // A new Python project may start here.
-    } else if (!owners.some(isCandidate)) {
+    const isPythonTest = (f: string) => matchesAny(path.basename(f), ['test_*.py', '*_test.py']);
+    let pythonTests: readonly string[] = [];
+    if (isPythonTest(file)) pythonTests = [file];
+    else if (!owners.some(isCandidate)) {
       // Not a file an owner could take: maybe a directory moved in, searched like a workspace folder.
       // A file is not searched (with a reader that can tell).
       if (fs.kindOf !== undefined && kind !== 'directory') return unchanged;
-      const found = await findInFolder(fs, file, SCAN_GLOBS, folder, settings.exclude);
-      const isPythonTest = (f: string) => matchesAny(path.basename(f), ['test_*.py', '*_test.py']);
-      if (found.some(f => !isPythonTest(f) || !ownedPythonTest(f))) return rediscover;
+      pythonTests = await findInFolder(fs, file, SCAN_GLOBS, folder, settings.exclude);
+      if (!pythonTests.every(isPythonTest)) return rediscover;
     }
+    // A new Python project may start here: where the folder has none, or below a marker that had no tests.
+    const owner = state.projects.find(p => p.ecosystem === 'python' && owns(p, file) && atOrUnder(p.dir, folder));
+    const known = owner === undefined ? [] : state.testFiles.get(owner.key) ?? [];
+    if (pythonTests.some(f => !hasPath(known, f)) && (owner === undefined || (await isBelowMarker(fs, file, owner.dir)))) return rediscover;
   }
 
   const testFiles = new Map(state.testFiles);
@@ -544,11 +563,18 @@ export async function refreshFile(state: DiscoveryState, file: string, fs: Refre
       if (!unique.has(key)) unique.set(key, known.get(key) ?? path.resolve(f));
     }
     const after = [...unique.values()].sort();
-    if (project.ecosystem === 'python' && before.length > 0 && after.length === 0) return rediscover; // The project is gone.
-    if (after.length !== before.length || after.some((f, i) => f !== before[i])) {
-      testFiles.set(project.key, after);
-      changed = true;
+    if (after.length === before.length && after.every((f, i) => f === before[i])) continue;
+    if (project.ecosystem === 'python') {
+      // Without a test of its own the project is gone, and one inside it may take its place.
+      let hasOwn = false;
+      for (const f of new Map(after.map(f => [path.dirname(f), f])).values()) {
+        hasOwn = !(await isBelowMarker(fs, f, project.dir));
+        if (hasOwn) break;
+      }
+      if (!hasOwn) return rediscover;
     }
+    testFiles.set(project.key, after);
+    changed = true;
   }
   if (!changed) return unchanged;
   return { state: makeState(state.folders, state.projects, testFiles, state.solutions, ctx), rediscover: false };
