@@ -167,6 +167,15 @@
       <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ITEMNODE" />
     </CommandPlacement>
     <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_SLNPROJ" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_SLNITEM" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_PROJITEM" />
+    </CommandPlacement>
+    <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">
       <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIPROJ" />
     </CommandPlacement>
     <CommandPlacement guid="CommandSet" id="RunHereGroup" priority="0x0600">

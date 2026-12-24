@@ -37,6 +37,22 @@ public class CommandTableTests
         Assert.All(commands, command => Assert.Equal($".CoverageTools.{command.Key}", command.Value));
     }
 
+    /// <summary>The Solution Explorer has a menu for each kind of selection, and only what is put in it is there.</summary>
+    [Fact]
+    public void Offers_a_run_in_the_menu_of_each_selection_that_can_have_tests()
+    {
+        string[] ofOneNode = ["SOLNNODE", "PROJNODE", "FOLDERNODE", "ITEMNODE"];
+        string[] ofSeveral =
+            ["XPROJ_SLNPROJ", "XPROJ_SLNITEM", "XPROJ_PROJITEM", "XPROJ_MULTIPROJ", "XPROJ_MULTIITEM", "XPROJ_MULTIFOLDER", "XPROJ_MULTIPROJFLDR"];
+
+        Assert.Equal(
+            ofOneNode.Concat(ofSeveral).Select(menu => "IDM_VS_CTXT_" + menu).Order(StringComparer.Ordinal),
+            Table.Descendants(Schema + "Group").Concat(Table.Descendants(Schema + "CommandPlacement"))
+                .Where(placed => (string?)placed.Attribute("id") == "RunHereGroup")
+                .Select(placed => (string)placed.Element(Schema + "Parent")!.Attribute("id")!)
+                .Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void No_two_ids_are_the_same()
     {
