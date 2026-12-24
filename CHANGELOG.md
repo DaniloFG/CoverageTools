@@ -37,8 +37,16 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `@$"`.
 - Running a C# test file or a folder with coverage no longer leaves out the
   test classes that come after a string such as `@""""`.
-- With a .NET and a Node or Python project in the same folder, a report that
-  a run of the extension writes there is no longer counted twice.
+- In a folder with projects of different stacks (say a `package.json` next to
+  a `pyproject.toml` or a `.csproj`), each report now counts for the project
+  whose tool wrote it, which the extension tells by the name of the report:
+  - A run counts once, also when it writes its report in several formats.
+  - Running a project again replaces its earlier coverage instead of adding to
+    it.
+  - The report of one project no longer takes the place of another's coverage,
+    as `coverage.lcov` from pytest did with the coverage of Jest.
+  - A report written in the terminal is no longer missed while the extension
+    runs another project of the folder.
 - A report in a folder whose name begins with two dots no longer shows its
   coverage on a file of the same name elsewhere in the workspace.
 
