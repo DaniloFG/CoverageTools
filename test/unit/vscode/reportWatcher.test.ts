@@ -213,17 +213,48 @@ test('a report whose paths are all unresolvable keeps the earlier coverage and s
   expect(logs.filter(l => l.includes('4 file(s)'))).toHaveLength(1);
 });
 
-test('Node and Python projects at one root keep separate coverage for an ambiguous report format', async () => {
-  const mk = (file: string, ecosystem: Project['ecosystem']): Project => ({
-    key: `project:${n('/w/one/' + file)}`, adapter: 'custom', ecosystem, dir: n('/w/one'), definingFile: n('/w/one/' + file), name: file, supportsPartial: false, meta: {},
-  });
-  projects = [mk('pyproject.toml', 'python'), mk('package.json', 'node')];
-  fire(n('/w/one/coverage/lcov.info'));
+/** Projects that share the folder `/w/one`. */
+const sharing = (file: string, ecosystem: Project['ecosystem']): Project => ({
+  key: `project:${n('/w/one/' + file)}`, adapter: 'custom', ecosystem, dir: n('/w/one'), definingFile: n('/w/one/' + file), name: file, supportsPartial: false, meta: {},
+});
+const NET = sharing('Api.csproj', 'dotnet');
+const NODE = sharing('package.json', 'node');
+const PYTHON = sharing('pyproject.toml', 'python');
+
+test.each([
+  ['TestResults/1/coverage.cobertura.xml', NET], ['coverage/coverage-final.json', NODE], ['coverage/lcov.info', NODE], ['coverage/cobertura-coverage.xml', NODE], ['coverage.xml', PYTHON], ['coverage.lcov', PYTHON],
+])('with projects of three ecosystems at one root, %s is left alone only while its own project is run, and then takes the place of what that run gave', async (file, owner) => {
+  projects = [NET, NODE, PYTHON];
+  store.replace(owner.key, report(n('/w/one/a.js')).files);
+  suppressed.add(owner.key);
+  fire(n(`/w/one/${file}`));
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(parse).not.toHaveBeenCalled();
+  suppressed = new Set(projects.map(p => p.key).filter(key => key !== owner.key));
+  fire(n(`/w/one/${file}`));
   await vi.advanceTimersByTimeAsync(750);
-  expect(store.keys()).toEqual([`project:${n('/w/one/package.json')}`]);
-  fire(n('/w/one/coverage.xml'));
-  await vi.advanceTimersByTimeAsync(750);
-  expect(store.keys()).toHaveLength(2);
+  expect(parse).toHaveBeenCalledTimes(1);
+  expect(store.keys()).toEqual([owner.key]);
+});
+
+test.each([
+  ['Jest with three reporters', ['coverage/coverage-final.json', 'coverage/lcov.info', 'coverage/cobertura-coverage.xml'], ['coverage/coverage-final.json']],
+  ['pytest with an XML report', ['.coverage', 'coverage.xml'], ['coverage.xml']],
+  ['Jest and pytest, both with a Cobertura report', ['coverage/cobertura-coverage.xml', 'coverage.xml'], ['coverage/cobertura-coverage.xml', 'coverage.xml']],
+])('Node and Python projects at one root, %s: one report of each project is read', async (_what, writtenNow, read) => {
+  projects = [NODE, PYTHON];
+  for (const file of writtenNow) fire(n(`/w/one/${file}`));
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(logs).toEqual(read.map(file => `Loaded ${n(`/w/one/${file}`)} (1 file(s)).`));
+});
+
+test('a report takes the place of the earlier one of its project when other projects come to the root or leave it', async () => {
+  for (const found of [[PYTHON], [NODE, PYTHON], [PYTHON, NODE], [NET, NODE, PYTHON], [PYTHON]]) {
+    projects = found;
+    fire(n('/w/one/coverage.xml'));
+    await vi.advanceTimersByTimeAsync(750);
+    expect(store.keys(), found.map(p => p.name).join()).toEqual([PYTHON.key]);
+  }
 });
 
 test('a report inside a discovered project is stored under its key, and ignored while the project is suppressed', async () => {
@@ -243,23 +274,22 @@ test('a report inside a discovered project is stored under its key, and ignored 
   expect(logs).toEqual([`Loaded ${n('/w/one/web/coverage/lcov.info')} (1 file(s)).`]);
 });
 
-test('a report that may be of either of two projects at one root is ignored while the extension runs one of them', async () => {
-  const mk = (file: string, ecosystem: Project['ecosystem']): Project => ({
-    key: `project:${n('/w/one/' + file)}`, adapter: 'custom', ecosystem, dir: n('/w/one'), definingFile: n('/w/one/' + file), name: file, supportsPartial: false, meta: {},
-  });
-  projects = [mk('package.json', 'node'), mk('Api.csproj', 'dotnet')];
+test.each([
+  ['a name that no tool of theirs gives', 'coverage.xml', [NODE, NET]],
+  ['two .NET projects', 'TestResults/1/coverage.cobertura.xml', [NET, sharing('Web.csproj', 'dotnet')]],
+])('a report that may be of either of two projects at one root (%s) is ignored while the extension runs one of them', async (_why, file, either) => {
+  projects = [...either];
   for (const project of projects) {
     suppressed.add(project.key);
-    fire(n('/w/one/TestResults/1/coverage.cobertura.xml'));
+    fire(n(`/w/one/${file}`));
     await vi.advanceTimersByTimeAsync(5_000);
     expect(parse, project.name).not.toHaveBeenCalled();
     suppressed.clear();
   }
-  // The format tells whose this one is, and that project is not being run.
-  suppressed.add(projects[1].key);
-  fire(n('/w/one/coverage/lcov.info'));
+  fire(n(`/w/one/${file}`));
   await vi.advanceTimersByTimeAsync(750);
   expect(parse).toHaveBeenCalledTimes(1);
+  expect(store.keys()).toEqual([`${either[0].key}#cobertura`]);
 });
 
 test('a file that matches no report glob is not read; a created extension-less path costs one stat and no search', async () => {
