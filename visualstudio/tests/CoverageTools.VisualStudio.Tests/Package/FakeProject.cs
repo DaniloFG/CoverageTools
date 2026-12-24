@@ -1,9 +1,11 @@
 using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.OLE.Interop;
+using Microsoft.VisualStudio.Shell.Interop;
 
 namespace CoverageTools.VisualStudio.Tests.Package;
 
 /// <summary>A project of the Solution Explorer, or another hierarchy there.</summary>
-internal sealed class FakeProject : ProjectStub
+internal sealed class FakeProject : ProjectStub, IPersist
 {
     /// <summary>What <c>GetMkDocument</c> gives for an item; for the others it fails.</summary>
     public Dictionary<uint, string> Documents { get; } = [];
@@ -13,6 +15,12 @@ internal sealed class FakeProject : ProjectStub
 
     /// <summary>The <c>VSHPROPID_ProjectUnloadStatus</c>, which only a project that is not loaded has.</summary>
     public uint? UnloadStatus { get; init; }
+
+    /// <summary>What kind of project it is.</summary>
+    public Guid ClassId { get; init; }
+
+    /// <summary>The solution folder that it is in.</summary>
+    public FakeProject? Parent { get; init; }
 
     /// <summary>What it fails with, whatever it is asked.</summary>
     public Exception? Failure { get; init; }
@@ -26,8 +34,14 @@ internal sealed class FakeProject : ProjectStub
 
     public override int GetProperty(uint itemid, int propid, out object? pvar)
     {
-        pvar = UnloadStatus;
-        return UnloadStatus is null ? VSConstants.DISP_E_MEMBERNOTFOUND : VSConstants.S_OK;
+        pvar = propid == (int)__VSHPROPID.VSHPROPID_ParentHierarchy ? Parent : UnloadStatus;
+        return pvar is null ? VSConstants.DISP_E_MEMBERNOTFOUND : VSConstants.S_OK;
+    }
+
+    public int GetClassID(out Guid pClassID)
+    {
+        pClassID = ClassId;
+        return VSConstants.S_OK;
     }
 
     private int Give(Dictionary<uint, string> names, uint item, out string? name)

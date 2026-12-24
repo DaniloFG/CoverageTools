@@ -82,6 +82,18 @@ internal sealed class SolutionRoots : IDisposable
         };
     }
 
+    /// <summary>The projects of the solution that are as asked. On the UI thread.</summary>
+    public static IReadOnlyList<IVsHierarchy> ProjectsOf(IVsSolution solution, __VSENUMPROJFLAGS which)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var ofAnyType = Guid.Empty;
+        ErrorHandler.ThrowOnFailure(solution.GetProjectEnum((uint)which, ref ofAnyType, out var enumerator));
+        var projects = new List<IVsHierarchy>();
+        var next = new IVsHierarchy[1];
+        while (enumerator.Next(1, next, out var fetched) == VSConstants.S_OK && fetched == 1) projects.Add(next[0]);
+        return projects;
+    }
+
     private static bool Is(IVsSolution solution, int property)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -91,15 +103,12 @@ internal sealed class SolutionRoots : IDisposable
     private List<ProjectReading> Projects(IVsSolution solution, __VSENUMPROJFLAGS which, Func<IVsHierarchy, ProjectState> stateOf)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var ofAnyType = Guid.Empty;
-        ErrorHandler.ThrowOnFailure(solution.GetProjectEnum((uint)which, ref ofAnyType, out var enumerator));
         var projects = new List<ProjectReading>();
-        var next = new IVsHierarchy[1];
-        while (enumerator.Next(1, next, out var fetched) == VSConstants.S_OK && fetched == 1)
+        foreach (var project in ProjectsOf(solution, which))
         {
             try
             {
-                projects.Add(new ProjectReading(stateOf(next[0]), NamesOf(solution, next[0])));
+                projects.Add(new ProjectReading(stateOf(project), NamesOf(solution, project)));
             }
             catch (Exception error)
             {

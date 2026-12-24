@@ -41,7 +41,7 @@ public class CommandTableTests
     [Fact]
     public void Offers_a_run_in_the_menu_of_each_selection_that_can_have_tests()
     {
-        string[] ofOneNode = ["SOLNNODE", "PROJNODE", "FOLDERNODE", "ITEMNODE"];
+        string[] ofOneNode = ["SOLNNODE", "SOLNFOLDER", "PROJNODE", "FOLDERNODE", "ITEMNODE"];
         string[] ofSeveral =
             ["XPROJ_SLNPROJ", "XPROJ_SLNITEM", "XPROJ_PROJITEM", "XPROJ_MULTIPROJ", "XPROJ_MULTIITEM", "XPROJ_MULTIFOLDER", "XPROJ_MULTIPROJFLDR"];
 

@@ -14,6 +14,8 @@ public class SolutionExplorerSelectionTests
 {
     private readonly FakeSelection _selection = new();
 
+    private readonly FakeSolution _solution = new() { IsOpen = true };
+
     /// <summary>One that is a file of its project, one that only the hierarchy has a name for, and one with no name.</summary>
     private readonly FakeProject _project = new()
     {
@@ -30,11 +32,11 @@ public class SolutionExplorerSelectionTests
         _selection.Hierarchy = _project;
 
         _selection.Item = 1;
-        Assert.Equal([new SelectedNode(false, @"C:\w\a\Tests.cs", @"c:\w\a\tests.cs")], SolutionExplorerSelection.Nodes(_selection));
+        Assert.Equal([new SelectedNode(false, @"C:\w\a\Tests.cs", @"c:\w\a\tests.cs")], SolutionExplorerSelection.Nodes(_selection, _solution));
         _selection.Item = 2;
-        Assert.Equal([new SelectedNode(false, null, @"c:\w\a\sub\")], SolutionExplorerSelection.Nodes(_selection));
+        Assert.Equal([new SelectedNode(false, null, @"c:\w\a\sub\")], SolutionExplorerSelection.Nodes(_selection, _solution));
         _selection.Item = 3;
-        Assert.Equal([new SelectedNode(false, null, null)], SolutionExplorerSelection.Nodes(_selection));
+        Assert.Equal([new SelectedNode(false, null, null)], SolutionExplorerSelection.Nodes(_selection, _solution));
     }
 
     [Fact]
@@ -43,11 +45,11 @@ public class SolutionExplorerSelectionTests
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 
         _selection.Item = VSConstants.VSITEMID_ROOT;
-        Assert.Equal([new SelectedNode(true, null, null)], SolutionExplorerSelection.Nodes(_selection));
+        Assert.Equal([new SelectedNode(true, null, null)], SolutionExplorerSelection.Nodes(_selection, _solution));
 
         // Nothing at all.
         _selection.Item = VSConstants.VSITEMID_NIL;
-        Assert.Equal([new SelectedNode(false, null, null)], SolutionExplorerSelection.Nodes(_selection));
+        Assert.Equal([new SelectedNode(false, null, null)], SolutionExplorerSelection.Nodes(_selection, _solution));
     }
 
     [Fact]
@@ -63,7 +65,33 @@ public class SolutionExplorerSelectionTests
                 new SelectedNode(true, null, null),
                 new SelectedNode(false, @"C:\w\a\Tests.cs", @"c:\w\a\tests.cs"),
             ],
-            SolutionExplorerSelection.Nodes(_selection));
+            SolutionExplorerSelection.Nodes(_selection, _solution));
+    }
+
+    [Fact]
+    public async Task A_solution_folder_is_the_loaded_projects_in_it()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var folder = Folder(null);
+        var deeper = Folder(folder);
+        _solution.Loaded = [folder, deeper, Folder(null), In(folder, "a"), In(null, "b"), In(deeper, "c"), In(Folder(null), "d")];
+        _solution.NotLoaded = [In(folder, "e")];
+        _selection.Item = VSConstants.VSITEMID_SELECTION;
+
+        _selection.Several = new FakeItems([(folder, VSConstants.VSITEMID_ROOT)]);
+        Assert.Equal([PathOf("a"), PathOf("c")], Paths());
+        _selection.Several = new FakeItems([(deeper, VSConstants.VSITEMID_ROOT), (_project, 1)]);
+        Assert.Equal([PathOf("c"), @"C:\w\a\Tests.cs"], Paths());
+        // A file in the folder, which does have a path.
+        _selection.Several = new FakeItems([(folder, 1)]);
+        Assert.Equal([@"C:\w\notes.md"], Paths());
+
+        IEnumerable<string?> Paths() => SolutionExplorerSelection.Nodes(_selection, _solution).Select(node => node.Document).OfType<string>();
+        static string PathOf(string name) => $@"C:\w\{name}\{name}.csproj";
+        static FakeProject In(FakeProject? parent, string name) =>
+            new() { Parent = parent, Documents = { [VSConstants.VSITEMID_ROOT] = PathOf(name) } };
+        static FakeProject Folder(FakeProject? parent) =>
+            new() { Parent = parent, ClassId = VSConstants.CLSID.SolutionFolderProject_guid, Documents = { [1] = @"C:\w\notes.md" } };
     }
 
     private sealed class FakeSelection : MonitorSelectionStub
