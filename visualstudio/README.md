@@ -348,7 +348,7 @@ You only need the ones your solution uses.
   `Run Coverage...` instead.
 - **The parallel limits are estimates.** The extension cannot know how much a
   test run will need: it assumes 1.5 GB of memory per run.
-- **Very large selections of .NET or Python tests.** What you select goes on one
+- **Very large selections of Python tests.** What you select goes on one
   command line, which Windows limits to about 32,000 characters. For a folder
   with many hundreds of test files, run the whole project instead.
 
