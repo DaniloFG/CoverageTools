@@ -42,6 +42,7 @@ public sealed class RunAllTests(ExtensionFixture fixture) : ExtensionTest(fixtur
         Assert.Null(Window.Notice);
 
         // The command of each tool, and what it wrote.
+        HarnessLog.Write($"the output:{Environment.NewLine}{output}");
         Assert.Matches(@"(?m)^> dotnet test .*Shop\.Orders\.Tests\.csproj .*XPlat Code Coverage", output);
         Assert.Matches(@"(?m)^Passed! .*Failed: +0, Passed: +6, .*Shop\.Orders\.Tests\.dll", output);
         Assert.Matches(@"(?m)^> dotnet run --project .*Shop\.Shipping\.Tests\.csproj .*--coverage", output);

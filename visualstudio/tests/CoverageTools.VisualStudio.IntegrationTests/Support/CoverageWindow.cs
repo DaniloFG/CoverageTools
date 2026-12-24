@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Automation;
 using System.Windows.Forms;
@@ -66,6 +67,7 @@ public sealed class CoverageWindow(VisualStudioApp app)
     public IReadOnlyList<CoverageRow> ReadRows()
     {
         var list = app.FindElement(AutomationIds.Rows);
+        var inSight = list.Current.BoundingRectangle;
         var rows = new List<CoverageRow>();
         ScrollTo(list, 0);
         for (var isAtEnd = false; !isAtEnd;)
@@ -73,11 +75,16 @@ public sealed class CoverageWindow(VisualStudioApp app)
             var request = new CacheRequest();
             request.Add(AutomationElement.NameProperty);
             request.Add(AutomationElement.HelpTextProperty);
+            request.Add(AutomationElement.BoundingRectangleProperty);
             using (request.Activate())
             {
+                // The row with the keyboard is there wherever the list has scrolled to, and in no particular place among the others.
                 rows.AddRange(list.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))
                     .Cast<AutomationElement>()
-                    .Select(item => new CoverageRow(item.Cached.HelpText, item.Cached.Name))
+                    .Select(item => (Row: new CoverageRow(item.Cached.HelpText, item.Cached.Name), Middle: MiddleOf(item.Cached.BoundingRectangle)))
+                    .Where(item => item.Middle > inSight.Top && item.Middle < inSight.Bottom)
+                    .OrderBy(item => item.Middle)
+                    .Select(item => item.Row)
                     .Where(row => !rows.Contains(row))
                     .ToArray());
             }
@@ -104,40 +111,47 @@ public sealed class CoverageWindow(VisualStudioApp app)
         ?? throw new InvalidOperationException($"The window has no button \"{button}\".")).Click();
 
     /// <summary>
-    /// Makes the window as tall as asked, by the edge that it shares with the editor. Visual Studio opens it at the bottom, with room for few rows.
+    /// Makes the window about as tall as asked, by the edge that it shares with the editor: Visual Studio opens it at the bottom, with room for few rows, and
+    /// takes no height for a window that is docked.
     /// </summary>
     public void Enlarge(int height)
     {
         Open();
-        app.Dte(dte => dte.Windows.Item(Ids.ToolWindow.ToString("B")).Height = height);
-        HarnessLog.Write($"asked for {height} px, the window has {Height}");
-        if (Height >= height * 9 / 10)
-        {
-            return;
-        }
 
+        // The outermost of what it is in that starts with its title, and not above it.
         var content = Content.Current.BoundingRectangle;
         var frame = content;
-        for (var holder = Content; TreeWalker.RawViewWalker.GetParent(holder) is { } parent && parent != AutomationElement.RootElement; holder = parent)
+        for (var holder = TreeWalker.RawViewWalker.GetParent(Content);
+            holder.Current.BoundingRectangle is var bounds && (bounds.IsEmpty || bounds.Top > content.Top - 100);
+            holder = TreeWalker.RawViewWalker.GetParent(holder))
         {
-            var bounds = parent.Current.BoundingRectangle;
-            HarnessLog.Write($"  in {parent.Describe()}");
-            if (bounds.Top > content.Top - 100)
-            {
-                frame = bounds;
-            }
+            frame = bounds.IsEmpty ? frame : bounds;
         }
 
-        for (var above = 1; above <= 9 && Height < height * 9 / 10; above += 2)
+        for (var above = 1; !IsAbout(height); above += 2)
         {
+            if (above > 11)
+            {
+                throw new InvalidOperationException($"No edge above {frame} makes the window larger than {Height} px.");
+            }
+
             var edge = new Point((int)(frame.Left + (frame.Width / 3)), (int)frame.Top - above);
             Input.Drag(edge, new Point(edge.X, edge.Y - (height - Height)));
-            Thread.Sleep(TimeSpan.FromSeconds(1));
-            HarnessLog.Write($"dragged the edge from {edge}, and the window has {Height}");
+            var clock = Stopwatch.StartNew();
+            while (!IsAbout(height) && clock.Elapsed < TimeSpan.FromSeconds(2))
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(100));
+            }
+
+            HarnessLog.Write($"dragged the edge at {edge}, and the window has {Height} px");
         }
     }
 
     private int Height => (int)Content.Current.BoundingRectangle.Height;
+
+    private bool IsAbout(int height) => Height >= height * 9 / 10;
+
+    private static double MiddleOf(System.Windows.Rect bounds) => bounds.Top + (bounds.Height / 2);
 
     private static ScrollPattern.ScrollPatternInformation? ScrollOf(AutomationElement list) =>
         list.TryGetCurrentPattern(ScrollPattern.Pattern, out var scroll) ? ((ScrollPattern)scroll).Current : null;

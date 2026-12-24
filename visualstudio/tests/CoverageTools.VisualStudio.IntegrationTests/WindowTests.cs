@@ -48,9 +48,25 @@ public sealed class WindowTests(ExtensionFixture fixture) : ExtensionTest(fixtur
         EnsureCoverage();
         var byName = Window.ReadRows();
         Assert.Equal("sorted ascending", Window.OrderOf("Name"));
+        try
+        {
+            AssertSortsByCoverage();
+        }
+        finally
+        {
+            if (Window.OrderOf("Name") != "sorted ascending")
+            {
+                Window.SortBy("Name");
+            }
+        }
 
+        Eventually.Equal(byName, Window.ReadRows);
+        Assert.Equal(("sorted ascending", ""), (Window.OrderOf("Name"), Window.OrderOf("Coverage")));
+    });
+
+    private void AssertSortsByCoverage()
+    {
         Window.SortBy("Coverage");
-
         Eventually.Equal(
             Rows(
                 "",
@@ -97,11 +113,7 @@ public sealed class WindowTests(ExtensionFixture fixture) : ExtensionTest(fixtur
                 "web/src/money.js"),
             Window.ReadRows);
         Assert.Equal("sorted descending", Window.OrderOf("Coverage"));
-
-        Window.SortBy("Name");
-        Eventually.Equal(byName, Window.ReadRows);
-        Assert.Equal(("sorted ascending", ""), (Window.OrderOf("Name"), Window.OrderOf("Coverage")));
-    });
+    }
 
     [Fact]
     public void The_keyboard_goes_through_the_rows_and_Enter_opens_a_file_at_its_first_uncovered_line() => App.Check(() =>

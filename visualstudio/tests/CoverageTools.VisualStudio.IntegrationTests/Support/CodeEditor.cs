@@ -60,8 +60,9 @@ public sealed class CodeEditor(VisualStudioApp app)
         var number = 1;
         do
         {
-            // A blank line has nothing to go around.
-            if (line.GetBoundingRectangles().FirstOrDefault() is { IsEmpty: false, Height: > 0 } bounds && bounds.Top >= inSight.Top && bounds.Bottom <= inSight.Bottom)
+            // A blank line has nothing to go around, and the first one in sight can stick out by a pixel.
+            if (line.GetBoundingRectangles().FirstOrDefault() is { IsEmpty: false, Height: > 0 } bounds
+                && bounds.Top + (bounds.Height / 2) is var middle && middle > inSight.Top && middle < inSight.Bottom)
             {
                 lines[number] = Rectangle.FromLTRB((int)bounds.Left, (int)bounds.Top, (int)bounds.Right, (int)bounds.Bottom);
             }
