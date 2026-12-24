@@ -48,3 +48,25 @@ internal sealed class FakeDiscovery : IDiscovery
         Request = request,
     };
 }
+
+/// <summary>Holds the next search up until it is opened.</summary>
+internal sealed class DiscoveryGate : IDisposable
+{
+    private readonly ManualResetEventSlim _isOpen = new();
+    private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public DiscoveryGate(FakeDiscovery finder) => finder.OnDiscover = (request, _, _) =>
+    {
+        var projects = finder.Projects;
+        _reached.TrySetResult();
+        _isOpen.Wait(Limits.Long);
+        finder.OnDiscover = null;
+        return FakeDiscovery.StateOf(request, projects);
+    };
+
+    public Task ReachedAsync() => _reached.Task.WaitAsync(Limits.Long);
+
+    public void Open() => _isOpen.Set();
+
+    public void Dispose() => _isOpen.Set();
+}

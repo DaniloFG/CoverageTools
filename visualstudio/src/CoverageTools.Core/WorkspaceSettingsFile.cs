@@ -30,10 +30,16 @@ internal sealed class WorkspaceSettingsFile
     /// <summary>What each key that is set to something valid makes of the settings of the user.</summary>
     private readonly IReadOnlyList<Func<EngineSettings, EngineSettings>> _changes;
 
-    private WorkspaceSettingsFile(IReadOnlyList<Func<EngineSettings, EngineSettings>> changes) => _changes = changes;
+    private WorkspaceSettingsFile(IReadOnlyList<Func<EngineSettings, EngineSettings>> changes, RunMode? runMode)
+    {
+        _changes = changes;
+        RunMode = runMode;
+    }
 
     /// <summary>A file that sets nothing, or none.</summary>
-    public static WorkspaceSettingsFile Empty { get; } = new([]);
+    public static WorkspaceSettingsFile Empty { get; } = new([], null);
+
+    public RunMode? RunMode { get; }
 
     /// <summary>Null when the text is not a JSON object, with or without comments and commas too many. Says in the log what it does not take.</summary>
     /// <param name="path">Only for the log.</param>
@@ -70,7 +76,7 @@ internal sealed class WorkspaceSettingsFile
             if (value is Strings { HasOthers: true }) log($"Ignored what is not a string in {Prefix}{key} in {path}.");
             changes.Add(change);
         }
-        return new WorkspaceSettingsFile(changes);
+        return new WorkspaceSettingsFile(changes, values.TryGetValue(Prefix + "run.mode", out var mode) ? ModeOf(mode) : null);
     }
 
     public EngineSettings Over(EngineSettings user) => _changes.Aggregate(user, (settings, change) => change(settings));
@@ -78,8 +84,7 @@ internal sealed class WorkspaceSettingsFile
     /// <summary>Null for a value that is not valid.</summary>
     private static Func<EngineSettings, EngineSettings>? ChangeOf(string key, object? value) => (key, value) switch
     {
-        ("run.mode", "sequential") => Run(run => run with { Mode = RunMode.Sequential }),
-        ("run.mode", "parallel") => Run(run => run with { Mode = RunMode.Parallel }),
+        ("run.mode", _) when ModeOf(value) is { } mode => Run(run => run with { Mode = mode }),
         ("run.maxParallel", double most and >= 0) => Run(run => run with { MaxParallel = (int)Math.Min(Math.Floor(most), int.MaxValue) }),
         ("watch.enabled", bool isEnabled) => Folder(settings => settings with { WatchEnabled = isEnabled }),
         ("watch.globs", string[] globs) => Folder(settings => settings with { WatchGlobs = globs }),
@@ -92,6 +97,13 @@ internal sealed class WorkspaceSettingsFile
         ("python.interpreter", string interpreter) => Folder(settings => settings with { PythonInterpreter = interpreter }),
         ("python.extraArgs", string[] arguments) => Folder(settings => settings with { PythonExtraArgs = arguments }),
         ("commands", Strings commands) => Folder(settings => settings with { Commands = Merge(settings.Commands, commands.Items) }),
+        _ => null,
+    };
+
+    private static RunMode? ModeOf(object? value) => value switch
+    {
+        "sequential" => Core.RunMode.Sequential,
+        "parallel" => Core.RunMode.Parallel,
         _ => null,
     };
 

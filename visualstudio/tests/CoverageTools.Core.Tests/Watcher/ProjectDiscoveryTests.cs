@@ -106,7 +106,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
     public async Task A_search_that_is_asked_for_while_one_runs_gives_exactly_one_more()
     {
         await StartAsync();
-        using var gate = new Gate(_finder);
+        using var gate = new DiscoveryGate(_finder);
         for (var i = 0; i < 3; i++)
         {
             Raise(FileEventKind.Changed, "web/package.json");
@@ -162,7 +162,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
     [Fact]
     public async Task A_burst_before_the_first_search_ends_gives_no_second_one()
     {
-        using var gate = new Gate(_finder);
+        using var gate = new DiscoveryGate(_finder);
         var first = _discovery.DiscoverAsync();
         await gate.ReachedAsync();
         for (var i = 0; i < 1000; i++) Raise(FileEventKind.Changed, $"T/F{i}.cs");
@@ -176,7 +176,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
     [Fact]
     public async Task What_happens_during_the_first_search_is_looked_at_with_what_it_found()
     {
-        using var gate = new Gate(_finder);
+        using var gate = new DiscoveryGate(_finder);
         var first = _discovery.DiscoverAsync();
         await gate.ReachedAsync();
         // Which of them is a test is not known yet.
@@ -360,7 +360,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
     [Fact]
     public async Task Who_asks_while_a_search_runs_gets_the_one_after_it()
     {
-        using var gate = new Gate(_finder);
+        using var gate = new DiscoveryGate(_finder);
         var first = _discovery.DiscoverAsync();
         await gate.ReachedAsync();
         var second = _discovery.DiscoverAsync();
@@ -414,7 +414,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
     [Fact]
     public async Task What_a_search_finds_after_the_end_is_not_told()
     {
-        using var gate = new Gate(_finder);
+        using var gate = new DiscoveryGate(_finder);
         var first = _discovery.DiscoverAsync();
         await gate.ReachedAsync();
         _discovery.Dispose();
@@ -551,28 +551,6 @@ public sealed class ProjectDiscoveryTests : IDisposable
         Assert.Empty(_files.Read);
         Assert.Empty(_finder.Refreshed);
         Assert.Equal(1, Discoveries);
-    }
-
-    /// <summary>Holds the next search up until it is opened.</summary>
-    private sealed class Gate : IDisposable
-    {
-        private readonly ManualResetEventSlim _isOpen = new();
-        private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Gate(FakeDiscovery finder) => finder.OnDiscover = (request, _, _) =>
-        {
-            var projects = finder.Projects;
-            _reached.TrySetResult();
-            _isOpen.Wait(Limits.Long);
-            finder.OnDiscover = null;
-            return FakeDiscovery.StateOf(request, projects);
-        };
-
-        public Task ReachedAsync() => _reached.Task.WaitAsync(Limits.Long);
-
-        public void Open() => _isOpen.Set();
-
-        public void Dispose() => _isOpen.Set();
     }
 
     /// <summary>Knows a test by its name, but looks at the disk too: whoever asks must see to it that this costs nothing.</summary>
