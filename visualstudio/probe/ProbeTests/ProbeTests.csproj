@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Management" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="UIAutomationClient" />
     <Reference Include="UIAutomationTypes" />
@@ -26,6 +27,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Compile Include="..\..\tests\CoverageTools.VisualStudio.IntegrationTests\Harness\**\*.cs" Link="Harness\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\CoverageTools.Core\Shared\Polyfills.cs" Link="Polyfills.cs" />
     <Compile Include="..\ProbeExtension\ProbeIds.cs" Link="ProbeIds.cs" />
     <None Include="..\Sample\**\*" Exclude="..\Sample\**\bin\**;..\Sample\**\obj\**" Link="Sample\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
