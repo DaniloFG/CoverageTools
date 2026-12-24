@@ -455,6 +455,10 @@ public class DotnetSourceTests
     [InlineData("\n")]
     [InlineData(" ")]
     [InlineData("#\n")]
+    [InlineData("#if X\n")]
+    [InlineData("#if X\nclass A {\n#else\n{\n")]
+    [InlineData("#if false\n")]
+    [InlineData("#if false\n#else\n")]
     [InlineData("[")]
     [InlineData("[]")]
     [InlineData("[Fact]")]
@@ -472,6 +476,10 @@ public class DotnetSourceTests
     [InlineData("class A{")]
     [InlineData("class A{[Fact]")]
     [InlineData("class A{[Fact]}")]
+    [InlineData("class A:XTests{")]
+    [InlineData("class A(")]
+    [InlineData("class A<")]
+    [InlineData("using A=Fact;")]
     [InlineData("record class ")]
     [InlineData("record ")]
     [InlineData("namespace ")]
@@ -494,6 +502,7 @@ public class DotnetSourceTests
     [InlineData("$\"{/*")]
     [InlineData("a")]
     [InlineData("\u0301")]
+    [InlineData("\\u0041")]
     public void Text_made_to_hurt_takes_no_longer_than_its_length_does(string part)
     {
         var filler = new string('a', Bounded.Size);
@@ -507,9 +516,47 @@ public class DotnetSourceTests
             "class A { [Fact(" + Bounded.Repeat(part),
         })
         {
-            Bounded.Run(() => DotnetSource.HasTestAttributes(source));
-            Bounded.Run(() => DotnetSource.TestTypesIn(source).Count);
+            AssertIsBounded(source);
         }
+    }
+
+    [Theory]
+    [InlineData("#if ", "(")]
+    [InlineData("#if X\n", "#else\nclass A { [Fact]\n")]
+    [InlineData("#if X\n", "#elif false\n")]
+    [InlineData("[", "Fact,")]
+    [InlineData("[", "Test")]
+    [InlineData("class A", "<")]
+    [InlineData("class A<", "T,")]
+    [InlineData("class A : B", ".C")]
+    [InlineData("\"", "\\")]
+    [InlineData("@", "\"")]
+    [InlineData("\"\"\"\n", "\"\"x")]
+    [InlineData("$$\"\"\"\n", "{ ")]
+    [InlineData("$$\"\"\"\n", "{")]
+    [InlineData("$\"{", "(")]
+    [InlineData("$\"{", "}")]
+    public void Neither_does_what_goes_on_for_long(string start, string part) => AssertIsBounded(start + Bounded.Repeat(part));
+
+    [Fact]
+    public void Neither_do_a_long_name_and_all_that_comes_after_it()
+    {
+        var name = new string('n', Bounded.Size);
+        AssertIsBounded($"[{name}{Bounded.Repeat(",")}");
+        AssertIsBounded($"using {name} = Fact;{Bounded.Repeat($"class A {{ [A] }}")}");
+        AssertIsBounded($"namespace {name};{Bounded.Repeat("class A { [Fact] }")}");
+        AssertIsBounded($"namespace A{Bounded.Repeat(".A")}{Bounded.Repeat(";class A : XTests")}");
+        // Each of these types is another one, as deep as can be told apart.
+        AssertIsBounded($"namespace {new string('n', 990)};{string.Concat(Enumerable.Range(0, 20_000).Select(i => $"class C{i} {{ [Fact] }}"))}");
+        AssertIsBounded(string.Concat(Enumerable.Range(0, 30_000).Select(i => $"class C{i} {{ [Fact]")));
+    }
+
+    /// <summary>The names, which become the arguments of a command, are bounded too: they do not grow with the nesting.</summary>
+    private static void AssertIsBounded(string source)
+    {
+        Bounded.Run(() => DotnetSource.HasTestAttributes(source));
+        var types = Bounded.Run(() => DotnetSource.TestTypesIn(source));
+        Assert.DoesNotContain(types, type => type.Name.Length > 1_100);
     }
 
     [Fact]
