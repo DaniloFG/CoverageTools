@@ -19,15 +19,17 @@ internal static class ParserCases
         var @case = Golden.Case(File, section, name);
         var place = Golden.File(File)["contexts"]![(string)@case["context"]!]!;
         var context = Context(place, (string?)place["rules"] == "windows" ? PathRules.Windows : PathRules.Posix);
-        CheckGolden(@case["expected"]!, () => parse(TextOf(@case), context, CancellationToken.None), Golden.Of);
+        CheckGolden(@case["expected"]!, () => parse(TextOf(@case), context, CancellationToken.None));
     }
 
     /// <summary>Compares a report, or the error in its place, with what a golden case expects.</summary>
-    public static void CheckGolden(JToken expected, Func<ParsedReport> read, Func<ParsedReport, JToken> written)
+    /// <param name="root">For a report on the disk: the directory that <c>${root}</c> stands for.</param>
+    public static void CheckGolden(JToken expected, Func<ParsedReport> read, string? root = null)
     {
         if (expected["error"] is not { } error)
         {
-            Golden.Equal(expected, written(read()));
+            var report = Golden.Of(read());
+            Golden.Equal(expected, root is null ? report : Golden.Portable(report, PathRules.Current, root));
             return;
         }
         var thrown = Assert.ThrowsAny<Exception>(() => { read(); });
@@ -40,8 +42,9 @@ internal static class ParserCases
         // What a tool or a library says differs from one to the other.
         const string Detail = "${detail}";
         var message = (string)error["message"]!;
-        if (message.EndsWith(Detail, StringComparison.Ordinal)) Assert.StartsWith(message.Replace(Detail, ""), thrown.Message, StringComparison.Ordinal);
-        else Assert.Equal(message, thrown.Message);
+        var actual = root is null ? thrown.Message : Golden.Portable(thrown.Message, PathRules.Current, root);
+        if (message.EndsWith(Detail, StringComparison.Ordinal)) Assert.StartsWith(message.Replace(Detail, ""), actual, StringComparison.Ordinal);
+        else Assert.Equal(message, actual);
     }
 
     /// <summary>The place of a golden case: its directory, its roots and the files that exist.</summary>

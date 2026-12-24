@@ -31,7 +31,19 @@ public static class Cobertura
     public static ParsedReport Parse(string text, ParseContext context, CancellationToken cancellationToken = default) =>
         Parse(new XmlReportText(new ReportText(new StringReader(text), cancellationToken)), context, cancellationToken);
 
-    internal static ParsedReport Parse(XmlReportText text, ParseContext context, CancellationToken cancellationToken)
+    /// <summary>Reads a file, which may be something else, or still being written.</summary>
+    /// <exception cref="ReportParseException">Malformed or cut short.</exception>
+    /// <exception cref="NotCoverageReportException">Not XML, or the root element is not <c>&lt;coverage&gt;</c>.</exception>
+    internal static ParsedReport ParseFile(ReportText text, ParseContext context, CancellationToken cancellationToken)
+    {
+        var xml = new XmlReportText(text);
+        if (xml.RootName is not { } root) throw new ReportParseException("Truncated XML: the root element is incomplete");
+        if (root.Length == 0) throw new NotCoverageReportException("Not a Cobertura report: not XML");
+        if (root != "coverage") throw new NotCoverageReportException($"Not a Cobertura report: the root element is <{root}>");
+        return Parse(xml, context, cancellationToken);
+    }
+
+    private static ParsedReport Parse(XmlReportText text, ParseContext context, CancellationToken cancellationToken)
     {
         using var xml = text.Open();
         try
