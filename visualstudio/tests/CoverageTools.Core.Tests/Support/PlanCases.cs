@@ -26,11 +26,19 @@ public static class PlanCases
             {
                 var asked = new JObject(((JObject)run).Properties().Where(member => member.Name is not ("expected" or "windows")));
                 Golden.Equal(
-                    Sorted(Golden.Expected(run, rules)),
+                    Sorted(Expected(run, rules)),
                     Sorted(await PlanAsync(@case, run, rules)),
                     $"{(rules.IsWindows ? "Windows" : "POSIX")}, {asked.ToString(Formatting.None)}");
             }
         }
+    }
+
+    /// <summary>The plan a case expects, but with the name the output has here: the hints of the golden files say that of VS Code.</summary>
+    private static JToken Expected(JToken run, PathRules rules)
+    {
+        var plan = Golden.Expected(run, rules).DeepClone();
+        plan["hint"] = ((string)plan["hint"]!).Replace("\"Coverage Tools\" output channel", "Coverage Tools output");
+        return plan;
     }
 
     private static async Task<JObject> PlanAsync(JToken @case, JToken run, PathRules rules)

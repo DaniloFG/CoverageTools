@@ -237,7 +237,7 @@ Paths are inside `src/CoverageTools.Core/` for M1 to M6 and `src/CoverageTools.V
 
 - **Tests** in `Core.Tests/Adapters/`. New files: in `Adapters/`, with the prefix `Node`, `Jest`, `Vitest`, `Python` or `Custom`.
 - **Golden**: `plans.json` `node`, `scripts`, `python`, `custom` and the cases of `samples` that are not .NET; `discovery.json` `nodeTools`; `command-line.json` `shellQuote`, `splitByCost`, and `cost` of `quoteForCmd` (`NodeShared.ArgumentCost`).
-- Hints are word for word those of the golden files, also where they say "output channel".
+- Hints are word for word those of the golden files, but for the name of the output: where they say `"Coverage Tools" output channel`, which is that of VS Code, the hint says `Coverage Tools output`. `PlanCases` expects it so.
 - `Project.WorkspaceFolder` is where a search upwards stops (a lock file, a pytest configuration).
 
 ### M5. Running
