@@ -160,12 +160,18 @@ public class DotnetAdapterTests
     {
         foreach (var (adapter, text) in new (IAdapter, string)[] { (Vstest, ProjectWith()), (Mtp, MtpProject("xunit.v3")) })
         {
-            var files = FilesWith(PathRules.Windows, (File, text), ("Calc.Tests/Helper.cs", "public class Helper { }"));
-            var plan = await PlanAsync(adapter, files, RunTarget.Partial([files.At("Calc.Tests/Helper.cs")]));
+            foreach (var source in new[] { "public class Helper { }", "public abstract class Contract { [Fact] public void T() { } }" })
+            {
+                var files = FilesWith(PathRules.Windows, (File, text), ("Calc.Tests/Helper.cs", source));
+                var plan = await PlanAsync(adapter, files, RunTarget.Partial([files.At("Calc.Tests/Helper.cs")]));
 
-            Assert.Empty(plan.Steps);
-            Assert.False(plan.UnionReports);
-            Assert.Equal("No test classes were found in the selected files, so there is nothing to run.", plan.Hint);
+                Assert.Empty(plan.Steps);
+                Assert.False(plan.UnionReports);
+                Assert.Equal(
+                    "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: "
+                    + "run the files of those classes.",
+                    plan.Hint);
+            }
         }
     }
 

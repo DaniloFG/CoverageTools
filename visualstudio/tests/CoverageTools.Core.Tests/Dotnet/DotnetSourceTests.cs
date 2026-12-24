@@ -25,7 +25,7 @@ public class DotnetSourceTests
             }
             public static class Helpers { public static void H() {} }
             [TestClass]
-            public abstract class Global { [TestMethod] public void T() {} }
+            public class Global { [TestMethod] public void T() {} }
             """));
     }
 
@@ -160,6 +160,13 @@ public class DotnetSourceTests
     [InlineData("[TestCaseSource(nameof(Cases))]")]
     [InlineData("[TestCase<int>(1)]")]
     [InlineData("[TestCase<Dictionary<string, int[]>, (int, int)>(1), Category]")]
+    [InlineData("[Test<int>]")]
+    [InlineData("[MyFact]")]
+    [InlineData("[@Fact]")]
+    [InlineData("[F\\u0061ct]")]
+    [InlineData("[Fac\\U00000074Attribute]")]
+    [InlineData("[Other(1 < 2), Fact]")]
+    [InlineData("[Other<int[]>, Fact]")]
     [InlineData("[global :: NUnit . Framework . Test]")]
     [InlineData("[X::Fact]")]
     [InlineData("[method : Fact]")]
@@ -182,13 +189,16 @@ public class DotnetSourceTests
     [InlineData("""class C { string s = "[Fact]"; }""")]
     [InlineData("class C { [TestFixture] void T() {} }")]
     [InlineData("[Testing] class C {}")]
-    [InlineData("class C { [MyFact] void T() {} }")]
+    [InlineData("class C { [Artifact] void T() {} }")]
+    [InlineData("class C { [Latest] void T() {} }")]
+    [InlineData("class C { [Attribute] void T() {} }")]
+    [InlineData("class C { [FactAttributes] void T() {} }")]
     [InlineData("class C { [Fact.Other] void T() {} }")]
     [InlineData("class C { [Fact::Other] void T() {} }")]
     [InlineData("class C { [Other(Fact)] void T() {} }")]
     [InlineData("class C { [Other<Fact>] void T() {} }")]
     [InlineData("class C { [Other<int, Test>] void T() {} }")]
-    [InlineData("class C { [Test<int>] void T() {} }")]
+    [InlineData("class C { [Other<Fact>, Other<int, List<Test>>(typeof(Test))] void T() {} }")]
     [InlineData("class C { [Fact = 1] void T() {} }")]
     [InlineData("class C { void T() { var a = new[] { x, Test, y }; } }")]
     [InlineData("class C { void T() { M(a, Test); } }")]
@@ -273,9 +283,104 @@ public class DotnetSourceTests
     [Fact]
     public void Every_line_end_and_blank_of_CSharp_counts()
     {
-        foreach (var x in new[] { " ", "\t", "\r\n", "\r", "\u000B", "\u000C", "\u0085", "\u00A0", "\u2028", "\u2029", "\u3000", "\uFEFF" })
+        foreach (var x in new[] { " ", "\t", "\r\n", "\r", "\u000B", "\u000C", "\u0085", "\u00A0", "\u2028", "\u2029", "\u3000" })
             Assert.Equal(["N.A"], Classes($"namespace{x}N{x};{x}class{x}A{x}{{{x}[{x}Fact{x}]void T(){{}}}}"));
     }
+
+    [Fact]
+    public void A_byte_order_mark_is_a_blank_before_a_word_and_nothing_in_one()
+    {
+        Assert.Equal(["N.A"], Classes("\uFEFF\uFEFFnamespace N;\uFEFF\uFEFFclass \uFEFFA {\uFEFF[\uFEFFFact]\uFEFF void T(){}}"));
+        Assert.Equal(["N.Ab"], Classes("namespace N\uFEFF; class A\u200Bb\uFEFF { [Fa\uFEFFct] void T(){}}"));
+        // It makes a name of a keyword.
+        Assert.Equal(["B"], Classes("name\uFEFFspace N; cl\u00ADass A { } class B { [Fact] void T(){}}"));
+    }
+
+    [Theory]
+    [InlineData("\\u0041", "A")]
+    [InlineData("x\\u00e9\\U000000E9", "x\u00e9\u00e9")]
+    [InlineData("@\\u0063lass", "class")]
+    [InlineData("\\u0063lass", "class")]
+    [InlineData("A\\uFEFF", "A")]
+    // What is no escape of a character of a name ends the name.
+    [InlineData("A\\u0020B", "A")]
+    [InlineData("A\\u00", "A")]
+    [InlineData("A\\u+123", "A")]
+    [InlineData("A\\U0001F600", "A")]
+    [InlineData("A\\x41", "A")]
+    public void A_name_may_have_escapes_in_it(string name, string expected) =>
+        Assert.Equal([expected], Classes($"class {name} {{ [Fact] void T(){{}} }}"));
+
+    [Theory]
+    [InlineData("#if false")]
+    [InlineData("  #  if   false  ")]
+    [InlineData("#if(false)")]
+    [InlineData("#if ( ( false ) ) // for now")]
+    [InlineData("#if X\n#elif false")]
+    [InlineData("\f#\u00A0if\u3000false\v")]
+    public void What_a_condition_never_lets_in_is_no_code(string condition)
+    {
+        foreach (var end in new[] { "#endif", " # endif // here", "#else\n#endif", "#elif false\n } \" \n#endif", "\f#endif", "\u00A0#\u00A0endif" })
+            Assert.Equal(["N.B"], Classes($$"""
+                namespace N;
+                {{condition}}
+                it's no code: " { /* class A { [Fact] void T() { } }
+                #if false
+                #else
+                class A { [Fact] void T() { } }
+                #endif
+                {{end}}
+                class B { [Fact] void T() { } }
+                """));
+    }
+
+    [Theory]
+    [InlineData("#if FALSE")]
+    [InlineData("#if falsehood")]
+    [InlineData("#if !false")]
+    [InlineData("#if false || X")]
+    [InlineData("#if X && false")]
+    [InlineData("#iffalse\n#if X")]
+    [InlineData("#region if false\n#if X")]
+    public void What_a_condition_may_let_in_is(string condition) =>
+        Assert.Equal(["A", "B"], Classes($"{condition}\nclass A {{ [Fact] void T() {{ }} }}\n#endif\nclass B {{ [Fact] void T() {{ }} }}"));
+
+    [Fact]
+    public void Every_branch_of_a_condition_begins_where_the_condition_does()
+    {
+        Assert.Equal(["N.Tests"], Classes("""
+            namespace N;
+            #if A
+            public class Tests : IDisposable {
+            #elif B
+            public class Tests : Base {
+            #else
+            public class Tests {
+            #endif
+                [Fact] public void T() { }
+            }
+            """));
+        Assert.Equal(["Outer+A", "Outer+B", "C"], Classes("""
+            class Outer {
+            #if X
+              #if Y
+                class A { [Fact] void T() { }
+              #else
+                class A { [Fact] void T() { if (true) {
+              #endif
+            #else
+                class B { [Fact] void T() { } }
+            #endif
+            }
+            class C { [Fact] void T() { } }
+            """));
+        // Without its other half a directive is nothing.
+        Assert.Equal(["A", "B"], Classes("#endif\n#else\nclass A { [Fact] void T() { } }\n#endif\n#if X\nclass B { [Fact] void T() { } }"));
+    }
+
+    [Fact]
+    public void A_backslash_escapes_the_end_of_a_line_too() =>
+        Assert.Equal(["A"], Classes("class A { string s = \"\\\n{\"; char c = '\\\n{'; [Fact] void T() { } }"));
 
     [Fact]
     public void A_name_longer_than_any_there_can_be_is_left_out()

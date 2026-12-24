@@ -19,7 +19,7 @@ public static class SolutionFiles
     {
         IEnumerable<string> projects;
         if (HasExtension(solutionPath, ".slnf")) (solutionPath, projects) = InFilter(text, solutionPath, rules);
-        else if (HasExtension(solutionPath, ".slnx") || text.FirstOrDefault(c => !DotnetCode.IsBlank(c)) == '<') projects = InElements(text);
+        else if (HasExtension(solutionPath, ".slnx") || text.FirstOrDefault(c => !DotnetTokens.IsBlank(c)) == '<') projects = InElements(text);
         else projects = InLines(text);
         return projects
             .Where(project => HasExtension(project, ".csproj"))
