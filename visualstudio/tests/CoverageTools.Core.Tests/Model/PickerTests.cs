@@ -38,7 +38,7 @@ public class PickerTests
     [Fact]
     public void The_projects_run_last_time_come_ticked_and_one_that_is_gone_is_ignored()
     {
-        var rows = Rows([Api, Core, Web], Core.Key, "project:/w/gone", Web.Key);
+        var rows = Rows([Api, Core, Web], Core.Key, "project:/w/gone", Api.Key.ToUpperInvariant(), Web.Key);
         Assert.Equal(["Core.Tests", "web-app"], rows.Where(row => row.IsPicked).Select(row => row.Label));
     }
 

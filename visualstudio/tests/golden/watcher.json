@@ -208,6 +208,166 @@
       "format": "lcov",
       "projects": [{ "key": "python", "dir": "/w", "ecosystem": "python" }, { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" }],
       "expected": ["python", "dotnet"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, TestResults/g1/coverage.cobertura.xml",
+      "rules": "posix",
+      "report": "/w/TestResults/g1/coverage.cobertura.xml",
+      "format": "cobertura",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["dotnet"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, TestResults/g1/ana_PC_2026-12-24.03_29_15.cobertura.xml",
+      "rules": "posix",
+      "report": "/w/TestResults/g1/ana_PC_2026-12-24.03_29_15.cobertura.xml",
+      "format": "cobertura",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["dotnet"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, TestResults/g1/coverage.info",
+      "rules": "posix",
+      "report": "/w/TestResults/g1/coverage.info",
+      "format": "lcov",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["dotnet"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, coverage/coverage-final.json",
+      "rules": "posix",
+      "report": "/w/coverage/coverage-final.json",
+      "format": "istanbul",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["node"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, coverage/lcov.info",
+      "rules": "posix",
+      "report": "/w/coverage/lcov.info",
+      "format": "lcov",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["node"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, coverage/cobertura-coverage.xml",
+      "rules": "posix",
+      "report": "/w/coverage/cobertura-coverage.xml",
+      "format": "cobertura",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["node"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, coverage.xml",
+      "rules": "posix",
+      "report": "/w/coverage.xml",
+      "format": "cobertura",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["python"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, coverage.lcov",
+      "rules": "posix",
+      "report": "/w/coverage.lcov",
+      "format": "lcov",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["python"]
+    },
+    {
+      "name": "Python, .NET and Node in one directory, .coverage",
+      "rules": "posix",
+      "report": "/w/.coverage",
+      "format": "coveragepy",
+      "projects": [
+        { "key": "python", "dir": "/w", "ecosystem": "python" },
+        { "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" }
+      ],
+      "expected": ["python"]
+    },
+    {
+      "name": "a name in another letter case, Windows",
+      "rules": "windows",
+      "report": "C:\\w\\TestResults\\g\\Coverage.Cobertura.XML",
+      "format": "cobertura",
+      "projects": [{ "key": "node", "dir": "C:\\w", "ecosystem": "node" }, { "key": "dotnet", "dir": "C:\\w", "ecosystem": "dotnet" }],
+      "expected": ["dotnet"]
+    },
+    {
+      "name": "a name that ends almost like one of .NET",
+      "rules": "posix",
+      "report": "/w/x-cobertura.xml",
+      "format": "cobertura",
+      "projects": [{ "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["dotnet", "node"]
+    },
+    {
+      "name": "no Python project in the directory, coverage.xml",
+      "rules": "posix",
+      "report": "/w/coverage.xml",
+      "format": "cobertura",
+      "projects": [{ "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["dotnet", "node"]
+    },
+    {
+      "name": "no Python project in the directory, coverage.lcov",
+      "rules": "posix",
+      "report": "/w/coverage.lcov",
+      "format": "lcov",
+      "projects": [{ "key": "dotnet", "dir": "/w", "ecosystem": "dotnet" }, { "key": "node", "dir": "/w", "ecosystem": "node" }],
+      "expected": ["node"]
+    },
+    {
+      "name": "two .NET projects and a Node one in one directory",
+      "rules": "posix",
+      "report": "/w/TestResults/g1/coverage.cobertura.xml",
+      "format": "cobertura",
+      "projects": [
+        { "key": "b", "dir": "/w", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "/w", "ecosystem": "node" },
+        { "key": "a", "dir": "/w", "ecosystem": "dotnet" }
+      ],
+      "expected": ["b", "a"]
+    },
+    {
+      "name": "the name does not matter when one project is nearest",
+      "rules": "posix",
+      "report": "/w/api/coverage.xml",
+      "format": "cobertura",
+      "projects": [{ "key": "/w", "dir": "/w", "ecosystem": "python" }, { "key": "/w/api", "dir": "/w/api", "ecosystem": "node" }],
+      "expected": ["/w/api"]
     }
   ],
   "resultsRoots": [
@@ -971,17 +1131,17 @@
         "coverage": [
           {
             "at": 750,
-            "projects": { "node": [1, 2], "python#cobertura": [1, 1] },
+            "projects": { "node": [1, 2], "python": [1, 1] },
             "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1]] }
           },
           {
             "at": 2750,
-            "projects": { "node": [1, 2], "python#cobertura": [1, 1] },
+            "projects": { "node": [1, 2], "python": [1, 1] },
             "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/c.py": [[1, 1]] }
           },
           {
             "at": 4750,
-            "projects": { "node": [2, 3], "python#cobertura": [1, 1] },
+            "projects": { "node": [2, 3], "python": [1, 1] },
             "files": { "${root}/one/a.js": [[1, 0], [2, 2], [3, 5]], "${root}/one/c.py": [[1, 1]] }
           }
         ]
@@ -1068,6 +1228,67 @@
     {
       "name": "two projects in one directory: a report that may be of either is left alone while one of them is run",
       "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "dotnet", "dir": "one", "ecosystem": "dotnet" }, { "key": "node", "dir": "one", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "run": "dotnet", "target": "full", "report": { "files": { "one/b.cs": [[1, 1]] } }, "until": 1000 },
+        { "at": 500, "written": "one/coverage.xml", "reads": [{ "files": { "one/b.cs": [[1, 9]] } }] },
+        { "at": 10000, "run": "node", "target": "full", "report": { "files": { "one/a.js": [[1, 1], [2, 0]] } }, "until": 11000 },
+        { "at": 12000, "written": "one/coverage.xml", "reads": [{ "files": { "one/b.cs": [[1, 9]] } }] },
+        { "at": 13000, "written": "one/coverage.xml", "reads": [{ "files": { "one/c.cs": [[1, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 13750, "path": "${root}/one/coverage.xml" }],
+        "log": [{ "at": 13750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." }],
+        "coverage": [
+          { "at": 1000, "projects": { "dotnet": [1, 1] }, "files": { "${root}/one/b.cs": [[1, 1]] } },
+          {
+            "at": 11000,
+            "projects": { "dotnet": [1, 1], "node": [1, 2] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.cs": [[1, 1]] }
+          },
+          {
+            "at": 13750,
+            "projects": { "dotnet": [1, 1], "dotnet#cobertura": [1, 1], "node": [1, 2] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.cs": [[1, 1]], "${root}/one/c.cs": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "two .NET projects in one directory, next to a Node one",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [
+        { "key": "dotnet", "dir": "one", "ecosystem": "dotnet" },
+        { "key": "node", "dir": "one", "ecosystem": "node" },
+        { "key": "dotnet2", "dir": "one", "ecosystem": "dotnet" }
+      ],
+      "events": [
+        { "at": 0, "run": "dotnet2", "target": "full", "report": { "files": { "one/b.cs": [[1, 1]] } }, "until": 1000 },
+        { "at": 500, "written": "one/TestResults/g1/coverage.cobertura.xml", "reads": [{ "files": { "one/b.cs": [[1, 9]] } }] },
+        { "at": 10000, "run": "node", "target": "full", "report": { "files": { "one/a.js": [[1, 1], [2, 0]] } }, "until": 11000 },
+        { "at": 10500, "written": "one/TestResults/g2/coverage.cobertura.xml", "reads": [{ "files": { "one/c.cs": [[1, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 11250, "path": "${root}/one/TestResults/g2/coverage.cobertura.xml" }],
+        "log": [{ "at": 11250, "text": "Loaded ${root}/one/TestResults/g2/coverage.cobertura.xml (1 file(s))." }],
+        "coverage": [
+          { "at": 1000, "projects": { "dotnet2": [1, 1] }, "files": { "${root}/one/b.cs": [[1, 1]] } },
+          {
+            "at": 11000,
+            "projects": { "dotnet2": [1, 1], "node": [1, 2] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.cs": [[1, 1]] }
+          },
+          {
+            "at": 11250,
+            "projects": { "dotnet#cobertura": [1, 1], "dotnet2": [1, 1], "node": [1, 2] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.cs": [[1, 1]], "${root}/one/c.cs": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "two projects in one directory: a report is left alone while its project is run, not while the other is",
+      "folders": [{ "path": "one" }, { "path": "two" }],
       "projects": [{ "key": "python", "dir": "one", "ecosystem": "python" }, { "key": "node", "dir": "one", "ecosystem": "node" }],
       "events": [
         { "at": 0, "run": "python", "target": "full", "report": { "files": { "one/b.py": [[1, 1]] } }, "until": 1000 },
@@ -1077,8 +1298,11 @@
         { "at": 13000, "written": "one/coverage.xml", "reads": [{ "files": { "one/c.py": [[1, 1]] } }] }
       ],
       "expected": {
-        "reads": [{ "at": 13750, "path": "${root}/one/coverage.xml" }],
-        "log": [{ "at": 13750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." }],
+        "reads": [{ "at": 12750, "path": "${root}/one/coverage.xml" }, { "at": 13750, "path": "${root}/one/coverage.xml" }],
+        "log": [
+          { "at": 12750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." },
+          { "at": 13750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." }
+        ],
         "coverage": [
           { "at": 1000, "projects": { "python": [1, 1] }, "files": { "${root}/one/b.py": [[1, 1]] } },
           {
@@ -1087,9 +1311,114 @@
             "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1]] }
           },
           {
+            "at": 12750,
+            "projects": { "node": [1, 2], "python": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 9]] }
+          },
+          {
             "at": 13750,
-            "projects": { "node": [1, 2], "python": [1, 1], "python#cobertura": [1, 1] },
-            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1]], "${root}/one/c.py": [[1, 1]] }
+            "projects": { "node": [1, 2], "python": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/c.py": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Python, Node and .NET projects in one directory, each with a Cobertura report",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [
+        { "key": "python", "dir": "one", "ecosystem": "python" },
+        { "key": "node", "dir": "one", "ecosystem": "node" },
+        { "key": "dotnet", "dir": "one", "ecosystem": "dotnet" }
+      ],
+      "events": [
+        { "at": 0, "written": "one/coverage.xml", "reads": [{ "files": { "one/b.py": [[1, 1]] } }] },
+        { "at": 0, "written": "one/coverage/cobertura-coverage.xml", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "one/TestResults/g1/coverage.cobertura.xml", "reads": [{ "files": { "one/b.cs": [[1, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/coverage.xml" },
+          { "at": 750, "path": "${root}/one/coverage/cobertura-coverage.xml" },
+          { "at": 750, "path": "${root}/one/TestResults/g1/coverage.cobertura.xml" }
+        ],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/coverage/cobertura-coverage.xml (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/TestResults/g1/coverage.cobertura.xml (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 750,
+            "projects": { "dotnet": [1, 1], "node": [1, 2], "python": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.cs": [[1, 1]], "${root}/one/b.py": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "two projects in one directory, each with its report in several formats",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "python", "dir": "one", "ecosystem": "python" }, { "key": "node", "dir": "one", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/coverage/coverage-final.json", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "one/coverage/lcov.info" },
+        { "at": 0, "written": "one/coverage/cobertura-coverage.xml" },
+        { "at": 0, "written": "one/coverage.lcov" },
+        { "at": 0, "written": "one/coverage.xml", "reads": [{ "files": { "one/b.py": [[1, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 750, "path": "${root}/one/coverage/coverage-final.json" }, { "at": 750, "path": "${root}/one/coverage.xml" }],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/coverage/coverage-final.json (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/coverage.xml (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 750,
+            "projects": { "node": [1, 2], "python": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "two projects in one directory: a report, a full run of its project, and the report of that run after the two seconds",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "python", "dir": "one", "ecosystem": "python" }, { "key": "node", "dir": "one", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/coverage/lcov.info", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        { "at": 0, "written": "one/coverage.lcov", "reads": [{ "files": { "one/b.py": [[1, 1], [2, 0]] } }] },
+        { "at": 5000, "run": "python", "target": "full", "report": { "files": { "one/b.py": [[1, 0], [2, 1], [3, 1]] } }, "until": 6000 },
+        { "at": 5900, "written": "one/coverage.lcov" },
+        { "at": 8000, "written": "one/coverage.lcov", "reads": [{ "files": { "one/b.py": [[1, 0], [2, 1], [3, 1]] } }] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 750, "path": "${root}/one/coverage/lcov.info" },
+          { "at": 750, "path": "${root}/one/coverage.lcov" },
+          { "at": 8750, "path": "${root}/one/coverage.lcov" }
+        ],
+        "log": [
+          { "at": 750, "text": "Loaded ${root}/one/coverage/lcov.info (1 file(s))." },
+          { "at": 750, "text": "Loaded ${root}/one/coverage.lcov (1 file(s))." },
+          { "at": 8750, "text": "Loaded ${root}/one/coverage.lcov (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 750,
+            "projects": { "node": [1, 2], "python": [1, 2] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 1], [2, 0]] }
+          },
+          {
+            "at": 6000,
+            "projects": { "node": [1, 2], "python": [2, 3] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 0], [2, 1], [3, 1]] }
+          },
+          {
+            "at": 8750,
+            "projects": { "node": [1, 2], "python": [2, 3] },
+            "files": { "${root}/one/a.js": [[1, 1], [2, 0]], "${root}/one/b.py": [[1, 0], [2, 1], [3, 1]] }
           }
         ]
       }
