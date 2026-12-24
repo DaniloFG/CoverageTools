@@ -89,6 +89,10 @@ public class IstanbulTests
     [InlineData("""{"a": {"statementMap": {}}, "b": {"statementMap": {}, "statementMap": null}}""", "entry \"b\" is not a file entry with a statementMap")]
     [InlineData("""{"z": 1, "10": 1, "9": 1}""", "entry \"9\" is not a file entry with a statementMap")]
     [InlineData("""{"z": 1, "a": 1, "z": {"statementMap": {}}}""", "entry \"a\" is not a file entry with a statementMap")]
+    // The largest index there is, and two names that are none.
+    [InlineData("""{"z": 1, "4294967294": 1}""", "entry \"4294967294\" is not a file entry with a statementMap")]
+    [InlineData("""{"z": 1, "4294967295": 1}""", "entry \"z\" is not a file entry with a statementMap")]
+    [InlineData("""{"z": 1, "01": 1}""", "entry \"z\" is not a file entry with a statementMap")]
     public void Other_JSON_is_no_coverage_report(string json, string expected) =>
         Assert.Equal("Not an Istanbul report: " + expected, Assert.Throws<NotCoverageReportException>(() => Istanbul.Parse(json, Context)).Message);
 
@@ -100,6 +104,12 @@ public class IstanbulTests
     [InlineData("""{"src/a.ts": {"statementMap": {}}} "b":""")]
     public void What_is_not_even_JSON_is_malformed_whatever_it_begins_with(string text) =>
         Assert.Throws<ReportParseException>(() => Istanbul.Parse(text, Context));
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    public void So_is_what_has_something_else_far_behind_it(string json) =>
+        Assert.Throws<ReportParseException>(() => Istanbul.Parse(json + new string(' ', 1_000_000) + "x", Context));
 
     [Fact]
     public void A_report_without_entries_has_no_files()
@@ -163,6 +173,25 @@ public class IstanbulTests
             Assert.Equal([new("f", 5, 2, 6, 1, 3)], file.Declarations);
         }
     }
+
+    [Fact]
+    public void A_place_may_have_fractions_and_the_column_0()
+    {
+        var file = OneEntry("""
+            "statementMap": {
+                "0": {"start": {"line": 1, "column": 0}, "end": {"line": 2, "column": 0}},
+                "1": {"start": {"line": 0.5, "column": 3}, "end": {"line": 1, "column": 5}}},
+            "s": {"0": 1, "1": 2}, "b": {"0": [1, 0], "1": [0, 1]},
+            "branchMap": {"0": {"loc": {"start": {"line": 3.2, "column": 4.1}}}, "1": {"loc": {"start": {"line": 3.7, "column": 4.9}}}}
+            """);
+        Assert.Equal([new(0, 0, 0, 0, 2), new(1, 0, 2, 0, 1)], file.Statements);
+        Assert.Equal([new(3, 4, 0, 1), new(3, 4, 1, 0), new(3, 4, 2, 0), new(3, 4, 3, 1)], file.Branches);
+    }
+
+    [Fact]
+    public void A_branch_without_a_list_of_counts_is_left_out() => Assert.Equal(
+        [new(0, 0, 0, 1), new(0, 0, 1, 0)],
+        OneEntry(""" "statementMap": {}, "b": {"0": 5, "1": null, "2": [1, 0]} """).Branches);
 
     /// <summary>Hostile texts of 400 KB.</summary>
     [Theory]
