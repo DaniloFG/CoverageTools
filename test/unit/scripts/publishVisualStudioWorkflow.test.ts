@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { MANIFEST as MANIFEST_FILE, TAG_PREFIX } from '../../../scripts/visualstudio-version.mjs';
-import { GOOD, MANIFEST, pack } from './vsix';
+import { GOOD, MANIFEST, pack, type Files } from './vsix';
 
 const ROOT = path.resolve(__dirname, '../../..');
 
@@ -20,14 +20,17 @@ interface Step {
 }
 
 interface Job {
-  'runs-on': string;
+  'runs-on'?: string;
+  uses?: string;
+  with?: Record<string, string>;
+  strategy?: { matrix: { os: string[] } };
   needs?: string | string[];
   if?: string;
   'timeout-minutes'?: number;
   permissions?: Record<string, string>;
   outputs?: Record<string, string>;
   env?: Record<string, string>;
-  steps: Step[];
+  steps?: Step[];
 }
 
 interface Workflow {
@@ -49,8 +52,10 @@ function load(name: string) {
 
 const { text, workflow } = load('publish-visualstudio.yml');
 const { workflow: ofVisualStudioCode } = load('publish-extension.yml');
-const { version, core, package: packaging, publish } = workflow.jobs;
-const allSteps = Object.values(workflow.jobs).flatMap((job) => job.steps);
+const { workflow: ofVisualStudio } = load('visualstudio.yml');
+const { version, tests, 'visual-studio': visualStudio, publish } = workflow.jobs;
+const steps = (job: Job) => job.steps ?? [];
+const allSteps = Object.values(workflow.jobs).flatMap(steps);
 
 /**
  * Whether a branch, tag or path filter lets a name through, by the rules of GitHub: `*` is anything but "/", `**` is
@@ -109,6 +114,7 @@ describe('what starts it', () => {
       ...[page.overview, ...page.assetFiles.map((asset) => asset.pathOnDisk)].map((file) => path.posix.join('visualstudio', file)),
       'LICENSE',
       'package-lock.json', // the c8 that goes along
+      'scripts/visualstudio-c8.mjs', // and which of its files
     ];
     for (const file of files) expect([file, lets(workflow.on.push.paths, file)]).toEqual([file, true]);
   });
@@ -117,6 +123,7 @@ describe('what starts it', () => {
     const files = [
       'visualstudio/tests/CoverageTools.Core.Tests/Model/ModelGoldenTests.cs',
       'visualstudio/CoverageTools.VisualStudio.sln',
+      'scripts/check-vsix.mjs',
       '.github/workflows/visualstudio.yml',
       'src/extension.ts',
       'README.md',
@@ -149,7 +156,7 @@ describe('what it is allowed to do', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' });
     const own = Object.entries(workflow.jobs).filter(([, job]) => job.permissions !== undefined);
     expect(own.map(([name, job]) => [name, job.permissions])).toEqual([['publish', { contents: 'write' }]]);
-    const checkout = publish.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
+    const checkout = steps(publish).find((step) => step.uses?.startsWith('actions/checkout@'));
     expect(checkout?.with, 'the token that writes would stay in .git/config').toEqual({ 'persist-credentials': false });
   });
 
@@ -157,7 +164,9 @@ describe('what it is allowed to do', () => {
     expect(text.match(/secrets\b/g)).toHaveLength(1);
     const withToken = allSteps.filter((step) => step.env?.VSCE_PAT === '${{ secrets.VSCE_PAT }}');
     expect(withToken.map((step) => step.id)).toEqual(['marketplace']);
-    expect(publish.steps).toContain(withToken[0]);
+    expect(steps(publish)).toContain(withToken[0]);
+    // The workflow that is called gets none: it would have to be handed over.
+    expect(visualStudio).not.toHaveProperty('secrets');
   });
 
   test('no expression appears inside a run: block', () => {
@@ -174,42 +183,59 @@ describe('what it is allowed to do', () => {
       'REF_NAME: ${{ github.ref_name }}',
       'REF_TYPE: ${{ github.ref_type }}',
     ]);
-    const step = version.steps.find((s) => s.id === 'version');
+    const step = steps(version).find((s) => s.id === 'version');
     expect(Object.keys(step?.env ?? {}).sort()).toEqual(['EVENT_NAME', 'INPUT_VERSION', 'REF_NAME', 'REF_TYPE']);
   });
 });
 
 describe('the jobs', () => {
-  const uses = (job: Job, action: string) => job.steps.filter((step) => step.uses?.startsWith(`${action}@`));
+  const uses = (job: Job, action: string) => steps(job).filter((step) => step.uses?.startsWith(`${action}@`));
 
   test('the version is chosen with every tag at hand', () => {
     expect(uses(version, 'actions/checkout')[0].with).toEqual({ 'fetch-depth': 0 });
   });
 
-  test('nothing is published before the tests of both systems and the check of the package', () => {
-    expect(core.needs).toBe('version');
-    expect(packaging.needs).toBe('version');
-    expect(publish.needs).toEqual(['version', 'core', 'package']);
-    expect(core['runs-on']).toMatch(/^ubuntu-/);
-    expect(packaging['runs-on']).toMatch(/^windows-/);
+  test('nothing is published before the tests of both systems and those in Visual Studio', () => {
+    expect(publish.needs).toEqual(['version', 'tests', 'visual-studio']);
     expect(publish['runs-on']).toMatch(/^windows-/);
+    expect(tests.needs).toBe('version');
+    expect(tests['runs-on']).toBe('${{ matrix.os }}');
+    expect(tests.strategy?.matrix.os).toEqual([expect.stringMatching(/^ubuntu-/), expect.stringMatching(/^windows-/)]);
+    expect(steps(tests).filter((step) => step.run?.includes('dotnet test'))).toEqual([
+      { run: 'dotnet test "$CORE_TESTS" -c Release' },
+      { if: "runner.os == 'Windows'", run: 'dotnet test "$WINDOWS_TESTS" -c Release' },
+    ]);
   });
 
   test('with nothing new to publish, only the version is chosen', () => {
-    for (const job of [core, packaging, publish]) expect(job.if).toBe("needs.version.outputs.publish == 'true'");
+    for (const job of [tests, visualStudio, publish]) expect(job.if).toBe("needs.version.outputs.publish == 'true'");
     expect(version.if).toBeUndefined();
   });
 
   test('none can hold the next publication for hours', () => {
-    for (const job of Object.values(workflow.jobs)) expect(job['timeout-minutes']).toBeLessThanOrEqual(45);
+    const own = Object.values(workflow.jobs).filter((job) => job.uses === undefined);
+    expect(own).toHaveLength(3);
+    for (const job of [...own, ...Object.values(ofVisualStudio.jobs)]) expect(job['timeout-minutes']).toBeLessThanOrEqual(45);
   });
 
-  test('the package that is published is the one that was tested and checked', () => {
-    const [vsix] = uses(packaging, 'actions/upload-artifact');
-    expect(packaging.steps.indexOf(vsix)).toBe(packaging.steps.length - 1);
-    expect(vsix.with).toEqual({ name: 'coverage-tools-visual-studio-vsix', path: 'release/*.vsix', 'if-no-files-found': 'error' });
-    expect(uses(publish, 'actions/download-artifact')[0].with).toEqual({ path: 'release', 'merge-multiple': true });
-    expect(publish.steps.filter((step) => /dotnet (build|test|publish)/.test(step.run ?? ''))).toEqual([]);
+  test('the package that is published is the one that was tested in Visual Studio, with the version of this run', () => {
+    expect(visualStudio).toEqual({
+      needs: 'version',
+      if: expect.any(String) as string,
+      uses: './.github/workflows/visualstudio.yml',
+      with: { version: '${{ needs.version.outputs.version }}' },
+    });
+    // What one job of it makes, each of its tests installs, and this workflow takes, is the same artifact.
+    const { package: packaging, integration } = ofVisualStudio.jobs;
+    const [{ name }] = uses(packaging, 'actions/upload-artifact').map((step) => step.with ?? {});
+    expect(integration.needs).toBe('package');
+    expect(uses(integration, 'actions/download-artifact')[0].with).toMatchObject({ name });
+    expect(uses(publish, 'actions/download-artifact').map((step) => step.with)).toEqual([
+      { name, path: 'release' },
+      { name: 'release-notes', path: 'release' },
+    ]);
+    // Neither made nor changed on the way.
+    expect(steps(publish).filter((step) => /dotnet (build|test|publish|pack)|visualstudio-version/.test(step.run ?? ''))).toEqual([]);
   });
 
   test('the places of the parts are said once, and exist', () => {
@@ -221,16 +247,16 @@ describe('the jobs', () => {
   });
 
   test('the version of the tool that publishes is the one the project asks for', () => {
-    const find = publish.steps.find((step) => step.id === 'tool');
+    const find = steps(publish).find((step) => step.id === 'tool');
     expect(find?.run).toContain('-getProperty:VsSDKToolsPath');
     expect(text).not.toMatch(/buildtools[\\/]|program files/i);
   });
 
   test('the release: a tag of its own, the package and the notes, and never the latest of the repository', () => {
-    const release = publish.steps.at(-1);
+    const release = steps(publish).at(-1);
     expect(release?.uses).toBe('softprops/action-gh-release@v2');
     // The same condition as the VS Code workflow, whose own test explains it.
-    const theirs = ofVisualStudioCode.jobs.publish.steps.find((step) => step.uses === 'softprops/action-gh-release@v2');
+    const theirs = steps(ofVisualStudioCode.jobs.publish).find((step) => step.uses === 'softprops/action-gh-release@v2');
     expect(release?.if).toBe(theirs?.if);
     expect(release?.with).toEqual({
       tag_name: `${TAG_PREFIX}\${{ needs.version.outputs.version }}`,
@@ -245,17 +271,10 @@ describe('the jobs', () => {
   });
 });
 
-// Takes the place of dotnet: keeps what it was started with and the manifest there was then; "builds" the package.
+// Takes the place of dotnet, which only says where VsixPublisher is.
 const DOTNET = `#!/usr/bin/env node
-const { appendFileSync, copyFileSync, readFileSync } = require('node:fs');
-const args = process.argv.slice(2);
-const manifest = readFileSync(${JSON.stringify(MANIFEST_FILE)}, 'utf8');
-appendFileSync(process.env.FAKES + '/dotnet.log', JSON.stringify({ args, version: / Version="([^"]*)" Lang/.exec(manifest)[1] }) + '\\n');
-const container = args.map((arg) => /^-p:TargetVsixContainer=(.*)$/.exec(arg)?.[1]).find(Boolean);
-if (args[0] === 'build') copyFileSync(process.env.FAKES + '/package.vsix', container);
-if (args[0] === 'msbuild') process.stdout.write(process.env.FAKES + '\\r\\n');
+if (process.argv[2] === 'msbuild') process.stdout.write(process.env.FAKES + '\\r\\n');
 `;
-const NPM = '#!/bin/sh\nexit 0\n';
 const VSIX_PUBLISHER = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 require('node:fs').writeFileSync(process.env.FAKES + '/publisher.json', JSON.stringify(args));
@@ -263,10 +282,11 @@ console.log(args.join(' ') + "\\r\\nVSSDK: information VsixPub0038 : Uploaded 'C
 `;
 
 // The Windows jobs run in bash too, but in the one of Git, which is not always the first of the PATH.
-describe.skipIf(process.platform === 'win32')('its commands, with other programs in the place of dotnet, npm and VsixPublisher', () => {
+describe.skipIf(process.platform === 'win32')('its commands, with other programs in the place of dotnet and VsixPublisher', () => {
   const TOKEN = 'not-a-real-token';
   let repo: string;
   let fakes: string;
+  let manifest: string;
   let values: Record<string, string>;
 
   beforeEach(() => {
@@ -276,11 +296,10 @@ describe.skipIf(process.platform === 'win32')('its commands, with other programs
     for (const file of ['scripts', 'visualstudio/CHANGELOG.md', 'visualstudio/publishManifest.json']) {
       cpSync(path.join(ROOT, file), path.join(repo, file), { recursive: true });
     }
-    const manifest = MANIFEST.replace('Version="0.1.2"', 'Version="0.1.0"');
+    manifest = MANIFEST.replace('Version="0.1.2"', 'Version="0.1.0"');
     mkdirSync(path.join(repo, path.dirname(MANIFEST_FILE)), { recursive: true });
     writeFileSync(path.join(repo, MANIFEST_FILE), manifest);
-    writeFileSync(path.join(fakes, 'package.vsix'), pack({ ...GOOD, 'extension.vsixmanifest': manifest }));
-    for (const [name, program] of [['dotnet', DOTNET], ['npm', NPM], ['VsixPublisher.exe', VSIX_PUBLISHER]]) {
+    for (const [name, program] of [['dotnet', DOTNET], ['VsixPublisher.exe', VSIX_PUBLISHER]]) {
       writeFileSync(path.join(fakes, name), program, { mode: 0o755 });
     }
     const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo });
@@ -310,7 +329,7 @@ describe.skipIf(process.platform === 'win32')('its commands, with other programs
   function run(name: string): { failed?: string; log: string } {
     const job = workflow.jobs[name];
     let log = '';
-    for (const step of job.steps.filter((s) => s.run !== undefined)) {
+    for (const step of steps(job).filter((s) => s.run !== undefined)) {
       const output = path.join(fakes, 'github-output');
       writeFileSync(output, '');
       const given = Object.entries({ ...workflow.env, ...job.env, ...step.env }).map(([key, value]) => [key, fill(value)]);
@@ -328,42 +347,73 @@ describe.skipIf(process.platform === 'win32')('its commands, with other programs
     return { log };
   }
 
+  const vsix = () => path.join(repo, 'release/CoverageTools.VisualStudio.vsix');
+
+  /** Leaves the package where the artifact of the workflow that was called is downloaded. */
+  const download = (files: Files = { ...GOOD, 'extension.vsixmanifest': manifest }) => {
+    mkdirSync(path.dirname(vsix()), { recursive: true });
+    writeFileSync(vsix(), pack(files));
+  };
+
+  /** Whether the release is made, given what the steps before it said. Only the operators of this condition are known. */
+  const releases = () =>
+    (steps(publish).at(-1)?.if ?? '').split('||').some((side) =>
+      side.replace(/[()]/g, '').split('&&').every((comparison) => {
+        const [, name, value] = /^\s*([\w.]+) == '(\w+)'\s*$/.exec(comparison) ?? [];
+        if (name === undefined) throw new Error(`the test does not know the condition ${comparison}`);
+        return values[name] === value;
+      }),
+    );
+
   test('a first merge: from the version to the Marketplace', () => {
     expect(run('version').failed).toBeUndefined();
     expect(values).toMatchObject({ 'needs.version.outputs.version': '0.1.0', 'needs.version.outputs.publish': 'true' });
 
-    expect(run('package').failed).toBeUndefined();
-    const vsix = path.join(repo, 'release/coverage-tools-visual-studio-0.1.0.vsix');
-    const calls = readFileSync(path.join(fakes, 'dotnet.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { args: string[]; version: string });
-    expect(calls).toEqual([
-      { version: '0.1.0', args: ['build', workflow.env.EXTENSION, '-c', 'Release', '-p:Version=0.1.0', `-p:TargetVsixContainer=${vsix}`] },
-      { version: '0.1.0', args: ['test', workflow.env.WINDOWS_TESTS, '-c', 'Release', '-p:Version=0.1.0'] },
-    ]);
-
+    download();
     const published = run('publish');
     expect(published.failed).toBeUndefined();
     expect(JSON.parse(readFileSync(path.join(fakes, 'publisher.json'), 'utf8'))).toEqual([
       'publish',
-      ...['-payload', vsix],
+      ...['-payload', vsix()],
       ...['-publishManifest', path.join(repo, 'visualstudio/publishManifest.json')],
       ...['-personalAccessToken', TOKEN],
     ]);
     expect(published.log).toContain('-personalAccessToken ***');
     expect(published.log).not.toContain(TOKEN);
     expect(values).toMatchObject({ 'steps.marketplace.outputs.configured': 'true', 'steps.marketplace.outputs.published': 'true' });
-
-    // What the release step takes.
+    expect(releases()).toBe(true);
     expect(readFileSync(path.join(repo, 'release/release-notes.md'), 'utf8')).toMatch(/^### Added\n/);
-    expect(existsSync(vsix)).toBe(true);
   });
 
-  test('a typed version: the package has it, whatever the manifest says', () => {
+  test('without the token: a warning, nothing sent, and the release all the same', () => {
+    values['secrets.VSCE_PAT'] = ''; // what a secret that does not exist is
+    run('version');
+    download();
+    const { failed, log } = run('publish');
+    expect(failed).toBeUndefined();
+    expect(log).toMatch(/^::warning::Secret VSCE_PAT is not configured: the extension was NOT published/m);
+    expect(existsSync(path.join(fakes, 'publisher.json'))).toBe(false);
+    expect(releases()).toBe(true);
+  });
+
+  test('a version that is already on the Marketplace: a warning, and no release', () => {
+    const says = "console.log('VSSDK: error VsixPub0029 : Version number must increase each time an extension is published.'); process.exit(1);";
+    writeFileSync(path.join(fakes, 'VsixPublisher.exe'), `#!/usr/bin/env node\n${says}\n`);
+    run('version');
+    download();
+    expect(run('publish').failed).toBeUndefined();
+    expect(releases()).toBe(false);
+  });
+
+  test('a typed version: a package with another one is not published', () => {
     values['github.event_name'] = 'workflow_dispatch';
     values['github.event.inputs.version'] = '0.1.7';
-    writeFileSync(path.join(fakes, 'package.vsix'), pack({ ...GOOD, 'extension.vsixmanifest': MANIFEST.replace('0.1.2', '0.1.7') }));
     expect(run('version').failed).toBeUndefined();
-    expect(run('package').failed).toBeUndefined();
-    expect(readFileSync(path.join(fakes, 'dotnet.log'), 'utf8')).toMatch(/"-p:Version=0\.1\.7".*"version":"0\.1\.7"/);
+    expect(fill(visualStudio.with?.version ?? '')).toBe('0.1.7');
+    download();
+    const { failed, log } = run('publish');
+    expect(failed).toMatch(/check/i);
+    expect(log).toContain('"0.1.0", and this one is 0.1.7');
   });
 
   test('a minor version without a section in the changelog stops before anything is built', () => {
@@ -377,16 +427,20 @@ describe.skipIf(process.platform === 'win32')('its commands, with other programs
 
   test('a project that does not bring VsixPublisher: the step that looks for it says so', () => {
     run('version');
-    run('package');
+    download();
     rmSync(path.join(fakes, 'VsixPublisher.exe'));
     const { failed, log } = run('publish');
     expect(failed).toBe('Find VsixPublisher');
     expect(log).toMatch(/^::error::.*Microsoft\.VSSDK\.BuildTools/m);
   });
 
-  test('a package with something wrong is not published', () => {
-    writeFileSync(path.join(fakes, 'package.vsix'), pack({ ...GOOD, 'x.pdb': 'x' }));
+  test.each<[string, () => Files]>([
+    ['something wrong', () => ({ ...GOOD, 'extension.vsixmanifest': manifest, 'x.pdb': 'x' })],
+    ['the probe in it', () => ({ ...GOOD, 'extension.vsixmanifest': manifest.replace('DaniloFG.CoverageTools.VisualStudio', 'CoverageTools.Probe') })],
+  ])('a package with %s is not published', (_name, files) => {
     run('version');
-    expect(run('package').failed).toMatch(/check/i);
+    download(files());
+    expect(run('publish').failed).toMatch(/check/i);
+    expect(existsSync(path.join(fakes, 'publisher.json'))).toBe(false);
   });
 });

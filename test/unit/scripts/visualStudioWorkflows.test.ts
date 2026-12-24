@@ -73,3 +73,49 @@ describe('the tests in C#, in ci.yml', () => {
     if (waiting) expect(job.env).toEqual({ VSTestTestCaseFilter: 'Phase!=Integration' });
   });
 });
+
+describe('the tests in Visual Studio, in visualstudio.yml', () => {
+  const text = read('visualstudio.yml');
+  const { on, env, jobs } = parse(text) as {
+    on: { push: { paths: string[] }; pull_request: { paths: string[] }; workflow_call: unknown };
+    env: Record<'EXTENSION' | 'TESTS' | 'VSIX', string>;
+    jobs: Record<string, Job>;
+  };
+  const { steps } = jobs.package;
+  const at = (command: string) => steps.findIndex((step) => step.run?.startsWith(command));
+
+  test('another workflow can call it, with the version that goes into the package', () => {
+    expect(on.workflow_call).toEqual({ inputs: { version: { description: expect.any(String) as string, type: 'string', default: '' } } });
+    const write = steps[at('node scripts/visualstudio-version.mjs')];
+    expect(write).toMatchObject({
+      if: "inputs.version != ''",
+      env: { VERSION: '${{ inputs.version }}' },
+      run: 'node scripts/visualstudio-version.mjs set $env:VERSION', // the shell is PowerShell
+    });
+  });
+
+  test('before the build come c8, which goes into the package, and the version', () => {
+    const order = [at('npm ci --omit=dev'), at('node scripts/visualstudio-version.mjs set'), at('dotnet build')];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
+    for (const event of [on.push, on.pull_request]) {
+      expect(event.paths).toEqual(expect.arrayContaining(['package-lock.json', 'scripts/visualstudio-c8.mjs']));
+    }
+  });
+
+  test('which extension is tested, and by which tests, is said only at the top', () => {
+    expect(Object.keys(env)).toEqual(['EXTENSION', 'TESTS', 'VSIX']);
+    for (const value of Object.values(env)) expect(text.split(value)).toHaveLength(2);
+    expect(JSON.stringify(jobs)).not.toMatch(/probe|CoverageTools/i);
+    for (const folder of [env.EXTENSION, env.TESTS]) expect([folder, existsSync(path.join(ROOT, folder))]).toEqual([folder, true]);
+  });
+
+  // The packager calls the file after the assembly, which has the name of the project if the project does not give another.
+  test.each([env.EXTENSION, path.posix.dirname(MANIFEST_FILE)])('the package of %s has the name of its assembly', (folder) => {
+    const [project] = readdirSync(path.join(ROOT, folder)).filter((name) => name.endsWith('.csproj'));
+    const [, assembly] = /<AssemblyName>(.+)<\/AssemblyName>/.exec(readFileSync(path.join(ROOT, folder, project), 'utf8')) ?? [];
+    const name = `${assembly ?? project.replace(/\.csproj$/, '')}.vsix`;
+    if (folder === env.EXTENSION) expect(env.VSIX).toBe(name);
+    else expect(name).toBe('CoverageTools.VisualStudio.vsix'); // what the page and CONTRIBUTING.md call it
+  });
+});

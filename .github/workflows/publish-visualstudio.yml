@@ -1,7 +1,8 @@
 name: Publish Visual Studio extension
 
-# Publishes the extension of visualstudio/ to the Visual Studio Marketplace after testing, building and checking it.
-# The VS Code extension has a workflow of its own (publish-extension.yml). When this one runs:
+# Publishes the extension of visualstudio/ to the Visual Studio Marketplace, after all of its tests. The .vsix is made
+# and tested in Visual Studio by visualstudio.yml, and the file that was tested is the one that is published. The
+# VS Code extension has a workflow of its own (publish-extension.yml). When this one runs:
 #  - on every merge to main that touches what goes into the extension. The version is the one in the manifest of
 #    the package (source.extension.vsixmanifest) when it is above the last for-visual-studio-v* tag; otherwise the
 #    last tag with its last number + 1 (see scripts/visualstudio-version.mjs). For a minor or major, bump the
@@ -12,8 +13,8 @@ on:
   push:
     branches: [main]
     # Only what ends up in the .vsix or on its Marketplace page: the sources and their build files, the images, the
-    # page, the CHANGELOG, the license and the lock file, which has the version of the bundled c8. Not the tests.
-    # Tags ignore this filter.
+    # page, the CHANGELOG, the license, and the lock file and the script that say what of c8 goes along. Not the
+    # tests. Tags ignore this filter.
     paths:
       - 'visualstudio/src/**'
       - 'visualstudio/images/**'
@@ -24,6 +25,7 @@ on:
       - 'visualstudio/CHANGELOG.md'
       - 'LICENSE'
       - 'package-lock.json'
+      - 'scripts/visualstudio-c8.mjs'
     # Not "v...": a v* tag publishes the VS Code extension.
     tags: ['for-visual-studio-v*']
   workflow_dispatch:
@@ -51,7 +53,6 @@ env:
   CORE_TESTS: visualstudio/tests/CoverageTools.Core.Tests
   WINDOWS_TESTS: visualstudio/tests/CoverageTools.VisualStudio.Tests
   CHANGELOG: visualstudio/CHANGELOG.md
-  PACKAGE: release/coverage-tools-visual-studio # then -<version>.vsix
 
 jobs:
   version:
@@ -94,11 +95,15 @@ jobs:
           name: release-notes
           path: release/release-notes.md
 
-  # The engine, with the tools of the samples: .NET, Node and Python.
-  core:
+  # The engine on both systems, with the tools of the samples (.NET, Node and Python). On Windows, also what needs the
+  # assemblies of Visual Studio.
+  tests:
     needs: version
     if: needs.version.outputs.publish == 'true'
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -117,42 +122,21 @@ jobs:
       - run: npm ci
       - run: node scripts/setup-samples.mjs
       - run: dotnet test "$CORE_TESTS" -c Release
+      - if: runner.os == 'Windows'
+        run: dotnet test "$WINDOWS_TESTS" -c Release
 
-  package:
+  # Makes the .vsix with this version, and tests it in Visual Studio 2022 and 2026.
+  visual-studio:
     needs: version
     if: needs.version.outputs.publish == 'true'
-    runs-on: windows-2025 # as in visualstudio.yml, which tests the extension in Visual Studio itself
-    timeout-minutes: 30
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      # Only what ships: c8 and its dependencies.
-      - run: npm ci --omit=dev
-      - run: node scripts/visualstudio-version.mjs set "$VERSION"
-
-      # The packager writes the name of the file inside the package too, and does not create its folder.
-      - name: Build the .vsix
-        run: |
-          mkdir -p release
-          dotnet build "$EXTENSION" -c Release -p:Version="$VERSION" -p:TargetVsixContainer="$GITHUB_WORKSPACE/$PACKAGE-$VERSION.vsix"
-      - run: dotnet test "$WINDOWS_TESTS" -c Release -p:Version="$VERSION"
-      - name: Check the .vsix
-        run: node scripts/check-vsix.mjs "$PACKAGE-$VERSION.vsix" "$VERSION"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: coverage-tools-visual-studio-vsix
-          path: release/*.vsix
-          if-no-files-found: error
+    uses: ./.github/workflows/visualstudio.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
 
   # Apart from the build, so that the token and the right to write are not within reach of what the build and the
   # tests run, and so that "Re-run failed jobs" tries the same package again.
   publish:
-    needs: [version, core, package]
+    needs: [version, tests, visual-studio]
     if: needs.version.outputs.publish == 'true'
     runs-on: windows-2025 # VsixPublisher only runs on Windows
     timeout-minutes: 20
@@ -169,8 +153,16 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
+          name: vsix
           path: release
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: release
+
+      # The artifact has one file, and visualstudio.yml says its name.
+      - name: Check the .vsix
+        run: node scripts/check-vsix.mjs release/*.vsix "$VERSION"
 
       # VsixPublisher comes in the package that builds the .vsix (Microsoft.VSSDK.BuildTools), so its version is the
       # one the project asks for. The one of Visual Studio changes with the image of the runner.
@@ -191,7 +183,7 @@ jobs:
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           VSIX_PUBLISHER: ${{ steps.tool.outputs.path }}
-        run: node scripts/visualstudio-publish.mjs "$PACKAGE-$VERSION.vsix" "$VERSION" "$VSIX_PUBLISHER"
+        run: node scripts/visualstudio-publish.mjs release/*.vsix "$VERSION" "$VSIX_PUBLISHER"
 
       # On a tag push, on a new publication, or when VSCE_PAT is not configured (then the release is the only place
       # the .vsix ships). Skipped only when the version was already on the Marketplace: no new version came out.
