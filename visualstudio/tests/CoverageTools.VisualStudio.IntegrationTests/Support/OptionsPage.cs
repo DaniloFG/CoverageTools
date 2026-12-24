@@ -1,4 +1,6 @@
+using System.Drawing;
 using System.Windows.Automation;
+using System.Windows.Forms;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
 
 namespace CoverageTools.VisualStudio.IntegrationTests.Support;
@@ -13,28 +15,42 @@ public sealed class OptionsPage(VisualStudioApp app)
     {
         app.FindElement(ControlType.MenuItem, "Tools").Click();
         app.FindElement(ControlType.MenuItem, "Options...").Click();
-        try
+        var category = app.FindElement(ControlType.TreeItem, "Coverage Tools", Limit);
+        HarnessLog.Write($"the category: {About(category)}");
+        if (category.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var expansion)
+            && ((ExpandCollapsePattern)expansion).Current.ExpandCollapseState != ExpandCollapseState.LeafNode)
         {
-            var category = app.FindElement(ControlType.TreeItem, "Coverage Tools", Limit);
-            HarnessLog.Write($"the category: {About(category)}");
-            if (category.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var expansion))
-            {
-                ((ExpandCollapsePattern)expansion).Expand();
-            }
-
-            var page = Wait.For("the page \"General\"", () => category.Find(ControlType.TreeItem, "General"), Limit);
-            HarnessLog.Write($"the page in the tree: {About(page)}");
-            page.Click();
-            app.FindElement("the option \"Show Background\"", new PropertyCondition(AutomationElement.NameProperty, "Show Background"), Limit);
+            ((ExpandCollapsePattern)expansion).Expand();
+            Wait.For("the page \"General\"", () => category.Find(ControlType.TreeItem, "General"), Limit).Click();
         }
-        finally
+        else
         {
-            Photo.OfScreen("page-options");
-            foreach (var window in app.Windows().Where(window => window.IsLarge))
-            {
-                var tree = AutomationElement.FromHandle(window.Handle).DescribeTree(maximumLines: 500);
-                HarnessLog.Write($"{window}{Environment.NewLine}{string.Join(Environment.NewLine, tree)}");
-            }
+            category.Click();
+        }
+    }
+
+    /// <summary>Changes an option that is on or off, as two clicks on it do.</summary>
+    public void Toggle(string option)
+    {
+        var row = app.FindElement($"the option \"{option}\"", new PropertyCondition(AutomationElement.NameProperty, option), Limit);
+        HarnessLog.Write($"the option: {About(row)} = \"{row.Text()}\"");
+        var bounds = row.Current.BoundingRectangle;
+
+        // On its name: between that and the value there is an edge that moves.
+        row.DoubleClick(new Point((int)bounds.Left + 60, (int)(bounds.Top + (bounds.Height / 2))));
+        Thread.Sleep(TimeSpan.FromSeconds(1));
+        HarnessLog.Write($"the option after two clicks: \"{row.Text()}\"");
+    }
+
+    /// <summary>What there is to work with, in every window.</summary>
+    public void Describe(string photo)
+    {
+        Photo.OfScreen(photo);
+        foreach (var window in app.Windows().Where(window => window.IsLarge))
+        {
+            var root = AutomationElement.FromHandle(window.Handle);
+            var part = root.Find("SettingsWindowControl") ?? root;
+            HarnessLog.Write($"{window}{Environment.NewLine}{string.Join(Environment.NewLine, part.DescribeTree(maximumLines: 500))}");
         }
     }
 

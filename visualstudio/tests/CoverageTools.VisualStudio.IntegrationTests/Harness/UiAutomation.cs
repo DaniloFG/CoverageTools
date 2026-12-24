@@ -55,6 +55,9 @@ public static class UiAutomation
     /// <summary>Clicks twice with the real mouse.</summary>
     public static void DoubleClick(this AutomationElement element) => Input.Click(Reach(element), MouseButtons.Left, times: 2);
 
+    /// <summary>Clicks twice with the real mouse on a place of the screen, where the element has to be in sight.</summary>
+    public static void DoubleClick(this AutomationElement element, Point place) => Input.Click(Reach(element, () => place), MouseButtons.Left, times: 2);
+
     /// <summary>Rests the real mouse on a place of the screen, where the element has to be in sight: what opens then is a tip.</summary>
     public static void HoverAt(this AutomationElement element, Point place)
     {
