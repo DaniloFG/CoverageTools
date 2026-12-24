@@ -27,9 +27,9 @@ permissions:
   contents: read
 
 env:
-  EXTENSION: visualstudio/probe/ProbeExtension
-  TESTS: visualstudio/probe/ProbeTests
-  VSIX: CoverageTools.Probe.vsix
+  EXTENSION: visualstudio/src/CoverageTools.VisualStudio
+  TESTS: visualstudio/tests/CoverageTools.VisualStudio.IntegrationTests
+  VSIX: CoverageTools.VisualStudio.vsix
 
 jobs:
   # One .vsix, built once, is what every version of Visual Studio installs.
