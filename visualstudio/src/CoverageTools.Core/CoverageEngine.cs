@@ -21,6 +21,27 @@ namespace CoverageTools.Core;
 /// </remarks>
 public sealed class CoverageEngine : IDisposable
 {
+    private const string NoProjects = "No test projects found in this workspace.";
+    private const string NoTests = "No tests to run here.";
+    private const string WaitingForOthers = "Waiting for the run in progress…";
+
+    private readonly EngineOptions _options;
+    private readonly EngineServices _services;
+
+    /// <summary>What is told, in the order it happened.</summary>
+    private readonly SerialQueue _events = new();
+
+    /// <summary>Made for the first run.</summary>
+    private readonly Lazy<RunQueue> _queue;
+
+    private readonly object _lock = new();
+    private EngineSettings _user = EngineSettings.Default;
+    private CoverageEngineSession? _session;
+
+    /// <summary>Cancels the runs asked for since the last time that was done.</summary>
+    private CancellationTokenSource _runs = new();
+    private volatile bool _isDisposed;
+
     public CoverageEngine(EngineOptions options)
         : this(options, new EngineServices())
     {
@@ -28,86 +49,126 @@ public sealed class CoverageEngine : IDisposable
 
     internal CoverageEngine(EngineOptions options, EngineServices services)
     {
+        _options = options;
+        _services = services;
+        _queue = new Lazy<RunQueue>(() =>
+        {
+            var queue = new RunQueue(new ParallelGovernor(() => RunSettings, services.Machine, Log));
+            queue.BusyChanged += (_, _) => _events.Post(() => Raise(BusyChanged));
+            return queue;
+        });
     }
 
     /// <summary>What is open; null when nothing is.</summary>
-    public WorkspaceRoots? Roots => throw new NotImplementedException();
+    public WorkspaceRoots? Roots => Session?.Roots;
 
     /// <summary>How far the search for test projects is, and what it found.</summary>
-    public DiscoveryStatus Discovery => throw new NotImplementedException();
+    public DiscoveryStatus Discovery => Session?.Discovery ?? DiscoveryStatus.None;
 
-    public event EventHandler? DiscoveryChanged
-    {
-        add => throw new NotImplementedException();
-        remove => throw new NotImplementedException();
-    }
+    public event EventHandler? DiscoveryChanged;
 
     /// <summary>The accumulated coverage.</summary>
-    public CoverageSnapshot Coverage => throw new NotImplementedException();
+    public CoverageSnapshot Coverage => Session?.Coverage ?? CoverageSnapshot.Empty;
 
     /// <summary>
     /// The coverage is another one. A burst of changes is told once, when it has been quiet for 150 ms; the changes of a run, before its task ends.
     /// </summary>
-    public event EventHandler? CoverageChanged
-    {
-        add => throw new NotImplementedException();
-        remove => throw new NotImplementedException();
-    }
+    public event EventHandler? CoverageChanged;
 
     /// <summary>Whether any run waits or is under way.</summary>
-    public bool IsBusy => throw new NotImplementedException();
+    public bool IsBusy => _queue.IsValueCreated && _queue.Value.IsBusy;
 
-    public event EventHandler? BusyChanged
-    {
-        add => throw new NotImplementedException();
-        remove => throw new NotImplementedException();
-    }
+    public event EventHandler? BusyChanged;
 
     /// <summary>
     /// How runs are scheduled now: as asked for last (see <see cref="RunProjectsAsync"/>), as the repository says, or as the user's options do.
     /// </summary>
-    public RunSettings RunSettings => throw new NotImplementedException();
+    public RunSettings RunSettings
+    {
+        get
+        {
+            lock (_lock) return _session?.RunSettings ?? _user.Run;
+        }
+    }
+
+    private CoverageEngineSession? Session
+    {
+        get
+        {
+            lock (_lock) return _session;
+        }
+    }
 
     /// <summary>Something to tell the user, outside any dialog.</summary>
-    public event EventHandler<Notice>? NoticeRaised
-    {
-        add => throw new NotImplementedException();
-        remove => throw new NotImplementedException();
-    }
+    public event EventHandler<Notice>? NoticeRaised;
 
     /// <summary>One line for the output pane, without its end.</summary>
-    public event EventHandler<string>? OutputWritten
-    {
-        add => throw new NotImplementedException();
-        remove => throw new NotImplementedException();
-    }
+    public event EventHandler<string>? OutputWritten;
 
     /// <summary>
     /// Works in these roots from now on: searches them for test projects and watches their files. The same roots again do nothing. Other roots, while some
     /// are open (a project was added to the solution), keep the coverage and the runs; the projects known so far stay until the new search ends.
     /// </summary>
-    public void Open(WorkspaceRoots roots) => throw new NotImplementedException();
+    public void Open(WorkspaceRoots roots)
+    {
+        lock (_lock)
+        {
+            if (_isDisposed) return;
+            if (_session is not null)
+            {
+                _session.Open(roots);
+                return;
+            }
+            // Under the lock, so that they are told in the order they happen: to tell is only to add to a queue.
+            _session = new CoverageEngineSession(_options, _services, roots, _user, new CoverageEngineSessionEvents(Log, TellDiscoveryChanged, TellCoverageChanged));
+            TellDiscoveryChanged();
+            _session.Start();
+        }
+    }
 
     /// <summary>Nothing is open any more: cancels the runs and forgets the projects and the coverage.</summary>
-    public void Close() => throw new NotImplementedException();
+    public void Close()
+    {
+        lock (_lock)
+        {
+            if (_session is not { } session) return;
+            var hadCoverage = session.Coverage.Version > 0;
+            _session = null;
+            session.Close();
+            CancelRuns();
+            TellDiscoveryChanged();
+            if (hadCoverage) TellCoverageChanged();
+        }
+    }
 
     /// <summary>
     /// The user's options, now and each time they change. Each folder has its own over them, from its <see cref="WorkspaceSettings.RelativePath"/>, which
     /// is read again when it is written. A <see cref="RootFolder.DotnetOnly"/> folder without that file has the settings of the solution's folder.
     /// </summary>
-    public void Configure(EngineSettings settings) => throw new NotImplementedException();
+    public void Configure(EngineSettings settings)
+    {
+        lock (_lock)
+        {
+            _user = settings;
+            _session?.Configure(settings);
+        }
+    }
 
     /// <summary>Ends when the test projects of what is open are known; at once when they are, or when nothing is open.</summary>
     /// <exception cref="OperationCanceledException">The wait was cancelled.</exception>
-    public Task WhenReadyAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public async Task WhenReadyAsync(CancellationToken cancellationToken = default)
+    {
+        // Another one may have been opened meanwhile.
+        while (Session is { Ready: { IsCompleted: false } ready }) await WaitAsync(ready, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Searches for the test projects again.</summary>
-    public void Rediscover() => throw new NotImplementedException();
+    public void Rediscover() => Session?.Rediscover();
 
     /// <summary>
     /// Whether "Run Coverage" is offered on a file, a folder, a project or the solution. One look in a set in memory: false until the first search ends.
     /// </summary>
-    public bool IsRunnable(string path) => throw new NotImplementedException();
+    public bool IsRunnable(string path) => Discovery.RunnablePaths.Contains(path);
 
     /// <summary>Runs every test project.</summary>
     /// <remarks>
@@ -121,7 +182,7 @@ public sealed class CoverageEngine : IDisposable
     /// <returns>How each project ended; empty when there was nothing to run.</returns>
     public Task<IReadOnlyList<RunResult>> RunAllAsync(
         IProgress<RunProgress>? progress = null, CancellationToken cancellationToken = default) =>
-        throw new NotImplementedException();
+        RunAsync(session => session.Discovery.Projects.Select(InFull), NoProjects, progress, cancellationToken);
 
     /// <summary>Runs the projects with these keys; one that is no longer there is left out. See <see cref="RunAllAsync"/>.</summary>
     /// <param name="mode">
@@ -129,25 +190,185 @@ public sealed class CoverageEngine : IDisposable
     /// </param>
     public Task<IReadOnlyList<RunResult>> RunProjectsAsync(
         IReadOnlyCollection<string> projectKeys, RunMode? mode = null, IProgress<RunProgress>? progress = null,
-        CancellationToken cancellationToken = default) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken = default)
+    {
+        if (mode is { } asked) Session?.Ask(asked);
+        if (projectKeys.Count == 0) return Task.FromResult<IReadOnlyList<RunResult>>([]);
+        var keys = new HashSet<string>(projectKeys, StringComparer.Ordinal);
+        return RunAsync(
+            session => session.Discovery.Projects.Where(project => keys.Contains(project.Key)).Select(InFull), NoTests, progress, cancellationToken);
+    }
 
     /// <summary>
     /// Runs what is at these paths of the Solution Explorer: the solution, projects, folders and files. Each project runs once, in whole when any of the
     /// paths asks for that. See <see cref="RunAllAsync"/>.
     /// </summary>
     public Task<IReadOnlyList<RunResult>> RunPathsAsync(
-        IReadOnlyCollection<string> paths, IProgress<RunProgress>? progress = null, CancellationToken cancellationToken = default) =>
-        throw new NotImplementedException();
+        IReadOnlyCollection<string> paths, IProgress<RunProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var places = paths.ToArray();
+        return RunAsync(session => session.ItemsAt(places), NoTests, progress, cancellationToken);
+    }
 
     /// <summary>Cancels every run, whoever asked for it: kills those under way and drops those that wait.</summary>
-    public void CancelRuns() => throw new NotImplementedException();
+    public void CancelRuns()
+    {
+        CancellationTokenSource runs;
+        lock (_lock) (runs, _runs) = (_runs, new CancellationTokenSource());
+        // Not here, as it kills processes.
+        _ = Task.Run(() => runs.Cancel());
+    }
 
     /// <summary>Forgets the coverage of every project.</summary>
-    public void Clear() => throw new NotImplementedException();
+    public void Clear() => Session?.ClearCoverage();
 
     /// <summary>As <see cref="Close"/>, for good. No event is raised after it.</summary>
-    public void Dispose() => throw new NotImplementedException();
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            _isDisposed = true;
+            Close();
+        }
+    }
+
+    private static RunItem InFull(Project project) => new(project, RunTarget.Full);
+
+    /// <summary>Waits for something that never fails.</summary>
+    private static async Task WaitAsync(Task task, CancellationToken cancellationToken)
+    {
+        var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using (cancellationToken.Register(() => cancelled.TrySetCanceled(cancellationToken)))
+            await (await Task.WhenAny(task, cancelled.Task).ConfigureAwait(false)).ConfigureAwait(false);
+    }
+
+    /// <param name="nothing">What to tell when there is nothing to run.</param>
+    private Task<IReadOnlyList<RunResult>> RunAsync(
+        Func<CoverageEngineSession, IEnumerable<RunItem>> choose, string nothing, IProgress<RunProgress>? progress, CancellationToken cancellationToken)
+    {
+        CoverageEngineSession? session;
+        CancellationToken all;
+        lock (_lock) (session, all) = (_session, _runs.Token);
+        return Task.Run(async () =>
+        {
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, all);
+            var results = await RunAsync(session, choose, nothing, progress, cancellation.Token).ConfigureAwait(false);
+            // What there is to tell about the runs is told before their task ends.
+            await _events.FlushAsync().ConfigureAwait(false);
+            return results;
+        });
+    }
+
+    private async Task<IReadOnlyList<RunResult>> RunAsync(
+        CoverageEngineSession? session, Func<CoverageEngineSession, IEnumerable<RunItem>> choose, string nothing, IProgress<RunProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        RunItem[] asked = [];
+        if (session is not null)
+        {
+            try
+            {
+                await WaitAsync(session.Ready, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return [];
+            }
+            if (session.IsClosed) return [];
+            asked = choose(session).ToArray();
+        }
+        if (session is null || asked.Length == 0)
+        {
+            Tell(new Notice(NoticeSeverity.Information, nothing));
+            return [];
+        }
+        var items = session.InFlight.Claim(asked);
+        if (items.Count == 0) return []; // All of it waits or runs already.
+
+        var results = await RunAsync(session, items, progress, cancellationToken).ConfigureAwait(false);
+        session.PublishCoverage();
+        if (session.IsClosed) return results;
+        foreach (var result in results)
+            if (Batch.FailureDetails(result.Item.Project.Name, result.Outcome) is { } details) Log(details);
+        foreach (var notice in Batch.Notices(results)) Tell(notice);
+        return results;
+    }
+
+    private Task<IReadOnlyList<RunResult>> RunAsync(
+        CoverageEngineSession session, IReadOnlyList<RunItem> items, IProgress<RunProgress>? progress, CancellationToken cancellationToken)
+    {
+        var text = new ProgressText(items.Count);
+        var finished = 0;
+        var queue = _queue.Value;
+        if (queue.IsBusy) Report(WaitingForOthers);
+        return Batch.RunAsync(items, queue, (item, token) => RunAsync(session, item, token), new BatchCallbacks
+        {
+            Started = item => Report(text.Start(item.Project.Name)),
+            Ended = item =>
+            {
+                finished++;
+                Report(text.End(item.Project.Name));
+            },
+            Settled = session.InFlight.Release,
+        }, cancellationToken);
+
+        void Report(string? message)
+        {
+            if (message is null) return;
+            try
+            {
+                progress?.Report(new RunProgress(message, finished, items.Count));
+            }
+            catch (Exception error)
+            {
+                Log($"Could not show how far the runs are: {error}");
+            }
+        }
+    }
+
+    /// <summary>With the settings and the roots of when it starts.</summary>
+    private Task<RunOutcome> RunAsync(CoverageEngineSession session, RunItem item, CancellationToken cancellationToken)
+    {
+        var settings = session.SettingsOf(item.Project.WorkspaceFolder ?? item.Project.Directory);
+        var roots = session.Roots.Folders.Select(folder => folder.Path).ToArray();
+        return Batch.LoggedRunAsync(
+            item, Log, output => session.Runner.RunAsync(item, new RunContext(settings, roots, output), cancellationToken),
+            tagged: session.RunSettings.Mode == RunMode.Parallel, cancellationToken);
+    }
+
+    private void TellDiscoveryChanged() => _events.Post(() => Raise(DiscoveryChanged));
+
+    private void TellCoverageChanged() => _events.Post(() => Raise(CoverageChanged));
+
+    private void Tell(Notice notice) => _events.Post(() => Raise(NoticeRaised, handler => ((EventHandler<Notice>)handler)(this, notice)));
+
+    private void Log(string text)
+    {
+        foreach (var line in text.Split('\n'))
+        {
+            var written = line.TrimEnd('\r');
+            _events.Post(() => Raise(OutputWritten, handler => ((EventHandler<string>)handler)(this, written)));
+        }
+    }
+
+    private void Raise(EventHandler? handlers) => Raise(handlers, handler => ((EventHandler)handler)(this, EventArgs.Empty));
+
+    private void Raise(Delegate? handlers, Action<Delegate> call)
+    {
+        foreach (var handler in handlers?.GetInvocationList() ?? [])
+        {
+            if (_isDisposed) return;
+            try
+            {
+                call(handler);
+            }
+            catch (Exception error)
+            {
+                // The output cannot tell why it fails itself.
+                if (handler is not EventHandler<string>) Log($"An event handler failed: {error}");
+            }
+        }
+    }
 }
 
 /// <summary>What the engine is made of. Tests replace parts of it.</summary>
