@@ -110,6 +110,8 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
 
     public Task ShowOutputAsync() => ShowAsync("Could not open the output", windows => windows.ShowOutputAsync());
 
+    public void Log(string line) => WriteLine(line);
+
     public Task OpenFileAsync(string path, int? line) => ShowAsync("Could not open the file", windows => windows.OpenFileAsync(path, line));
 
     public void Dismiss(Notice notice) => _state.Dismiss(notice);
