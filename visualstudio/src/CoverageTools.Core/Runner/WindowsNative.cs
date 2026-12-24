@@ -26,28 +26,9 @@ internal static class WindowsNative
     public const int JobExtendedLimits = 9;
     public const uint KillOnJobClose = 0x2000;
 
-    /// <summary>In the tag of a reparse point that stands for another file or folder, whoever made the tag.</summary>
-    private const uint NameSurrogate = 0x20000000;
-
-    /// <summary>Whether a reparse point is a link of some kind; also when that cannot be told.</summary>
-    public static bool IsNameSurrogate(string path)
-    {
-        var search = FindFirstFileW(path, out var entry);
-        if (search == new IntPtr(-1)) return true;
-        FindClose(search);
-        return (entry.ReparseTag & NameSurrogate) != 0;
-    }
-
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr FindFirstFileW(string path, out DirectoryEntry entry);
-
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool FindClose(IntPtr search);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern SafeFileHandle CreateFileW(
@@ -95,15 +76,6 @@ internal static class WindowsNative
     public sealed class JobHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHandle: true)
     {
         protected override bool ReleaseHandle() => CloseHandle(handle);
-    }
-
-    /// <summary>WIN32_FIND_DATAW, with the one member that is read.</summary>
-    [StructLayout(LayoutKind.Explicit, Size = 592)]
-    private struct DirectoryEntry
-    {
-        /// <summary>dwReserved0.</summary>
-        [FieldOffset(36)]
-        public uint ReparseTag;
     }
 
     /// <summary>MEMORYSTATUSEX.</summary>

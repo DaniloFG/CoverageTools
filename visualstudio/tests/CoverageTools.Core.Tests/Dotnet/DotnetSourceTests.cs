@@ -25,7 +25,7 @@ public class DotnetSourceTests
             }
             public static class Helpers { public static void H() {} }
             [TestClass]
-            public abstract class Global { [TestMethod] public void T() {} }
+            public class Global { [TestMethod] public void T() {} }
             """));
     }
 
@@ -59,6 +59,8 @@ public class DotnetSourceTests
     // Verbatim, with the prefix in either order.
     [InlineData("""$@"c:\{1} ""}"" {{" """)]
     [InlineData("""@$"c:\{1} ""}"" {{" """)]
+    [InlineData("@\"a\n  { \"\" // /* '\n\"")]
+    [InlineData("$@\"a{x}\n  {{ \"\" // /* '\n\"")]
     // Verbatim, beginning with a quote: three of them are no raw string there.
     [InlineData(""""" @"""" """"")]
     [InlineData(""""" @"""x"" {" """"")]
@@ -73,6 +75,9 @@ public class DotnetSourceTests
     [InlineData("""""" """"{ """ " """" """""")]
     [InlineData(""""" $$$$$$"""{{{{{ {{{{{{x}}}}}} } " """ """"")]
     [InlineData(" \"\"\"\n  { \"\" // /* '\n  \"\"\" ")]
+    [InlineData(" \"\"\" \t\n  { \"\" // /* '\n  \"\"\" ")]
+    // Ended by more quotes than began it, which is an error.
+    [InlineData(""""" """a"""" """"")]
     // Empty, and with escapes.
     [InlineData("""" "" """")]
     [InlineData("""" @"" """")]
@@ -96,7 +101,10 @@ public class DotnetSourceTests
     [InlineData("""$"{global::System.Math.Max(1, 2)}{" """)]
     [InlineData("""$"{when:h 'o''clock'}{" """)]
     [InlineData("""$"{when:'}" """)]
+    [InlineData("""$"{when:'}{F("{")}" """)]
     [InlineData("""$"{when:h \"o'clock\"}{" """)]
+    [InlineData("""$"{when:h \"}{F("{")}" """)]
+    [InlineData("""F(new A { S = $"{{\"" }, "")""")]
     [InlineData("""$"{(yes ? "a" : "b"),10:'}" """)]
     [InlineData("""$"{{{n:N2}}}" """)]
     [InlineData("""$"{{{F("{")}}}" """)]
@@ -108,6 +116,16 @@ public class DotnetSourceTests
     [InlineData("""""$$"""{ {{F("}}")}} } {{x:'}} """ """"")]
     [InlineData("""""$"{F("""a " { \""")}" """"")]
     [InlineData("""""$"{F($$"""{{{x}}}""")}" """"")]
+    // Holes may have more lines than their text can.
+    [InlineData("$\"{\n  F(\"{\")\n}\"")]
+    [InlineData("$\"\"\"{\n  F(\"{\")\n} \\\"\"\"")]
+    [InlineData("$@\"{x:'\n}\"")]
+    [InlineData("$\"\"\"\n  {x:'\n}\n  \"\"\"")]
+    [InlineData("$\"\"\"{x:'\n}\"\"\"")]
+    // Without the brackets that the language asks for the rest of the condition is no format.
+    [InlineData("""$"{F($"a") ? null : "{"}" """)]
+    [InlineData("""$@"{F($"a") ? null : "{"}" """)]
+    [InlineData("""$"{F($"a") ? null : "}"}" """)]
     public void Holes_of_interpolated_texts_are_code_with_texts_of_its_own(string text) =>
         Assert.Equal(["A", "B", "C"], ClassesAround(text));
 
@@ -117,10 +135,20 @@ public class DotnetSourceTests
     [InlineData("""$"{F("a)}""")]
     [InlineData("""$"{F('a)}""")]
     [InlineData("""$"{x:h""")]
+    [InlineData("""$"{x:h" + y""")]
+    [InlineData("$\"{x:h\n; // }\" {")]
+    [InlineData("$\"{F(\"a\n#region )}\" {\n#endregion")]
+    [InlineData("$\"{F('a\n#region )}\" {\n#endregion")]
+    [InlineData("$\"{x;\n#region }\" {\n#endregion")]
+    [InlineData("F($\"{x)\n#region }\" {\n#endregion")]
+    [InlineData("y[$\"{x]\n#region }\" {\n#endregion")]
     [InlineData("""$"{ a; }""")]
     [InlineData("\"not closed")]
     [InlineData("$\"not closed")]
     [InlineData("'")]
+    [InlineData("\"\"\"not closed")]
+    [InlineData("$$\"\"\"not {{closed}} \"\"")]
+    [InlineData("$\"\"\"{F(1)")]
     public void A_text_that_is_not_closed_ends_with_its_line(string text) =>
         Assert.Equal(["A", "B"], Classes($$"""
             class A
@@ -144,6 +172,7 @@ public class DotnetSourceTests
         Assert.Equal(["N.A", "N.B"], Classes("[Fact]\nnamespace N;\npublic class A {}\npublic class B {}"));
         Assert.Empty(Classes("public class A {}"));
         Assert.Empty(Classes("[Fact]"));
+        Assert.Empty(Classes("[Fact] classes A {} [Fact] subclass B {}"));
     }
 
     [Theory]
@@ -160,6 +189,13 @@ public class DotnetSourceTests
     [InlineData("[TestCaseSource(nameof(Cases))]")]
     [InlineData("[TestCase<int>(1)]")]
     [InlineData("[TestCase<Dictionary<string, int[]>, (int, int)>(1), Category]")]
+    [InlineData("[Test<int>]")]
+    [InlineData("[MyFact]")]
+    [InlineData("[@Fact]")]
+    [InlineData("[F\\u0061ct]")]
+    [InlineData("[Fac\\U00000074Attribute]")]
+    [InlineData("[Other(1 < 2), Fact]")]
+    [InlineData("[Other<int[]>, Fact]")]
     [InlineData("[global :: NUnit . Framework . Test]")]
     [InlineData("[X::Fact]")]
     [InlineData("[method : Fact]")]
@@ -182,23 +218,36 @@ public class DotnetSourceTests
     [InlineData("""class C { string s = "[Fact]"; }""")]
     [InlineData("class C { [TestFixture] void T() {} }")]
     [InlineData("[Testing] class C {}")]
-    [InlineData("class C { [MyFact] void T() {} }")]
+    [InlineData("class C { [Artifact] void T() {} }")]
+    [InlineData("class C { [Latest] void T() {} }")]
+    [InlineData("class C { [Attribute] void T() {} }")]
+    [InlineData("class C { [FactAttributes] void T() {} }")]
     [InlineData("class C { [Fact.Other] void T() {} }")]
     [InlineData("class C { [Fact::Other] void T() {} }")]
     [InlineData("class C { [Other(Fact)] void T() {} }")]
     [InlineData("class C { [Other<Fact>] void T() {} }")]
     [InlineData("class C { [Other<int, Test>] void T() {} }")]
-    [InlineData("class C { [Test<int>] void T() {} }")]
+    [InlineData("class C { [Other<Fact>, Other<int, List<Test>>(typeof(Test))] void T() {} }")]
     [InlineData("class C { [Fact = 1] void T() {} }")]
     [InlineData("class C { void T() { var a = new[] { x, Test, y }; } }")]
     [InlineData("class C { void T() { M(a, Test); } }")]
     [InlineData("class C { void T() { var v = grid[x, Test]; } }")]
     [InlineData("class C { void T() { var v = grid[Test]; } }")]
     [InlineData("class C { void T() { var t = (x, Test); } }")]
+    [InlineData("class C { object o = new D { [Kind.Test] = 1, [Kind.Other] = 2 }; }")]
+    [InlineData("class C { object o = new D { [Kind.Test, 1] = 1 }; }")]
+    [InlineData("class C { int M(int[] x) => x switch { [Test] => 1, _ => 2 }; }")]
+    [InlineData("class C { int[][] x = { [Test], [Other] }; }")]
     [InlineData("class C {\n#region [Fact]\n#endregion\n}")]
     [InlineData("Fact Theory Test")]
     [InlineData("")]
     public void Knows_what_is_no_attribute_of_a_test(string source) => Assert.False(DotnetSource.HasTestAttributes(source));
+
+    [Theory]
+    [InlineData("class A { [Fact]")]
+    [InlineData("class A { [Fact,")]
+    [InlineData("class A { [Fact, Other")]
+    public void An_attribute_counts_where_the_source_ends_after_it(string source) => Assert.Equal(["A"], Classes(source));
 
     [Fact]
     public void Names_that_are_not_ASCII()
@@ -273,9 +322,107 @@ public class DotnetSourceTests
     [Fact]
     public void Every_line_end_and_blank_of_CSharp_counts()
     {
-        foreach (var x in new[] { " ", "\t", "\r\n", "\r", "\u000B", "\u000C", "\u0085", "\u00A0", "\u2028", "\u2029", "\u3000", "\uFEFF" })
+        foreach (var x in new[] { " ", "\t", "\r\n", "\r", "\u000B", "\u000C", "\u0085", "\u00A0", "\u2028", "\u2029", "\u3000" })
             Assert.Equal(["N.A"], Classes($"namespace{x}N{x};{x}class{x}A{x}{{{x}[{x}Fact{x}]void T(){{}}}}"));
+        foreach (var end in new[] { "\n", "\r\n", "\r", "\u0085", "\u2028", "\u2029" })
+            Assert.Equal(["A"], Classes($"class A {{ string s = \"{{{end}; [Fact] void T() {{ }} }}"));
     }
+
+    [Fact]
+    public void A_byte_order_mark_is_a_blank_before_a_word_and_nothing_in_one()
+    {
+        Assert.Equal(["N.A"], Classes("\uFEFF\uFEFFnamespace N;\uFEFF\uFEFFclass \uFEFFA {\uFEFF[\uFEFFFact]\uFEFF void T(){}}"));
+        Assert.Equal(["N.Ab"], Classes("namespace N\uFEFF; class A\u200Bb\uFEFF { [Fa\uFEFFct] void T(){}}"));
+        Assert.Equal(["A"], Classes("#if false\n\uFEFF#endif\nclass A { [Fact] void T(){} }"));
+        // It makes a name of a keyword.
+        Assert.Equal(["B"], Classes("name\uFEFFspace N; cl\u00ADass A { } class B { [Fact] void T(){}}"));
+    }
+
+    [Theory]
+    [InlineData("\\u0041", "A")]
+    [InlineData("x\\u00e9\\U000000E9", "x\u00e9\u00e9")]
+    [InlineData("@\\u0063lass", "class")]
+    [InlineData("\\u0063lass", "class")]
+    [InlineData("A\\uFEFF", "A")]
+    // What is no escape of a character of a name ends the name.
+    [InlineData("A\\u0020B", "A")]
+    [InlineData("A\\u00", "A")]
+    [InlineData("A\\u+123", "A")]
+    [InlineData("A\\U0001F600", "A")]
+    [InlineData("A\\x41", "A")]
+    public void A_name_may_have_escapes_in_it(string name, string expected) =>
+        Assert.Equal([expected], Classes($"class {name} {{ [Fact] void T(){{}} }}"));
+
+    [Theory]
+    [InlineData("#if false")]
+    [InlineData("  #  if   false  ")]
+    [InlineData("#if(false)")]
+    [InlineData("#if ( ( false ) ) // for now")]
+    [InlineData("#if X\n#elif false")]
+    [InlineData("\f#\u00A0if\u3000false\v")]
+    public void What_a_condition_never_lets_in_is_no_code(string condition)
+    {
+        foreach (var end in new[] { "#endif", " # endif // here", "#else\n#endif", "#elif false\n } \" \n#endif", "\f#endif", "\u00A0#\u00A0endif" })
+            Assert.Equal(["N.B"], Classes($$"""
+                namespace N;
+                {{condition}}
+                it's no code: " { /* class A { [Fact] void T() { } }
+                #if false
+                #else
+                class A { [Fact] void T() { } }
+                #endif
+                {{end}}
+                class B { [Fact] void T() { } }
+                """));
+    }
+
+    [Theory]
+    [InlineData("#if FALSE")]
+    [InlineData("#if falsehood")]
+    [InlineData("#if !false")]
+    [InlineData("#if false || X")]
+    [InlineData("#if X && false")]
+    [InlineData("#iffalse\n#if X")]
+    [InlineData("#region if false\n#if X")]
+    public void What_a_condition_may_let_in_is(string condition) =>
+        Assert.Equal(["A", "B"], Classes($"{condition}\nclass A {{ [Fact] void T() {{ }} }}\n#endif\nclass B {{ [Fact] void T() {{ }} }}"));
+
+    [Fact]
+    public void Every_branch_of_a_condition_begins_where_the_condition_does()
+    {
+        Assert.Equal(["N.Tests"], Classes("""
+            namespace N;
+            #if A
+            public class Tests : IDisposable {
+            #elif B
+            public class Tests : Base {
+            #else
+            public class Tests {
+            #endif
+                [Fact] public void T() { }
+            }
+            """));
+        Assert.Equal(["Outer+A", "Outer+B", "C"], Classes("""
+            class Outer {
+            #if X
+              #if Y
+                class A { [Fact] void T() { }
+              #else
+                class A { [Fact] void T() { if (true) {
+              #endif
+            #else
+                class B { [Fact] void T() { } }
+            #endif
+            }
+            class C { [Fact] void T() { } }
+            """));
+        // Without its other half a directive is nothing.
+        Assert.Equal(["A", "B"], Classes("#endif\n#else\nclass A { [Fact] void T() { } }\n#endif\n#if X\nclass B { [Fact] void T() { } }"));
+    }
+
+    [Fact]
+    public void A_backslash_escapes_the_end_of_a_line_too() =>
+        Assert.Equal(["A"], Classes("class A { string s = \"\\\n{\"; char c = '\\\n{'; [Fact] void T() { } }"));
 
     [Fact]
     public void A_name_longer_than_any_there_can_be_is_left_out()
@@ -334,6 +481,10 @@ public class DotnetSourceTests
     [InlineData("\n")]
     [InlineData(" ")]
     [InlineData("#\n")]
+    [InlineData("#if X\n")]
+    [InlineData("#if X\nclass A {\n#else\n{\n")]
+    [InlineData("#if false\n")]
+    [InlineData("#if false\n#else\n")]
     [InlineData("[")]
     [InlineData("[]")]
     [InlineData("[Fact]")]
@@ -351,6 +502,10 @@ public class DotnetSourceTests
     [InlineData("class A{")]
     [InlineData("class A{[Fact]")]
     [InlineData("class A{[Fact]}")]
+    [InlineData("class A:XTests{")]
+    [InlineData("class A(")]
+    [InlineData("class A<")]
+    [InlineData("using A=Fact;")]
     [InlineData("record class ")]
     [InlineData("record ")]
     [InlineData("namespace ")]
@@ -373,6 +528,7 @@ public class DotnetSourceTests
     [InlineData("$\"{/*")]
     [InlineData("a")]
     [InlineData("\u0301")]
+    [InlineData("\\u0041")]
     public void Text_made_to_hurt_takes_no_longer_than_its_length_does(string part)
     {
         var filler = new string('a', Bounded.Size);
@@ -386,9 +542,47 @@ public class DotnetSourceTests
             "class A { [Fact(" + Bounded.Repeat(part),
         })
         {
-            Bounded.Run(() => DotnetSource.HasTestAttributes(source));
-            Bounded.Run(() => DotnetSource.TestTypesIn(source).Count);
+            AssertIsBounded(source);
         }
+    }
+
+    [Theory]
+    [InlineData("#if ", "(")]
+    [InlineData("#if X\n", "#else\nclass A { [Fact]\n")]
+    [InlineData("#if X\n", "#elif false\n")]
+    [InlineData("[", "Fact,")]
+    [InlineData("[", "Test")]
+    [InlineData("class A", "<")]
+    [InlineData("class A<", "T,")]
+    [InlineData("class A : B", ".C")]
+    [InlineData("\"", "\\")]
+    [InlineData("@", "\"")]
+    [InlineData("\"\"\"\n", "\"\"x")]
+    [InlineData("$$\"\"\"\n", "{ ")]
+    [InlineData("$$\"\"\"\n", "{")]
+    [InlineData("$\"{", "(")]
+    [InlineData("$\"{", "}")]
+    public void Neither_does_what_goes_on_for_long(string start, string part) => AssertIsBounded(start + Bounded.Repeat(part));
+
+    [Fact]
+    public void Neither_do_a_long_name_and_all_that_comes_after_it()
+    {
+        var name = new string('n', Bounded.Size);
+        AssertIsBounded($"using A = Fact; [{name}{Bounded.Repeat(",")}");
+        AssertIsBounded($"using {name} = Fact;{Bounded.Repeat($"class A {{ [A] }}")}");
+        AssertIsBounded($"namespace {name};{Bounded.Repeat("class A { [Fact] }")}");
+        AssertIsBounded($"namespace A{Bounded.Repeat(".A")}{Bounded.Repeat(";class A : XTests")}");
+        // Each of these types is another one, as deep as can be told apart.
+        AssertIsBounded($"namespace {new string('n', 990)};{string.Concat(Enumerable.Range(0, 20_000).Select(i => $"class C{i} {{ [Fact] }}"))}");
+        AssertIsBounded(string.Concat(Enumerable.Range(0, 30_000).Select(i => $"class C{i} {{ [Fact]")));
+    }
+
+    /// <summary>The names, which become the arguments of a command, are bounded too: they do not grow with the nesting.</summary>
+    private static void AssertIsBounded(string source)
+    {
+        Bounded.Run(() => DotnetSource.HasTestAttributes(source));
+        var types = Bounded.Run(() => DotnetSource.TestTypesIn(source));
+        Assert.DoesNotContain(types, type => type.Name.Length > 1_100);
     }
 
     [Fact]

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Security;
 using CoverageTools.Core.Adapters;
 
@@ -14,6 +13,12 @@ namespace CoverageTools.Core;
 /// </remarks>
 public sealed class DiskReader : IFileReader
 {
+    /// <summary>
+    /// The longest file whose text is read, in bytes. No source, project or settings file is as long, and reading one takes four times as much
+    /// memory: one that a repository has to do harm would leave Visual Studio without any.
+    /// </summary>
+    internal const int MaxTextLength = 64 * 1024 * 1024;
+
     public PathRules Rules => PathRules.Current;
 
     /// <summary>For tests: told of each folder that is read.</summary>
@@ -27,6 +32,7 @@ public sealed class DiskReader : IFileReader
         {
             // An editor or a compiler may have it open.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length > MaxTextLength) return null;
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd();
         }
@@ -61,7 +67,7 @@ public sealed class DiskReader : IFileReader
                     var path = relative + entry.Name;
                     if (entry is DirectoryInfo)
                     {
-                        if (!closed.IsMatch(path) && !IsLink(entry)) ahead.Push((entry.FullName, path + "/"));
+                        if (!closed.IsMatch(path) && !DiskLinks.IsLink(entry)) ahead.Push((entry.FullName, path + "/"));
                     }
                     else if (wanted.IsMatch(path) && !unwanted.IsMatch(path))
                     {
@@ -93,45 +99,4 @@ public sealed class DiskReader : IFileReader
     /// <summary>With the last two, .NET Framework answers a path that Windows cannot have.</summary>
     private static bool IsUnreadable(Exception exception) =>
         exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException;
-
-    /// <summary>Whether a folder stands for one that is elsewhere, which may be the one the search began in.</summary>
-    private static bool IsLink(FileSystemInfo folder) =>
-        (folder.Attributes & FileAttributes.ReparsePoint) != 0 && (!PathRules.Current.IsWindows || ReparsePoint.IsLink(folder.FullName));
-
-    /// <summary>
-    /// What Windows says of a file or folder that is more than it seems. Links are, and so are all the folders of OneDrive and of virtual file
-    /// systems, which have to be searched.
-    /// </summary>
-    private static class ReparsePoint
-    {
-        /// <summary>In the tag of those that stand for another file or folder, whoever made the tag.</summary>
-        private const uint NameSurrogate = 0x20000000;
-
-        private static readonly IntPtr Invalid = new(-1);
-
-        /// <summary>Whether it stands for another one; also when that cannot be told.</summary>
-        public static bool IsLink(string path)
-        {
-            var search = FindFirstFile(path, out var entry);
-            if (search == Invalid) return true;
-            FindClose(search);
-            return (entry.Tag & NameSurrogate) != 0;
-        }
-
-        [DllImport("kernel32.dll", EntryPoint = "FindFirstFileW", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        private static extern IntPtr FindFirstFile(string path, out Entry entry);
-
-        [DllImport("kernel32.dll", ExactSpelling = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool FindClose(IntPtr search);
-
-        /// <summary>WIN32_FIND_DATAW, with the one member that is read.</summary>
-        [StructLayout(LayoutKind.Explicit, Size = 592)]
-        private struct Entry
-        {
-            /// <summary>dwReserved0: the tag, for an entry that has the attribute of a reparse point.</summary>
-            [FieldOffset(36)]
-            public uint Tag;
-        }
-    }
 }

@@ -160,12 +160,18 @@ public class DotnetAdapterTests
     {
         foreach (var (adapter, text) in new (IAdapter, string)[] { (Vstest, ProjectWith()), (Mtp, MtpProject("xunit.v3")) })
         {
-            var files = FilesWith(PathRules.Windows, (File, text), ("Calc.Tests/Helper.cs", "public class Helper { }"));
-            var plan = await PlanAsync(adapter, files, RunTarget.Partial([files.At("Calc.Tests/Helper.cs")]));
+            foreach (var source in new[] { "public class Helper { }", "public abstract class Contract { [Fact] public void T() { } }" })
+            {
+                var files = FilesWith(PathRules.Windows, (File, text), ("Calc.Tests/Helper.cs", source));
+                var plan = await PlanAsync(adapter, files, RunTarget.Partial([files.At("Calc.Tests/Helper.cs")]));
 
-            Assert.Empty(plan.Steps);
-            Assert.False(plan.UnionReports);
-            Assert.Equal("No test classes were found in the selected files, so there is nothing to run.", plan.Hint);
+                Assert.Empty(plan.Steps);
+                Assert.False(plan.UnionReports);
+                Assert.Equal(
+                    "The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: "
+                    + "run the files of those classes.",
+                    plan.Hint);
+            }
         }
     }
 
@@ -227,6 +233,29 @@ public class DotnetAdapterTests
     }
 
     [Fact]
+    public async Task The_context_may_say_how_long_a_command_line_may_be()
+    {
+        string[] classes = ["N.FirstTests", "N.SecondTests", "N.ThirdTests"];
+        var files = FilesWith(PathRules.Posix, (File, ProjectWith()));
+        foreach (var name in classes) files.Write($"Calc.Tests/{name}.cs", $"namespace N; class {name.Substring(2)} {{ [Fact] void A() {{ }} }}");
+        var project = Vstest.Detect(files.At(File), files)!;
+        async Task<string[]> FiltersFor(int? limit)
+        {
+            var target = RunTarget.Partial([files.At("Calc.Tests")]);
+            var plan = await Vstest.PlanAsync(project, target, ContextOf(files, commandLineLimit: limit), CancellationToken.None);
+            return plan.Steps.Select(step => step.Arguments[^1]).ToArray();
+        }
+
+        // As long as the filter of the first two.
+        var both = "FullyQualifiedName~N.FirstTests.|FullyQualifiedName~N.SecondTests.";
+        Assert.Equal([both, "FullyQualifiedName~N.ThirdTests."], await FiltersFor(both.Length + 1));
+        Assert.Equal(classes.Select(name => $"FullyQualifiedName~{name}."), await FiltersFor(both.Length));
+        // One that is too long by itself has to be tried.
+        Assert.Equal(3, (await FiltersFor(1)).Length);
+        Assert.Single(await FiltersFor(null));
+    }
+
+    [Fact]
     public async Task A_run_that_is_cancelled_is_not_planned()
     {
         var files = FilesWith(PathRules.Windows, (File, ProjectWith()), ("Calc.Tests/CalcTests.cs", Tests));
@@ -263,13 +292,14 @@ public class DotnetAdapterTests
     private static Task<RunPlan> PlanAsync(IAdapter adapter, MemoryReader files, RunTarget target, Settings? settings = null) =>
         adapter.PlanAsync(adapter.Detect(files.At(File), files)!, target, ContextOf(files, settings), CancellationToken.None);
 
-    private static PlanContext ContextOf(MemoryReader files, Settings? settings = null) => new()
+    private static PlanContext ContextOf(MemoryReader files, Settings? settings = null, int? commandLineLimit = null) => new()
     {
         TempDirectory = Golden.Place("tmp", files.Rules),
         Files = files,
         Settings = settings ?? Settings.Default,
         C8Bin = Golden.Place("c8", files.Rules),
         Probe = (_, _) => throw new InvalidOperationException("Nothing is asked."),
+        CommandLineLimit = commandLineLimit,
     };
 
     private static IEnumerable<string> Named(IEnumerable<string> arguments, PathRules rules) => arguments.Select(argument => Golden.Portable(argument, rules));
