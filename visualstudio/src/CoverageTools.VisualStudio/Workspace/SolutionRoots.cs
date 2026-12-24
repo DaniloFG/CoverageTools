@@ -62,13 +62,18 @@ internal sealed class SolutionRoots : IDisposable
         if (_solution is not { } solution) return new SolutionReading();
         // Where nothing is open it fails, and leaves both empty.
         solution.GetSolutionInfo(out var directory, out var file, out _);
-        return new SolutionReading
+        var reading = new SolutionReading
         {
             IsOpen = Is(solution, (int)__VSPROPID.VSPROPID_IsSolutionOpen),
             IsLoaded = Is(solution, (int)__VSPROPID4.VSPROPID_IsSolutionFullyLoaded),
             IsFolder = Is(solution, (int)__VSPROPID7.VSPROPID_IsInOpenFolderMode),
             Directory = directory,
             File = file,
+        };
+        // Only a solution has projects, and a failure to give them must not hide that it was closed.
+        if (!reading.IsOpen || reading.IsFolder) return reading;
+        return reading with
+        {
             Projects =
             [
                 .. Projects(solution, __VSENUMPROJFLAGS.EPF_LOADEDINSOLUTION, _ => ProjectState.Loaded),
