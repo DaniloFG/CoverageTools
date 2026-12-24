@@ -321,8 +321,8 @@ You only need the ones your solution uses.
 
 **Display and data**
 
-- **Coverage can go stale.** After you edit a file, the lines you did not touch
-  keep the colors of the last run until you run again.
+- **Coverage can go stale.** If you edit a file after a run, its lines keep the
+  colors of that run, the edited ones too, until you run again.
 - **Partial runs from the terminal count as full runs** and replace the
   project's data. Use the Solution Explorer for partial runs that add up.
 - **Nothing is saved.** Coverage starts empty every time you open a solution,
@@ -394,8 +394,7 @@ You only need the ones your solution uses.
   "Coverage Tools" and install it. The installation ends after you close Visual
   Studio. The extension is also on the
   [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=DaniloFG.coverage-tools-visual-studio).
-- **From a `.vsix` file:** download
-  `coverage-tools-visual-studio-<version>.vsix` from the
+- **From a `.vsix` file:** download `CoverageTools.VisualStudio.vsix` from the
   [GitHub Releases page](https://github.com/DaniloFG/CoverageTools/releases)
   (the releases named "Coverage Tools for Visual Studio"), close Visual Studio
   and double-click the file.

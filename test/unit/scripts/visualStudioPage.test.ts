@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -82,6 +82,11 @@ describe('the page of the Marketplace', () => {
     const mine = `${publication.publisher}.${publication.identity.internalName}`;
     expect([...items(page)].sort()).toEqual([`${visualStudioCode.publisher}.${visualStudioCode.name}`, mine].sort());
     expect([...items(read('README.md'))]).toEqual([mine]);
+  });
+
+  test('the file to download has the name that the build gives it', () => {
+    const [project] = readdirSync(path.join(ROOT, path.dirname(MANIFEST))).filter((name) => name.endsWith('.csproj'));
+    expect(matches(page, /`([^`]+\.vsix)`/g)).toEqual([project.replace(/\.csproj$/, '.vsix')]);
   });
 
   test('names each command as the menus and the keyboard options do', () => {

@@ -117,14 +117,16 @@ takes nothing from that folder.
 With the .NET 10 SDK (with the .NET 8 one, the tests of the engine run on .NET 8 only):
 
 ```sh
+npm ci                                                           # c8, which the .vsix has inside
 dotnet build visualstudio/CoverageTools.VisualStudio.sln         # everything compiles on Linux too
 node scripts/setup-samples.mjs                                   # once, for the tests that run samples/
 dotnet test visualstudio/tests/CoverageTools.Core.Tests          # any system
 dotnet test visualstudio/tests/CoverageTools.VisualStudio.Tests  # Windows; elsewhere it runs nothing
 ```
 
-Every push that touches `visualstudio/` runs `.github/workflows/visualstudio.yml`, which builds the
-`.vsix` and tests it in Visual Studio 2022 and 2026.
+Every pull request runs these tests on Linux and on Windows. One that touches `visualstudio/` also
+runs `.github/workflows/visualstudio.yml`, which builds the `.vsix` and tests it in Visual Studio 2022
+and 2026.
 
 **The engine exists twice**, here in TypeScript (`src/`) and there in C#, and both must do the same.
 A change to `src/` that changes a result comes with the golden files written again and with the same
@@ -132,30 +134,34 @@ change in C#, in the same pull request: see [the rule](visualstudio/tests/golden
 
 ### Build the `.vsix` locally
 
-On Windows, with `<version>` as `x.y.z`:
+On Windows:
 
 ```sh
-npm ci --omit=dev    # c8 and what it depends on, which go in the package ("npm ci" brings the rest back)
-node scripts/visualstudio-version.mjs set <version>
+npm ci
 dotnet build visualstudio/src/CoverageTools.VisualStudio -c Release
-node scripts/check-vsix.mjs visualstudio/src/CoverageTools.VisualStudio/bin/Release/net472/CoverageTools.VisualStudio.vsix <version>
+node scripts/check-vsix.mjs visualstudio/src/CoverageTools.VisualStudio/bin/Release/net472/CoverageTools.VisualStudio.vsix
 ```
 
-`set` writes the version in the manifest of the package and wherever else it is stated; do not commit
-it unless you are bumping the version. `check-vsix` prints everything that would go wrong with the
-package and what to do about it: its size (5 MB at most), a missing part of c8, license or icon, a
-wrong version or range of Visual Studio, and files that must not be there, such as symbols, tests or
-assemblies that Visual Studio already has. To install the file, close Visual Studio and double-click
-it.
+The build takes c8 and what it depends on from `node_modules/`, by `package-lock.json`, and stops when
+something is missing there. `check-vsix` prints everything that would go wrong with the package and
+what to do about it: its size (5 MB at most), a missing part of c8, license or icon, a wrong version or
+range of Visual Studio, and files that must not be there, such as symbols, tests or assemblies that
+Visual Studio already has. To install the file, close Visual Studio and double-click it.
+
+The version is the one in the manifest of the package. For another one, run
+`node scripts/visualstudio-version.mjs set <x.y.z>` before the build, and do not commit it unless you
+are bumping the version.
 
 ### Publish it
 
-`.github/workflows/publish-visualstudio.yml` tests the engine on Linux, builds, tests and checks the
-package on Windows, and publishes it to the Visual Studio Marketplace. It runs:
+`.github/workflows/publish-visualstudio.yml` tests the engine on Linux and on Windows, has
+`visualstudio.yml` build the `.vsix` and test it in Visual Studio 2022 and 2026, checks that file and
+publishes it to the Visual Studio Marketplace. A test that fails stops the publication. It runs:
 
 - **on every merge to `main` that touches what goes into the extension or on its page**: in
   `visualstudio/`, `src/`, `images/`, `Directory.Build.*`, `publishManifest.json`, `README.md` and
-  `CHANGELOG.md`; and `LICENSE` and `package-lock.json`, which has the version of the bundled c8;
+  `CHANGELOG.md`; `LICENSE`; and `package-lock.json` and `scripts/visualstudio-c8.mjs`, which say what
+  of c8 goes along;
 - **when a `for-visual-studio-v*` tag is pushed**, with the version of the tag. The name does not
   start with `v` because every `v*` tag publishes the VS Code extension;
 - **manually**, from *Actions → Publish Visual Studio extension → Run workflow*, with an optional
