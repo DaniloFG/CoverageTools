@@ -146,6 +146,49 @@ test('an unreadable report yields bad-report and keeps the previous data', async
   expect(seenTmpDirs.every(d => !existsSync(d))).toBe(true);
 });
 
+/** A run whose steps do nothing: the reports are there, `[path in the temp directory, text]`, and `output` is what it prints. */
+async function runWithReports(target: RunTarget, ...reports: ReadonlyArray<readonly [name: string, text: string]>): Promise<{ status: string; output: string[] }> {
+  planFor = ctx => {
+    for (const [name, text] of reports) {
+      mkdirSync(path.dirname(path.join(ctx.tmpDir, name)), { recursive: true });
+      writeFileSync(path.join(ctx.tmpDir, name), text);
+    }
+    return { steps: [{ command: NODE, args: ['-e', ''], cwd: root }], reportSearchDir: ctx.tmpDir, hint: '', unionReports: reports.length > 1 };
+  };
+  const output: string[] = [];
+  const { status } = await runProject(project, target, deps({ output: chunk => output.push(chunk) }), live());
+  return { status, output };
+}
+
+const ELSEWHERE = 'TN:\nSF:/ci/src/a.js\nDA:1,1\nend_of_record\nSF:/ci/src/b.js\nDA:1,0\nend_of_record\n';
+
+test.each<RunTarget>([full, { kind: 'partial', paths: ['/w'] }])('a $kind run whose report is about files that are not there keeps the earlier coverage and says so', async target => {
+  store.replace(project.key, [file(srcB, [[1, 1]])]);
+  const { status, output } = await runWithReports(target, ['lcov.info', ELSEWHERE]);
+  expect(status).toBe('ok');
+  expect(store.merged().map(e => e.path)).toEqual([srcB]);
+  expect(output.at(-1)).toBe(`Kept the earlier coverage: none of the 2 file(s) in ${path.join(seenTmpDirs[0], 'lcov.info')} could be found in the workspace (paths outside the workspace, or files that no longer exist).\n`);
+});
+
+test('of several reports, all are named when none of their files is there, and nothing is said when one is', async () => {
+  store.replace(project.key, [file(srcB, [[1, 1]])]);
+  const none = await runWithReports(full, ['1/lcov.info', ELSEWHERE], ['2/lcov.info', ELSEWHERE]);
+  expect(none.output.at(-1)).toMatch(/^Kept the earlier coverage: none of the 4 file\(s\) in .+lcov\.info, .+lcov\.info could be found in the workspace /);
+  expect(store.merged().map(e => e.path)).toEqual([srcB]);
+
+  const some = await runWithReports(full, ['1/lcov.info', ELSEWHERE], ['2/lcov.info', lcov(1)]);
+  expect(some.output.join('')).not.toContain('Kept');
+  expect(store.merged().map(e => e.path)).toEqual([srcA]);
+});
+
+test('a report without files is about no file: a full run leaves the project without coverage', async () => {
+  store.replace(project.key, [file(srcB, [[1, 1]])]);
+  const { status, output } = await runWithReports(full, ['lcov.info', 'TN:\n']);
+  expect(status).toBe('ok');
+  expect(output.join('')).not.toContain('Kept');
+  expect(store.merged()).toEqual([]);
+});
+
 test('the report is picked by format priority, ignoring coverage.py data, then by modification time', async () => {
   const istanbul = (count: number) => JSON.stringify({
     [srcA]: { path: srcA, statementMap: { 0: { start: { line: 1, column: 0 }, end: { line: 1, column: 4 } } }, fnMap: {}, branchMap: {}, s: { 0: count }, f: {}, b: {} },

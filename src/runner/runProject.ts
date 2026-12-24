@@ -8,6 +8,7 @@ import { FORMAT_PRIORITY, type ReportFormat } from '../parsers/types';
 import { relativeWithin } from '../paths';
 import type { Settings } from '../settings';
 import type { CoverageStore } from '../store';
+import { applyReport } from '../watcher/apply';
 import type { ParserClient } from '../worker/client';
 import { exec } from './exec';
 
@@ -45,9 +46,9 @@ const cancelled = (): RunOutcome => ({ status: 'cancelled' });
 
 /**
  * Runs one project's tests with coverage and loads the report into the store: replaced for a full
- * run, unioned for a partial one. Reports are written to a fresh temp directory outside the workspace,
- * which is always removed, and the watcher is told to ignore the project while it runs. Never rejects:
- * every failure is an outcome.
+ * run, unioned for a partial one, and left as it is when none of the files of the report is there. Reports
+ * are written to a fresh temp directory outside the workspace, which is always removed, and the watcher is
+ * told to ignore the project while it runs. Never rejects: every failure is an outcome.
  */
 export async function runProject(project: Project, target: RunTarget, deps: RunDeps, signal: AbortSignal): Promise<RunOutcome> {
   if (signal.aborted) return cancelled();
@@ -114,9 +115,11 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     const all = plan.unionReports === true;
     const reports = all ? candidates.filter(c => formatOf(c) === formatOf(candidates[0])) : candidates;
     const loaded: Array<Awaited<ReturnType<typeof deps.parser.parse>>> = [];
+    const loadedFrom: string[] = [];
     for (const report of reports) {
       try {
         loaded.push(await deps.parser.parse(report, roots));
+        loadedFrom.push(report);
         if (!all) break;
       } catch (e) {
         if (signal.aborted) return cancelled();
@@ -131,8 +134,15 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     let files = loaded[0].files;
     for (const more of loaded.slice(1)) files = await unionFileListsInSlices(files, more.files);
     if (signal.aborted) return cancelled();
-    if (target.kind === 'full') deps.store.replace(project.key, files);
-    else await deps.store.unionInSlices(project.key, files);
+    const dropped = loaded.reduce((sum, report) => sum + report.dropped, 0);
+    if (files.length === 0 && dropped > 0) {
+      // Stores nothing, whatever the target, and says why.
+      await applyReport(deps.store, project.key, { files, dropped }, loadedFrom.join(', '), line => deps.output(`${line}\n`));
+    } else if (target.kind === 'full') {
+      deps.store.replace(project.key, files);
+    } else {
+      await deps.store.unionInSlices(project.key, files);
+    }
     // One for each step at least; a step may write several.
     const expected = Math.max(plan.steps.length, reports.length);
     if (all && loaded.length < expected) {

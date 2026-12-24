@@ -8,7 +8,8 @@ namespace CoverageTools.Core.Tests.Runner;
 
 /// <summary>
 /// With an adapter, processes, reports and coverage made up here; only the folders are real. A report has a line for each source file: its name
-/// and how often each of its lines ran. One that begins with an exclamation mark cannot be read.
+/// and how often each of its lines ran. One that begins with an exclamation mark cannot be read, and one that is a question mark and a number is
+/// about so many files, none of which was found.
 /// </summary>
 public sealed class ProjectRunnerTests : IDisposable
 {
@@ -136,6 +137,47 @@ public sealed class ProjectRunnerTests : IDisposable
         Assert.Equal(new RunOutcome(RunStatus.BadReport, $"{Path.Combine(_temporaryFolders.Single(), "lcov.info")}: Truncated LCOV"), outcome);
         Assert.Equal(["suppress project:web", "plan", "step1", "release"], _events);
         AssertNothingIsLeft();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_report_about_files_that_are_not_there_changes_nothing_and_the_output_says_so(bool isFull)
+    {
+        PlanSteps(context => [Writes(context, "lcov.info", "?2")]);
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync(isFull ? RunTarget.Full : RunTarget.Partial(["/w"])));
+        Assert.Equal(["suppress project:web", "plan", "step1", "release"], _events);
+        Assert.Equal(
+            $"Kept the earlier coverage: none of the 2 file(s) in {Path.Combine(_temporaryFolders.Single(), "lcov.info")} could be found in the workspace "
+            + "(paths outside the workspace, or files that no longer exist).\n",
+            _output.Last());
+    }
+
+    [Fact]
+    public async Task Of_several_reports_all_are_named_when_none_of_their_files_is_there_and_nothing_is_said_when_one_is()
+    {
+        var second = "?2";
+        _plan = (context, _) => Task.FromResult(PlanOf(
+            context.TempDirectory, Writes(context, "1/lcov.info", "?2"), Writes(context, "2/lcov.info", second)) with { UnionReports = true });
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync());
+        Assert.Matches(
+            @"^Kept the earlier coverage: none of the 4 file\(s\) in .+lcov\.info, .+lcov\.info could be found in the workspace ", _output.Last());
+        Assert.DoesNotContain(_events, text => text.StartsWith("replace"));
+
+        _output.Clear();
+        second = "a.js 1";
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync());
+        Assert.DoesNotContain(_output, text => text.Contains("Kept"));
+        Assert.Contains("replace project:web: a.js 1", _events);
+    }
+
+    [Fact]
+    public async Task A_report_without_files_leaves_the_project_without_coverage()
+    {
+        PlanSteps(context => [Writes(context, "lcov.info", "?0")]);
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync());
+        Assert.Contains("replace project:web: ", _events);
+        Assert.DoesNotContain(_output, text => text.Contains("Kept"));
     }
 
     [Fact]
@@ -607,6 +649,7 @@ public sealed class ProjectRunnerTests : IDisposable
             before?.Invoke();
             var text = File.ReadAllText(reportPath);
             if (text.StartsWith('!')) throw new ReportParseException(text[1..]);
+            if (text.StartsWith('?')) return new ParsedReport([], "", int.Parse(text[1..]));
             return new ParsedReport(text.Split('\n').Select(FileOf).ToArray(), "", 0);
         }
 
