@@ -36,6 +36,9 @@ internal sealed class HandMadeWatcher : FileSystemWatcher
             case WatcherChangeTypes.Deleted:
                 OnDeleted(e);
                 break;
+            case WatcherChangeTypes.Renamed:
+                OnRenamed((RenamedEventArgs)e);
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(e), e.ChangeType, null);
         }

@@ -128,6 +128,22 @@ public sealed class ReportWatcherTests : IDisposable
     }
 
     [Fact]
+    public void A_failure_that_nobody_expects_in_a_search_is_logged_and_the_next_one_goes_well()
+    {
+        _onFind = _ => throw new InvalidOperationException("no luck");
+        _files.Write("one/moved/coverage/lcov.info", "", _clock.UtcNow);
+        _events.Raise(FileEventKind.Created, _files.At("one/moved"));
+        Advance(5000);
+        Assert.StartsWith("Unexpected error: System.InvalidOperationException: no luck", Assert.Single(_log));
+        Assert.Equal(0, _clock.Waiting);
+
+        _onFind = _ => { };
+        _events.Raise(FileEventKind.Created, _files.At("one/moved"));
+        Advance(5000);
+        Assert.Equal(["/w/one/moved/coverage/lcov.info"], Loaded);
+    }
+
+    [Fact]
     public void A_report_that_is_deleted_starts_nothing()
     {
         _events.Raise(FileEventKind.Deleted, _files.At("one/coverage/lcov.info"));

@@ -65,8 +65,8 @@ internal sealed class CoverageEngineSession
     {
         (_services, _roots, _user, _tell) = (services, roots, user, tell);
         _rules = services.MakeReader().Rules;
-        _untilRead = new Countdown(services.Clock);
-        _untilPublished = new Countdown(services.Clock);
+        _untilRead = new Countdown(services.Clock, tell.Log);
+        _untilPublished = new Countdown(services.Clock, tell.Log);
         _suppressions = new RunSuppressions(services.Clock);
         _store = new CoverageStore(tell.Log, _rules);
         _store.Changed += (_, _) => PublishOnceQuiet();

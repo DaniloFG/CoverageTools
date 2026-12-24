@@ -150,6 +150,30 @@ public sealed class FileEventsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_path_of_an_old_name_is_that_in_the_folder_that_is_watched_and_is_not_asked_of_the_event()
+    {
+        Watch(Outer);
+        // On .NET Framework the event looks at its path when it is asked for it, and that throws for one that is too long.
+        _made.Single().Tell(new RenamedEventArgs(WatcherChangeTypes.Renamed, _folder.At("elsewhere"), null, Path.Combine("src", "a.ts")));
+        await SettleAsync();
+        Assert.Equal(["Deleted w: src/a.ts"], Seen);
+    }
+
+    [Fact]
+    public async Task A_failure_that_nobody_expects_is_logged_and_the_other_folders_go_on_being_watched()
+    {
+        Watch(Outer, Inner);
+        _makeWatcher = _ => throw new InvalidOperationException("no luck");
+        _made.Last().Fail(new Win32Exception(59));
+        await Eventually.TrueAsync(() => !_log.IsEmpty);
+        Assert.StartsWith("Unexpected error: System.InvalidOperationException: no luck", Assert.Single(_log));
+
+        _made.First().Tell(FileEventKind.Changed, "src/a.ts");
+        await SettleAsync();
+        Assert.Equal(["Changed w: src/a.ts"], Seen);
+    }
+
+    [Fact]
     public async Task What_happens_to_real_files_is_told()
     {
         _hearsDisk = true;

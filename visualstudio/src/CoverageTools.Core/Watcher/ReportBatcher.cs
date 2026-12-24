@@ -29,6 +29,8 @@ public sealed record BatcherOptions
     /// <summary>Takes in a report of a group. One that throws counts as <see cref="IngestResult.Drop"/>.</summary>
     public required Func<string, string, CancellationToken, Task<IngestResult>> Ingest { get; init; }
 
+    public required Action<string> Log { get; init; }
+
     public required IClock Clock { get; init; }
 }
 
@@ -70,7 +72,7 @@ public sealed class ReportBatcher : IDisposable
             if (_disposed) return;
             if (!_groups.TryGetValue(key, out var group))
             {
-                group = new Group(key, _options.Clock);
+                group = new Group(key, _options);
                 _groups.Add(key, group);
             }
             group.Written[reportPath] = ++_pushes;
@@ -195,12 +197,12 @@ public sealed class ReportBatcher : IDisposable
         public bool IsSecond { get; init; }
     }
 
-    private sealed class Group(string key, IClock clock)
+    private sealed class Group(string key, BatcherOptions options)
     {
         public string Key => key;
 
         /// <summary>For the group to be quiet, or for the time of another attempt.</summary>
-        public Countdown Wait { get; } = new(clock);
+        public Countdown Wait { get; } = new(options.Clock, options.Log);
 
         /// <summary>The reports written since the group was last quiet, with the number of the last event of each.</summary>
         public Dictionary<string, long> Written { get; } = new(StringComparer.Ordinal);

@@ -97,7 +97,7 @@ public sealed class ReportWatcher : IDisposable
         _lastEvents = new ConcurrentDictionary<string, DateTime>(_rules.Comparer);
         _created = new Dictionary<string, (int, FileEvent)>(_rules.Comparer);
         _lost = new Dictionary<string, DateTime>(_rules.Comparer);
-        _untilSearch = new Countdown(services.Clock);
+        _untilSearch = new Countdown(services.Clock, services.Log);
         _batcher = new ReportBatcher(new BatcherOptions
         {
             Debounce = Quiet,
@@ -106,6 +106,7 @@ public sealed class ReportWatcher : IDisposable
             IngestsMany = group => group.StartsWith(Unowned, StringComparison.Ordinal),
             IsSuppressed = IsSuppressed,
             Ingest = (_, reportPath, _) => Task.FromResult(Ingest(reportPath)),
+            Log = services.Log,
             Clock = services.Clock,
         });
         services.Events.Raised += OnEvent;
