@@ -140,6 +140,87 @@ export const FACTS: ReadonlyArray<{ name: string; files: Files }> = [
   underMtp('the test SDK, a library', properties('<OutputType>Library</OutputType>') + packages(TEST_SDK)),
 ];
 
+const TESTED = '[Fact] public void T() { }';
+/** `A`, whose test has this code in it, and `B` after it. */
+const inTest = (code: string): string => `class A { [Fact] public void T() { ${code} } }\nclass B { ${TESTED} }`;
+
+/** One rule of the reading of C# each, with the test classes that are there: the unit tests hold the reader to them. */
+export const READING: ReadonlyArray<{ name: string; source: string; classes: readonly string[] }> = [
+  { name: 'a text in a hole', source: inTest('var s = $"{(on ? "{" : "a")}";'), classes: ['A', 'B'] },
+  { name: 'a verbatim text in the hole of a verbatim one', source: inTest('var s = $@"{F(@"{""")}";'), classes: ['A', 'B'] },
+  { name: 'a raw text in the hole of a raw one', source: inTest('var s = $"""{F("""{""")}""";'), classes: ['A', 'B'] },
+  { name: 'a raw text in a hole of two braces', source: inTest('var s = $$"""{ {{F("""}} {""")}} """;'), classes: ['A', 'B'] },
+  { name: 'fewer braces than dollars open no hole', source: inTest('var s = $$$$"""{{{ " {{{{F("""{""")}}}} """;'), classes: ['A', 'B'] },
+  { name: 'two braces open no hole, a third one does', source: inTest('var s = $"{{ "; var t = $"{{{F("{")}}}";'), classes: ['A', 'B'] },
+  { name: 'texts in the holes of texts in holes', source: inTest('var s = $"{F($"{F("{")}")}";'), classes: ['A', 'B'] },
+  { name: 'more braces than dollars: the last ones open a hole', source: inTest('var s = $$"""{{{F("""{""")}}}""";'), classes: ['A', 'B'] },
+  { name: 'a character in a hole', source: inTest(`var s = $"{(c == '"' ? 1 : 2)}";`), classes: ['A', 'B'] },
+  { name: 'comments and a line end in a hole', source: inTest('var s = $"{x /* " { */ + // " {\n 1}";'), classes: ['A', 'B'] },
+  { name: 'brackets in a hole', source: inTest('var s = $"{F(new { X = "a" }, "{")}";'), classes: ['A', 'B'] },
+  { name: 'a format in a hole', source: inTest('var s = $"{d:HH\\"h\\"mm}";'), classes: ['A', 'B'] },
+  { name: 'every line end of C#', source: ['\n', '\r', '\u0085', '\u2028', '\u2029', ''].map((end, i) => `class A${i} { ${TESTED} } // {${end}`).join(''), classes: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'] },
+  { name: 'every kind of character in a name', source: `class A\u2163\u0663\u0301\u0903\u203f { ${TESTED} }`, classes: ['A\u2163\u0663\u0301\u0903\u203f'] },
+  { name: 'an escape that cannot be in a name', source: `class A\\u007cB { ${TESTED} }`, classes: ['A'] },
+  { name: 'escapes, an at sign and an invisible character in names', source: `namespace N.\\u0041 { class Tes\\U00000074s { ${TESTED} } class @where { ${TESTED} } class C\u00adD { ${TESTED} class wh\\u0065re { ${TESTED} } } }`, classes: ['N.A.Tests', 'N.A.where', 'N.A.CD', 'N.A.CD+where'] },
+  { name: 'blanks that are not ASCII', source: `class\u00a0A\u3000{\u2002\ufeff${TESTED} }`, classes: ['A'] },
+  { name: 'a region whose name looks like code', source: `namespace N {\n  #region } /* "\nclass A { ${TESTED} }\n# endregion\n}`, classes: ['N.A'] },
+  { name: 'a comment that begins with a slash', source: `/*/ class Not { ${TESTED} } */ class A { ${TESTED} }`, classes: ['A'] },
+  { name: 'text that is never compiled', source: `#if false // for now\nIt's } not """ code /*\n#if X\n#else\n#endif\nclass Not { ${TESTED}\n#endif\nclass A { ${TESTED} }`, classes: ['A'] },
+  { name: 'code beside text that is never compiled', source: `#if false\n/*\n#else\nclass A { ${TESTED} }\n#endif\n#if X\nclass B { ${TESTED} }\n#elif (false)\n/*\n#endif\nclass C { ${TESTED} }`, classes: ['A', 'B', 'C'] },
+  { name: 'blanks around the mark of a directive', source: `  # if false\nclass Not { ${TESTED}\n    #if X\n    #  else\n    # endif\n  #\tendif\nclass A { ${TESTED} }`, classes: ['A'] },
+  { name: 'text that is never compiled, before another condition', source: `#if false\n"""\n#elif X\nclass A { ${TESTED} }\n#endif`, classes: ['A'] },
+  { name: 'a condition that only begins with false', source: `#if false || X\nclass A { ${TESTED} }\n#endif`, classes: ['A'] },
+  { name: 'a class that every branch opens', source: `#if X\nclass A : One {\n#elif Y\nclass A : Two {\n#else\nclass A {\n#endif\n${TESTED} }\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
+  { name: 'a class that each of two branches opens', source: `#if X\nclass A : One {\n#elif Y\nclass A : Two {\n#endif\n${TESTED} }\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
+  { name: 'branches in a branch', source: `#if X\nclass A : One {\n#if Y\nvoid M() { }\n#endif\n#else\nclass A {\n#endif\n${TESTED} }\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
+  { name: 'a namespace under each of two conditions: the last one counts', source: `#if X\nnamespace N.X;\n#endif\n#if !X\nnamespace N.Y;\n#endif\nclass A { ${TESTED} }`, classes: ['N.Y.A'] },
+  { name: 'a class that every branch closes', source: `namespace N {\nclass A {\n#if X\n${TESTED} }\n#else\n}\n#endif\nclass B { ${TESTED} }\n}`, classes: ['N.A', 'N.B'] },
+  { name: 'a class that every branch names: the last one counts', source: `#if X\nclass A<T>\n#elif Y\nabstract class B\n#else\nclass C\n#endif\n{ ${TESTED} }`, classes: ['C'] },
+  { name: 'an attribute that every branch ends', source: `class A {\n[Fact\n#if X\n(Skip = "x")]\n#else\n]\n#endif\npublic void T() { } }`, classes: ['A'] },
+  { name: 'branches of no condition', source: `#else\nclass A { ${TESTED} }\n#endif\n#elif X\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
+  { name: 'braces and semicolons in the header of a class', source: `class A(int x) : Base(new[] { x }, () => { F(); }) { ${TESTED} }\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
+  { name: 'a bracket closed after a word that can begin a declaration', source: `class A { void M() { F(record as B); } ${TESTED} }\nclass C { ${TESTED} }`, classes: ['A', 'C'] },
+  { name: 'a class with two constraints', source: `class A<T, U> where T : class where U : struct { ${TESTED} }\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
+  {
+    name: 'words that declare no class that inherits tests',
+    source: `class A
+{
+    void M<T, U>() where T : class where U : XTests { var record = on ? new Other() : new XTests(); }
+    bool N => record.On ? new Other() : new XTests();
+    void O() { F(record as Other); using var x = a < b ? c : new XTests { }; }
+    string P => @class A : XTests;
+}
+class BTests : X { }`,
+    classes: ['BTests'],
+  },
+  { name: 'another name for a test attribute', source: 'using Caso = Xunit.FactAttribute;\nusing Outro = System.ObsoleteAttribute;\nclass A { [Caso] void T() { } }\nclass B { [Outro] void T() { } }', classes: ['A'] },
+  { name: 'classes named like test classes, with a base class', source: 'class ATest : X { } class BTests : X { } class CSpec : X { } class DSpecs : X { } class Contest : X { } class TestsOf : X { } class Tests { }', classes: ['ATest', 'BTests', 'CSpec', 'DSpecs'] },
+  { name: 'base classes named like test classes', source: 'class A : XTest { } class B : XTests { } class C : XSpec { } class D : XSpecs { } class E : TestsBase { } class F : XSpecBase { } class G : Contest { } class H : Base { } class I : TestsOf { }', classes: ['A', 'B', 'C', 'D', 'E', 'F'] },
+  {
+    name: 'the ways to write a base class',
+    source: 'namespace N; class A : M.XTests<int, Other> { } class B : global::M.XTests { } class C(int x) : XTests(x), IOther { } class D<T> : XTests<T> where T : Other { } record E : XTests; class F() : XTests; record class G : @XTests { } class H : Outer<int>.XTests { }',
+    classes: ['N.A', 'N.B', 'N.C', 'N.D', 'N.E', 'N.F', 'N.G', 'N.H'],
+  },
+  { name: 'a lambda between the base class and an interface', source: 'class A() : XTests(x => x.Y), IDisposable { }', classes: ['A'] },
+  { name: 'test classes that are not the base class', source: 'class A : Other<XTests> { } class B : Other(new XTests()) { } class C : Other, XTests { } class D<T> where T : XTests { } class E<T> : Other where T : XTests { } class F(XTests x) { }', classes: [] },
+  { name: 'an interface is not a base class', source: 'class ATests : IDisposable { } class B : IStorageTests { } class CTests : I\u00c1rvore { } class D : IOTests { } class E : IntegrationTests { }', classes: ['D', 'E'] },
+  { name: 'only classes inherit tests, and not the abstract and the static ones', source: 'public abstract class ATests : XTests { } static class BTests : XTests { } struct CTests : X { } record struct DTests : X { } interface ETests : X { }', classes: [] },
+  { name: 'nested classes that inherit tests', source: 'class Outer { abstract class ATests : XTests { } class BTests : XTests { } }', classes: ['Outer+BTests'] },
+  { name: 'an abstract class leaves its tests to the classes that derive from it', source: `abstract class XTests { ${TESTED} public abstract int X { get; } }\nclass A : XTests { }`, classes: ['A'] },
+  { name: 'only an abstract class', source: `public abstract class XTests { ${TESTED} }\nclass Helper { }`, classes: [] },
+  { name: 'a class that is abstract in one of its parts', source: `partial class A { ${TESTED} }\nabstract partial class A { }\nclass B { ${TESTED} }`, classes: ['B'] },
+  { name: 'a generic abstract class, and a class of the same name', source: `abstract class XTests<T> { ${TESTED} }\nclass XTests : XTests<int> { }`, classes: ['XTests'] },
+  { name: 'an abstract class with fewer type parameters', source: `abstract class XTests<T> { ${TESTED} }\nclass XTests<T, U> : XTests<T> { }`, classes: ['XTests'] },
+  { name: 'an abstract member does not make the next class abstract', source: `abstract class X { public abstract void M(); class A { ${TESTED} } }`, classes: ['X+A'] },
+  { name: 'a static class runs its own tests', source: `static class A { ${TESTED} }`, classes: ['A'] },
+  { name: 'a class and a generic one of the same name', source: `class A { ${TESTED} }\nclass A<T> { ${TESTED} }`, classes: ['A'] },
+  { name: 'a generic class and another one of the same name', source: `class A<T> { ${TESTED} }\nclass A { ${TESTED} }`, classes: ['A'] },
+  { name: 'a generic class in a generic class', source: `class A<T> { class B<U> { ${TESTED} } }`, classes: ['A+B'] },
+  { name: 'only one part of a class has what makes it a test class', source: `partial class A { ${TESTED} }\npartial class A { }\npartial class BTests : X { }\npartial class BTests { }\nabstract partial class C { ${TESTED} }\npartial class C { }`, classes: ['A', 'BTests'] },
+  { name: 'an attribute in a method is one of its class', source: 'class A { void M() { [LongTest] void F() { } } }\nclass B { }', classes: ['A'] },
+  { name: 'an attribute in no class, and a variable that is disposed of', source: '[assembly: LongTest]\nclass A { void M() { using var x = new X { }; } }', classes: ['A'] },
+];
+
 export const SOURCES: ReadonlyArray<{ name: string; source: string }> = [
   { name: 'a file-scoped namespace', source: 'namespace A.B;\npublic class CalcTests { [Fact] public void T() {} }' },
   {
@@ -319,6 +400,7 @@ public class Plain { [Test] public void T5() {} class Open<T> { [Test] public vo
   { name: 'Windows line ends and directives', source: 'namespace N;\r\n#region [Fact] }\r\n#if DEBUG\r\nclass A\r\n{\r\n#endif\r\n  [Fact]\r\n#pragma warning disable\r\n  void T() { }\r\n}\r\n#endregion\r\n' },
   { name: 'too many closing braces', source: 'namespace N { class A { [Fact] void T() { } } } } } class B { [Fact] void T() { } }' },
   { name: 'nothing', source: '' },
+  ...READING,
 ];
 
 const inClass = (attribute: string): string => `public class C { ${attribute} public void T() {} }`;
@@ -330,9 +412,12 @@ export const ATTRIBUTES: readonly string[] = [
     '[Category("x"), Test]', '[ Test ]', '[Test, Category("x")]', '[Obsolete][Test]', '[Obsolete] /* c */ [Test]', '[method: Test]', '[method: Obsolete, Test]', '[TestCase(new[] { 1, 2 }, "a]b")]', '[InlineData("x"), Theory]',
     '[Category("x"),\n   Test]', '\n#if DEBUG\n  [Test]\n#endif\n ', '[Fact(Skip = "no")]', '[Fact<int>]',
     '[fact]', '[Facts]', '[TestFixture]', '[TestClass]', '[Testing]', '[InlineData("x, Test")]', '[InlineData(1, Test)]', '[Test.Other]', '[Obsolete("[Test]")]', '[MyFact]', '[My_Test]', '[Test1]', '[\u00c9Test]', '[return: NotNull]', '[]',
+    '[SkippableFact]', '[StaFactAttribute]', '[Wpf.WpfTheory]', '[RetryFact(3)]', '[STATestMethod]', '[TestCase<int>(1)]', '[TestCase<(int, List<string>)>(1), Other]', '[X::Fact]', '[@Fact]', '[F\\u0061ct]', '[Other(1 < 2), Fact]', '[Other<int[]>, Fact]',
+    '[Latest]', '[Contest]', '[Protest(1)]', '[Artifact]', '[Other<Fact>]', '[Other(typeof(Fact))]', '[Attribute]', '[FactAttributes]',
   ].map(inClass),
   '// [Fact]\npublic class C {}', '/* [Test] */ class C {}', 'class C { string s = "[Fact]"; }', 'class C { string s = @"\n[Fact]"; }', 'class C { string s = @""""; [Fact] void T() { } }', '[Testing] class C {}', '[Fact] class C {}', '#region [Fact]\n',
-  'class C { void T() { var a = new[] { x, Test, y }; } }', 'class C { void T() { M(a, Test); } }', 'class C { void T() { var v = grid[x, Test]; } }', 'class C { void T() { var t = (x, Test); } }',
+  'class C { void T() { var a = new[] { x, Test, y }; } }', 'class C { void T() { M(a, Test); } }', 'class C { void T() { var v = grid[x, Test]; } }', 'class C { void T() { grid[Test] = 1; } }',
+  'class C { object o = new Dictionary<Kind, string> { [Kind.Other] = "a", [Kind.UnitTest] = "b" }; }', 'class C { void T() { var t = (x, Test); } }',
   'class C { int[] a = [Test]; }', 'class C { void M([Test] int x) { } }', 'class C { void T() { var f = [Fact] () => 1; } }', 'class C { void T() { M([Fact]); } }', '',
 ];
 
@@ -354,10 +439,16 @@ export const TREE: { projectDir: string; files: Files; asked: readonly string[] 
     'tests/Calc.Tests/obj/OldTests.cs': TEST('OldObj'),
     'tests/Calc.Tests/bin.cs': TEST('Bin'),
     'tests/Calc.Tests.Other/OtherTests.cs': TEST('OtherTests'),
+    'tests/Calc.Tests/Contracts/StorageContract.cs': 'namespace N;\npublic abstract class StorageContract { [Fact] public void Reads() { } }\n',
+    'tests/Calc.Tests/Contracts/SqlStorageTests.cs': 'namespace N;\npublic class SqlStorageTests : StorageContract { }\n',
+    'tests/Calc.Tests/Contracts/SqlStorage.cs': 'namespace N;\npublic class SqlStorage : Storage { }\n',
+    'tests/Calc.Tests/Generic/ListTests.cs': TEST('ListTests'),
+    'tests/Calc.Tests/Generic/ListTestsOfT.cs': TEST('ListTests<T>'),
   },
   asked: [
     'tests/Calc.Tests/AddTests.cs', 'tests/Calc.Tests/Upper.CS', 'tests/Calc.Tests/Helper.cs', 'tests/Calc.Tests/Notes.txt', 'tests/Calc.Tests/Deep/SubTests.cs', 'tests/Calc.Tests/bin/Debug/OldTests.cs',
     'tests/Calc.Tests/Deep/OBJ/OldTests.cs', 'tests/Calc.Tests/obj/OldTests.cs', 'tests/Calc.Tests/bin.cs', 'tests/Calc.Tests.Other/OtherTests.cs', 'tests/Calc.Tests/Gone.cs', 'tests/Calc.Tests', 'tests/Calc.Tests/Deep',
+    'tests/Calc.Tests/Contracts/StorageContract.cs', 'tests/Calc.Tests/Contracts/SqlStorageTests.cs', 'tests/Calc.Tests/Contracts/SqlStorage.cs',
   ],
 };
 
@@ -369,6 +460,10 @@ export const SELECTIONS: ReadonlyArray<{ name: string; paths: readonly string[];
   { name: 'a file and the directory that holds it, in the order given', paths: ['tests/Calc.Tests/Deep/SubTests.cs', 'tests/Calc.Tests/Deep', 'tests/Calc.Tests/AddTests.cs'], exclude: [] },
   { name: 'a file without tests and one that is gone', paths: ['tests/Calc.Tests/Helper.cs', 'tests/Calc.Tests/Gone.cs'], exclude: [] },
   { name: 'nothing', paths: [], exclude: [] },
+  { name: 'a class and a generic one of the same name, each in a file', paths: ['tests/Calc.Tests/Generic/ListTests.cs', 'tests/Calc.Tests/Generic/ListTestsOfT.cs'], exclude: [] },
+  { name: 'an abstract class: its tests run with the classes that derive from it', paths: ['tests/Calc.Tests/Contracts/StorageContract.cs'], exclude: [] },
+  { name: 'a class that inherits its tests', paths: ['tests/Calc.Tests/Contracts/SqlStorageTests.cs'], exclude: [] },
+  { name: 'the directory of an abstract class and of one that derives from it', paths: ['tests/Calc.Tests/Contracts'], exclude: [] },
 ];
 
 const CSHARP = '{9A19103F-16F7-4668-BE54-9A1E7A4F7556}';
