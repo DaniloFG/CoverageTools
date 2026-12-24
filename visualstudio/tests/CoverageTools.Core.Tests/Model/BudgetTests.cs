@@ -41,6 +41,31 @@ public class BudgetTests
         Assert.Equal(new CoverageCount(5_000 * 160, 5_000 * 200), store.Snapshot().Summary.Statements);
     }
 
+    /// <summary>Three times what each may take, which is 100 ms: the machines that run the tests are slow and busy.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100)]
+    public void The_window_shows_ten_thousand_files_at_once(int openFolders)
+    {
+        const int Count = 10_000;
+        const int Limit = 300;
+        var files = Files.Many(Count, 5)
+            .Select(file => new CoveredFile([Files.Of(PathRules.Windows.Normalize("C:" + file.Path), Files.LinesOf(file))]))
+            .ToArray();
+        var folders = openFolders == 1
+            ? [new NamedFolder("w", @"C:\w")]
+            : Enumerable.Range(0, openFolders).Select(i => new NamedFolder($"Module{i}", $@"C:\w\src\Company.Product.Module{i:D3}")).ToArray();
+        var tree = CoverageTree.Empty;
+        IReadOnlyList<CoverageRow> rows = [];
+
+        Assert.InRange(MedianOf(() => { }, () => tree = CoverageTree.Build(files, folders, PathRules.Windows)), 0, Limit);
+        Assert.Equal(Count, tree.FileCount);
+        Assert.InRange(MedianOf(() => { }, () => tree.OrderBy(TreeOrder.Percent, descending: true, DisplayedPercent.Statement)), 0, Limit);
+        Assert.InRange(MedianOf(() => { }, () => tree.Filter("module features file0")), 0, Limit);
+        Assert.InRange(MedianOf(() => { }, () => rows = tree.Rows(_ => true)), 0, Limit);
+        Assert.Equal(Count + (openFolders == 1 ? 101 : 100), rows.Count);
+    }
+
     /// <summary>The median time of several runs in milliseconds, after one that does not count.</summary>
     private static double MedianOf(Action prepare, Action run)
     {

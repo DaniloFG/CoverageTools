@@ -37,7 +37,8 @@ public class SettingsTests
         Assert.Equal(11, Settings.Default.Exclude.Count);
         IReadOnlyList<string>[] lists =
         [
-            Settings.Default.WatchGlobs, Settings.Default.Exclude, Settings.Default.DotnetExtraArgs, Settings.Default.NodeExtraArgs, Settings.Default.PythonExtraArgs,
+            Settings.Default.WatchGlobs, Settings.Default.Exclude, Settings.Default.DotnetExtraArgs, Settings.Default.NodeExtraArgs,
+            Settings.Default.PythonExtraArgs,
         ];
         Assert.All(lists, list => Assert.True(list is not IList<string> { IsReadOnly: false } and not string[] { Length: > 0 }));
     }
