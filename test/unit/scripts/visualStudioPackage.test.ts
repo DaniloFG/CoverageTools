@@ -97,9 +97,10 @@ describe('the package that the project makes', () => {
 
 test('the version is said once, in the manifest, and the assembly has the same', () => {
   const [, version] = /<Version>(.*)<\/Version>/.exec(project) ?? [];
-  expect(version).toContain("ReadAllText('$(MSBuildProjectDirectory)/source.extension.vsixmanifest')");
+  const match = /^\$\(\[System\.Text\.RegularExpressions\.Regex\]::Match\((.+), '([^']+)'\)\.Groups\[1\]\.Value\)$/;
+  const [, file, pattern = ''] = match.exec(version) ?? [];
+  expect(file).toBe("$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/source.extension.vsixmanifest'))");
   // The expression is .NET's, and JavaScript reads this one the same way.
-  const [, pattern] = /, '([^']+)'\)\.Groups\[1\]\.Value/.exec(version) ?? [];
   const xml = pattern.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"');
   expect(new RegExp(xml).exec(source)?.[1]).toBe(manifest.version);
 });
