@@ -14,7 +14,7 @@ internal sealed class TotalLine : Panel
     private const double BarMax = 200;
 
     private readonly TextBlock _label = Text(FontWeights.SemiBold);
-    private readonly PercentBar _bar = new();
+    private readonly PercentBar _bar = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _lines = Text(FontWeights.Normal);
     private readonly TextBlock _branches = Text(FontWeights.Normal);
     private readonly UIElement[] _parts;

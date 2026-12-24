@@ -36,6 +36,9 @@ public sealed class CoverageToolWindow : ToolWindowPane
         Content = _control = new CoverageControl(_viewModel);
     }
 
+    /// <summary>What it shows.</summary>
+    internal CoverageViewModel ViewModel => _viewModel;
+
     /// <summary>Esc is a command of Visual Studio, which goes back to the editor: what clears the filter has to come before it.</summary>
     protected override bool PreProcessMessage(ref Message m) =>
         m.Msg == KeyDown && m.WParam == (IntPtr)Escape && _control.ClearFilter() || base.PreProcessMessage(ref m);
