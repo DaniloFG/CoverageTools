@@ -1769,12 +1769,18 @@
     },
     {
       "name": "escapes, an at sign and an invisible character in names",
-      "source": "namespace N.\\u0041 { class Tes\\U00000074s { [Fact] public void T() { } } class @where { [Fact] public void T() { } } class C\u00adD { [Fact] public void T() { } } }",
+      "source": "namespace N.\\u0041 { class Tes\\U00000074s { [Fact] public void T() { } } class @where { [Fact] public void T() { } } class C\u00adD { [Fact] public void T() { } class wh\\u0065re { [Fact] public void T() { } } } }",
       "expected": [
         { "name": "N.A.Tests", "generic": false },
         { "name": "N.A.where", "generic": false },
-        { "name": "N.A.CD", "generic": false }
+        { "name": "N.A.CD", "generic": false },
+        { "name": "N.A.CD+where", "generic": false }
       ]
+    },
+    {
+      "name": "blanks that are not ASCII",
+      "source": "class\u00a0A　{ \ufeff[Fact] public void T() { } }",
+      "expected": [{ "name": "A", "generic": false }]
     },
     {
       "name": "a region whose name looks like code",
@@ -1843,6 +1849,11 @@
       "expected": [{ "name": "N.A", "generic": false }, { "name": "N.B", "generic": false }]
     },
     {
+      "name": "a class that every branch names: the last one counts",
+      "source": ["#if X", "class A<T>", "#elif Y", "abstract class B", "#else", "class C", "#endif", "{ [Fact] public void T() { } }"],
+      "expected": [{ "name": "C", "generic": false }]
+    },
+    {
       "name": "an attribute that every branch ends",
       "source": ["class A {", "[Fact", "#if X", "(Skip = \"x\")]", "#else", "]", "#endif", "public void T() { } }"],
       "expected": [{ "name": "A", "generic": false }]
@@ -1864,6 +1875,20 @@
       "name": "a class with two constraints",
       "source": ["class A<T, U> where T : class where U : struct { [Fact] public void T() { } }", "class B { [Fact] public void T() { } }"],
       "expected": [{ "name": "A", "generic": true }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "words that declare no class that inherits tests",
+      "source": [
+        "class A",
+        "{",
+        "    void M<T, U>() where T : class where U : XTests { var record = on ? new Other() : new XTests(); }",
+        "    bool N => record.On ? new Other() : new XTests();",
+        "    void O() { F(record as Other); using var x = a < b ? c : new XTests { }; }",
+        "    string P => @class A : XTests;",
+        "}",
+        "class BTests : X { }"
+      ],
+      "expected": [{ "name": "BTests", "generic": false }]
     },
     {
       "name": "another name for a test attribute",

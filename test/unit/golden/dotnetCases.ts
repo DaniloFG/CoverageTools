@@ -158,16 +158,30 @@ export const READING: ReadonlyArray<{ name: string; source: string; classes: rea
   { name: 'brackets in a hole', source: inTest('var s = $"{F(new { X = "a" }, "{")}";'), classes: ['A', 'B'] },
   { name: 'a format in a hole', source: inTest('var s = $"{d:HH\\"h\\"mm}";'), classes: ['A', 'B'] },
   { name: 'every line end of C#', source: ['class A', 'class B', 'class C', 'class D', 'class E'].map((c, i) => `${c} { ${TESTED} } // {${'\n\r\u0085\u2028\u2029'[i]}`).join(''), classes: ['A', 'B', 'C', 'D', 'E'] },
-  { name: 'escapes, an at sign and an invisible character in names', source: `namespace N.\\u0041 { class Tes\\U00000074s { ${TESTED} } class @where { ${TESTED} } class C\u00adD { ${TESTED} } }`, classes: ['N.A.Tests', 'N.A.where', 'N.A.CD'] },
+  { name: 'escapes, an at sign and an invisible character in names', source: `namespace N.\\u0041 { class Tes\\U00000074s { ${TESTED} } class @where { ${TESTED} } class C\u00adD { ${TESTED} class wh\\u0065re { ${TESTED} } } }`, classes: ['N.A.Tests', 'N.A.where', 'N.A.CD', 'N.A.CD+where'] },
+  { name: 'blanks that are not ASCII', source: `class\u00a0A\u3000{\u2002\ufeff${TESTED} }`, classes: ['A'] },
   { name: 'a region whose name looks like code', source: `namespace N {\n  #region } /* "\nclass A { ${TESTED} }\n# endregion\n}`, classes: ['N.A'] },
   { name: 'text that is never compiled', source: `#if false // for now\nIt's } not """ code /*\n#if X\n#else\n#endif\nclass Not { ${TESTED}\n#endif\nclass A { ${TESTED} }`, classes: ['A'] },
   { name: 'code beside text that is never compiled', source: `#if false\n/*\n#else\nclass A { ${TESTED} }\n#endif\n#if X\nclass B { ${TESTED} }\n#elif (false)\n/*\n#endif\nclass C { ${TESTED} }`, classes: ['A', 'B', 'C'] },
   { name: 'a class that every branch opens', source: `#if X\nclass A : One {\n#elif Y\nclass A : Two {\n#else\nclass A {\n#endif\n${TESTED} }\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
   { name: 'a class that every branch closes', source: `namespace N {\nclass A {\n#if X\n${TESTED} }\n#else\n}\n#endif\nclass B { ${TESTED} }\n}`, classes: ['N.A', 'N.B'] },
+  { name: 'a class that every branch names: the last one counts', source: `#if X\nclass A<T>\n#elif Y\nabstract class B\n#else\nclass C\n#endif\n{ ${TESTED} }`, classes: ['C'] },
   { name: 'an attribute that every branch ends', source: `class A {\n[Fact\n#if X\n(Skip = "x")]\n#else\n]\n#endif\npublic void T() { } }`, classes: ['A'] },
   { name: 'branches of no condition', source: `#else\nclass A { ${TESTED} }\n#endif\n#elif X\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
   { name: 'braces and semicolons in the header of a class', source: `class A(int x) : Base(new[] { x }, () => { F(); }) { ${TESTED} }\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
   { name: 'a class with two constraints', source: `class A<T, U> where T : class where U : struct { ${TESTED} }\nclass B { ${TESTED} }`, classes: ['A', 'B'] },
+  {
+    name: 'words that declare no class that inherits tests',
+    source: `class A
+{
+    void M<T, U>() where T : class where U : XTests { var record = on ? new Other() : new XTests(); }
+    bool N => record.On ? new Other() : new XTests();
+    void O() { F(record as Other); using var x = a < b ? c : new XTests { }; }
+    string P => @class A : XTests;
+}
+class BTests : X { }`,
+    classes: ['BTests'],
+  },
   { name: 'another name for a test attribute', source: 'using Caso = Xunit.FactAttribute;\nusing Outro = System.ObsoleteAttribute;\nclass A { [Caso] void T() { } }\nclass B { [Outro] void T() { } }', classes: ['A'] },
   { name: 'classes named like test classes, with a base class', source: 'class ATest : X { } class BTests : X { } class CSpec : X { } class DSpecs : X { } class Contest : X { } class TestsOf : X { } class Tests { }', classes: ['ATest', 'BTests', 'CSpec', 'DSpecs'] },
   { name: 'base classes named like test classes', source: 'class A : XTest { } class B : XTests { } class C : XSpec { } class D : XSpecs { } class E : TestsBase { } class F : XSpecBase { } class G : Contest { } class H : Base { } class I : TestsOf { }', classes: ['A', 'B', 'C', 'D', 'E', 'F'] },

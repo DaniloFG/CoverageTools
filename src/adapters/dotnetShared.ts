@@ -253,7 +253,7 @@ interface StringLiteral {
   /** It has no escapes, and two quotes in it are one. */
   verbatim: boolean;
   quotes: number;
-  /** How many braces open and close a hole in it; 0 when it has no holes. */
+  /** How many braces open a hole in it; 0 when it has no holes. */
   braces: number;
 }
 
@@ -266,8 +266,6 @@ const CLOSING = ')]}';
  */
 class CSharpTokens {
   private at = 0;
-  /** No token was read on this line: only there does a `#` begin a directive. */
-  private lineStart = true;
   /** The strings whose hole is being read, the innermost last, and the brackets that are open in each hole. */
   private readonly holes: Array<{ literal: StringLiteral; brackets: number }> = [];
 
@@ -333,12 +331,12 @@ class CSharpTokens {
     }
   }
 
-  /** Passes over a character of the code in a hole; over the braces that close the hole, with the text after them. */
+  /** Passes over a character of the code in a hole; when it closes the hole, over the text after it too. */
   private passInHole(c: string): void {
     const hole = this.holes[this.holes.length - 1];
     if (hole.brackets === 0 && c === '}') {
       this.holes.pop();
-      this.at += Math.min(hole.literal.braces, runLength(this.source, this.at));
+      this.at++; // the other braces of a raw string are like text
       this.passText(hole.literal);
     } else if (hole.brackets === 0 && c === ':') {
       this.passTo('}', this.at, 0); // a format is text, not code
@@ -350,13 +348,10 @@ class CSharpTokens {
   }
 
   private token(c: string): Token | undefined {
-    if (c === '#' && this.lineStart) return this.directive();
+    if (c === '#') return this.directive();
     if (nameCharacterLength(this.source, this.at) > 0) return this.word();
     this.at++;
-    if (isLineEnd(c)) this.lineStart = true;
-    if (c <= ' ' || c > '~') return undefined; // a blank, or nothing that C# knows
-    this.lineStart = false;
-    return { kind: 'mark', text: c, plain: true };
+    return c > ' ' && c <= '~' ? { kind: 'mark', text: c, plain: true } : undefined; // else a blank, of which there are more than in ASCII
   }
 
   private directive(): Token {
@@ -376,9 +371,7 @@ class CSharpTokens {
     }
     const written = this.source.slice(start, this.at);
     const text = unescaped(written).replace(/\p{Cf}/gu, '');
-    if (text === '') return undefined;
-    this.lineStart = false;
-    return { kind: 'word', text, plain: this.source[start - 1] !== '@' && !written.includes('\\') };
+    return text === '' ? undefined : { kind: 'word', text, plain: this.source[start - 1] !== '@' && !written.includes('\\') };
   }
 }
 
@@ -390,7 +383,7 @@ interface DeclaredType {
   abstract: boolean;
   /** Its own body has a test attribute. */
   tested: boolean;
-  /** It looks like a class that inherits tests. */
+  /** It seems to inherit tests. */
   inherits: boolean;
 }
 
@@ -443,11 +436,11 @@ const joined = (outer: string, mark: '.' | '+', name: string): string => {
 };
 
 /**
- * Whether a class looks like one that inherits tests. Its base class can be in any file, so the names
- * have to tell. The base class is the first of the list, if it is not an interface: these are named
- * `IDisposable`, while `IOTests` is a class.
+ * Whether a class seems to inherit tests. Its base class can be in any file, so the names have to
+ * tell. The base class is the first of the list, if that is not an interface: an interface has a name
+ * like `IDisposable`, while `IOTests` is a class.
  */
-function looksInherited({ keyword, name, base, static: isStatic }: Head): boolean {
+function seemsToInheritTests({ keyword, name, base, static: isStatic }: Head): boolean {
   if ((keyword !== 'class' && keyword !== 'record') || isStatic || base === '' || /^I\p{Lu}(?!\p{Lu})/u.test(base)) return false;
   return /(?:Test|Spec)s?$/.test(name) || /(?:Test|Spec)s?(?:Base)?$/.test(base);
 }
@@ -460,7 +453,10 @@ class CSharpReader {
   private readonly aliases = new Set<string>();
   /** Where each `#if` that is open was: its branches all start there, and what follows them goes on from the last one. */
   private readonly conditions: State[] = [];
-  private state: State = { scope: { outer: undefined, name: '', type: undefined }, head: newHead(), fresh: true, attribute: undefined, brackets: 0, angles: 0 };
+  private state: State = {
+    scope: { outer: undefined, name: '', type: undefined }, head: newHead(), fresh: true, attribute: undefined, brackets: 0, angles: 0,
+  };
+  /** A test attribute was read, in a type or not. */
   hasTestAttribute = false;
 
   constructor(source: string) {
@@ -501,7 +497,6 @@ class CSharpReader {
     } else if (text === ']' && state.brackets === 0) {
       this.applied(attribute);
       state.attribute = undefined;
-      state.angles = 0;
     } else if (text === ',' && outside) {
       this.applied(attribute);
       state.attribute = '';
@@ -524,7 +519,7 @@ class CSharpReader {
     if (OPENING.includes(mark)) state.brackets++;
     else if (CLOSING.includes(mark)) state.brackets = Math.max(0, state.brackets - 1);
     else if (state.brackets === 0 && mark === '<') state.angles++;
-    else if (state.brackets === 0 && mark === '>') state.angles = Math.max(0, state.angles - 1);
+    else if (state.brackets === 0 && mark === '>') state.angles--;
   }
 
   private word({ text, plain }: Token): void {
@@ -618,7 +613,7 @@ class CSharpReader {
     const name = joined(outer.name, outer.type === undefined ? '.' : '+', head.arity > 0 ? `${head.name}\`${head.arity}` : head.name);
     const type = this.types.get(name) ?? { abstract: false, tested: false, inherits: false };
     type.abstract ||= head.abstract;
-    type.inherits ||= looksInherited(head);
+    type.inherits ||= seemsToInheritTests(head);
     this.types.set(name, type);
     return { outer, name, type };
   }
@@ -632,8 +627,8 @@ export function hasTestAttributes(source: string): boolean {
 /**
  * The test classes declared in a C# source, in order of appearance, each once: `Namespace.Class`,
  * with nested classes as `Namespace.Outer+Inner` (the form test names use) and without type
- * parameters. A test class has a test attribute in its own body, or looks like one that inherits its
- * tests; an abstract one is left out, as its tests run with the classes that derive from it. When no
+ * parameters. A test class has a test attribute in its own body, or seems to inherit its tests from its
+ * base class; an abstract one is left out, as its tests run with the classes that derive from it. When no
  * attribute could be placed in a class, every class of a file that has one is returned.
  */
 export function testTypesIn(source: string): TestType[] {
