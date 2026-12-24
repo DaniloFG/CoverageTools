@@ -1,6 +1,7 @@
 using System.Globalization;
 using CoverageTools.Core.Parsers;
 using CoverageTools.Core.Tests.Support;
+using Newtonsoft.Json.Linq;
 
 namespace CoverageTools.Core.Tests.Parsers;
 
@@ -29,6 +30,17 @@ public class NativeTotalsTests
         var totals = ParserCases.Totals(ReadCobertura("mscoverage"));
         Assert.Equal(new CoverageCount(143, 244), totals.Statements);
         Assert.Equal(new CoverageCount(46, 92), totals.Branches);
+    }
+
+    [Fact]
+    public void Jest()
+    {
+        var said = JObject.Parse(ParserCases.Fixture("native", "jest-summary.json"))["total"]!;
+        CoverageCount Said(string kind) => new((int)said[kind]!["covered"]!, (int)said[kind]!["total"]!);
+
+        Assert.Equal(
+            new FileSummary(Said("statements"), Said("branches"), Said("functions")),
+            ParserCases.Totals(Istanbul.Parse(ParserCases.Fixture("native", "jest-final.json"), Context).Files));
     }
 
     [Fact]

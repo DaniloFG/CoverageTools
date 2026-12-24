@@ -52,10 +52,11 @@ public static class Cobertura
     {
         for (var more = 1; more <= limit; more++)
         {
-            // The first that can be in reach of the rate is next to this one: there is no need to try them all.
-            var first = Math.Max(0, Math.Floor((rate - RateTolerance) * (total + more) - covered));
-            for (var ran = first; ran <= Math.Min(more, first + 2); ran++)
-                if (HasRate(covered + ran, total + more, rate)) return ((int)ran, more);
+            // When the number that comes nearest to the rate is out of its reach, all are: there is no need to try them.
+            var ran = Math.Min(more, Math.Max(0, Math.Round(rate * (total + more) - covered)));
+            if (!HasRate(covered + ran, total + more, rate)) continue;
+            while (ran > 0 && HasRate(covered + ran - 1, total + more, rate)) ran--;
+            return ((int)ran, more);
         }
         return null;
     }
