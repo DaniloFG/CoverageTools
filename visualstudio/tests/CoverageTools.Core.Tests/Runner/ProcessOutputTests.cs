@@ -73,8 +73,8 @@ public class ProcessOutputTests
     {
         Pipe held = new(), closed = new();
         var copy = CopyAsync(held, closed);
-        held.Write("from the process");
-        held.Write([0xE6]);
+        // In one piece: once the text is there, so is the half character.
+        held.Write([.. Encoding.UTF8.GetBytes("from the process"), 0xE6]);
         closed.End();
         await Waits.Until(() => Said("from the process"));
         Assert.False(copy.IsCompleted);
@@ -98,6 +98,20 @@ public class ProcessOutputTests
         await Waits.Until(() => Said("last words"));
         output.End();
         await copy.Soon();
+    }
+
+    /// <summary>As when a solution is loading: the reading of what came in time is told only after the wait for it is over.</summary>
+    [Fact]
+    public async Task What_came_in_time_is_not_lost_when_the_pool_is_busy()
+    {
+        var output = new Pipe();
+        var copy = ProcessOutput.CopyAsync([output], _exited.Task, TimeSpan.FromMilliseconds(100), _output.Add);
+        for (var i = 0; i < 10 * Environment.ProcessorCount; i++) ThreadPool.QueueUserWorkItem(_ => Thread.Sleep(20));
+        output.Write("last words");
+        // From a thread that then goes on with the copying itself: the end of a process does not queue behind the rest either.
+        new Thread(_exited.SetResult).Start();
+        await copy.Soon();
+        Assert.Equal("last words", string.Concat(_output));
     }
 
     /// <summary>What is waited for is output, not whoever shows it.</summary>
@@ -164,7 +178,7 @@ public class ProcessOutputTests
         lock (_output) return string.Concat(_output) == text;
     }
 
-    /// <summary>What a test writes, when it writes it.</summary>
+    /// <summary>What a test writes, when it writes it. As of a real one, its readings are told by the pool.</summary>
     private sealed class Pipe : ReadOnlyStream
     {
         private readonly System.Threading.Channels.Channel<byte[]> _written = System.Threading.Channels.Channel.CreateUnbounded<byte[]>();
@@ -177,7 +191,7 @@ public class ProcessOutputTests
 
         public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
-            if (!await _written.Reader.WaitToReadAsync(CancellationToken.None)) return 0;
+            if (!await _written.Reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false)) return 0;
             Assert.True(_written.Reader.TryRead(out var bytes));
             bytes.CopyTo(buffer, offset);
             return bytes.Length;
