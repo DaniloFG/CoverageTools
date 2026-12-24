@@ -4,14 +4,15 @@ namespace CoverageTools.Core.Watcher;
 /// <remarks>Safe on several threads at once. The actions must not throw.</remarks>
 internal sealed class SerialQueue
 {
-    private readonly Queue<Action> _actions = new();
+    private readonly object _lock = new();
+    private List<Action> _actions = [];
     private bool _isRunning;
 
     public void Post(Action action)
     {
-        lock (_actions)
+        lock (_lock)
         {
-            _actions.Enqueue(action);
+            _actions.Add(action);
             if (_isRunning) return;
             _isRunning = true;
         }
@@ -28,19 +29,21 @@ internal sealed class SerialQueue
 
     private void Run()
     {
+        // All that came meanwhile at once: whoever posts many in a row waits for the lock less often.
+        var called = new List<Action>();
         while (true)
         {
-            Action action;
-            lock (_actions)
+            lock (_lock)
             {
                 if (_actions.Count == 0)
                 {
                     _isRunning = false;
                     return;
                 }
-                action = _actions.Dequeue();
+                (called, _actions) = (_actions, called);
             }
-            action();
+            foreach (var action in called) action();
+            called.Clear();
         }
     }
 }

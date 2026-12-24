@@ -20,7 +20,7 @@ public class WatchedFoldersTests
     }
 
     [Fact]
-    public void Paths_under_git_and_excluded_ones_are_left_out()
+    public void Paths_under_git_and_vs_and_excluded_ones_are_left_out()
     {
         var folders = Of(Posix, ("/w", ["**/node_modules/**", "top.js"]));
 
@@ -28,6 +28,8 @@ public class WatchedFoldersTests
         Assert.Null(At(folders, "/w/.git"));
         Assert.Null(At(folders, "/w/sub/.git/objects/ab"));
         Assert.Null(At(folders, "/w/sub/.git"));
+        Assert.Null(At(folders, "/w/.vs"));
+        Assert.Null(At(folders, "/w/sub/.vs/App/FileContentIndex/a.vsidx"));
         Assert.Null(At(folders, "/w/node_modules/p/index.js"));
         Assert.Null(At(folders, "/w/top.js"));
         Assert.Equal("/w: sub/top.js", At(folders, "/w/sub/top.js"));
@@ -40,7 +42,9 @@ public class WatchedFoldersTests
     [InlineData("x.git")]
     [InlineData("src/a.ts")]
     [InlineData(".gi")]
-    public void Only_a_folder_named_git_is_that_of_git(string relative) =>
+    [InlineData(".vscode/settings.json")]
+    [InlineData("a.vs")]
+    public void Only_a_folder_named_git_is_that_of_git_and_only_one_named_vs_that_of_Visual_Studio(string relative) =>
         Assert.Equal("/w: " + relative, At(Of(Posix, ("/w", [])), "/w/" + relative));
 
     [Fact]

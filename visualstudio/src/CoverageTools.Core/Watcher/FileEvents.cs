@@ -22,6 +22,7 @@ public sealed class FileEvent
         Path = path;
         Folder = folder;
         RelativePath = relativePath;
+        Name = relativePath.Substring(relativePath.LastIndexOf('/') + 1);
         _kindOnDisk = new Lazy<PathKind>(kindOf);
     }
 
@@ -35,7 +36,7 @@ public sealed class FileEvent
     /// <summary>The path inside the folder, with forward slashes; "" for the folder itself.</summary>
     public string RelativePath { get; }
 
-    public string Name => RelativePath.Substring(RelativePath.LastIndexOf('/') + 1);
+    public string Name { get; }
 
     /// <summary>What the path is now. Waits for the disk the first time, for all who listen together.</summary>
     public PathKind KindOnDisk => _kindOnDisk.Value;
@@ -44,7 +45,7 @@ public sealed class FileEvent
 /// <summary>The file events of the folders that are open.</summary>
 public interface IFileEvents : IDisposable
 {
-    /// <summary>Raised one at a time, on a pool thread. Paths under <c>.git</c> and excluded ones never get here.</summary>
+    /// <summary>Raised one at a time, on a pool thread. Paths under <c>.git</c> and <c>.vs</c> and excluded ones never get here.</summary>
     event Action<FileEvent>? Raised;
 
     /// <summary>Events of a folder were lost: there were more than fit. What is known of it has to be read again.</summary>
@@ -76,7 +77,9 @@ public sealed class FileEvents : IFileEvents
     private readonly Func<string, FileSystemWatcher> _makeWatcher;
     private readonly PathRules _rules = PathRules.Current;
 
-    /// <summary>What the watchers tell. Their own threads do no more than to put it here, or the system runs out of room for the next events.</summary>
+    /// <summary>
+    /// What the watchers tell and is not left out. Their own threads do no more than to put it here, or the system runs out of room for the next events.
+    /// </summary>
     private readonly SerialQueue _told = new();
 
     /// <summary>Held while watchers are made and ended, which waits for the disk. What a watcher tells never needs it.</summary>
@@ -139,13 +142,26 @@ public sealed class FileEvents : IFileEvents
         }
     }
 
+    /// <summary>On the thread of the watcher. What matters to nobody ends here, and most of a build or an installation does.</summary>
     private void Tell(FolderWatch from, FileEventKind kind, string path)
     {
         var folders = _folders;
-        // The watcher of a folder around this one tells the same.
-        if (folders.Above(path)?.Path != from.Path || folders.Locate(path) is not { } place) return;
-        Raise(Raised, new FileEvent(kind, path, place.Folder, place.RelativePath, () => _kindOf(path)));
+        if (PlaceOf(from, path, folders) is not { } place) return;
+        _told.Post(() =>
+        {
+            var current = _folders;
+            if (current != folders)
+            {
+                if (PlaceOf(from, path, current) is not { } other) return;
+                place = other;
+            }
+            Raise(Raised, new FileEvent(kind, path, place.Folder, place.RelativePath, () => _kindOf(path)));
+        });
     }
+
+    /// <summary>Null, too, for what the watcher of another folder tells: that of a folder around this one sees the same.</summary>
+    private static Place? PlaceOf(FolderWatch from, string path, WatchedFolders folders) =>
+        folders.Above(path)?.Path == from.Path ? folders.Locate(path) : null;
 
     private void TellLost(FolderWatch watch)
     {
@@ -184,8 +200,9 @@ public sealed class FileEvents : IFileEvents
         private FileSystemWatcher? _watcher;
         private bool _isThere;
 
-        /// <summary>How many watchers broke since one told something. Only what they tell touches it, so one thread at a time.</summary>
+        /// <summary>How many watchers broke, one after the other, without telling anything.</summary>
         private int _failures;
+        private volatile bool _hasTold;
 
         public string Path => path;
 
@@ -231,10 +248,12 @@ public sealed class FileEvents : IFileEvents
         {
             if (watcher != _watcher) return false;
             var wasThere = _isThere;
-            if (error is not null && ++_failures > MaxFailures)
+            _failures = (_hasTold ? 0 : _failures) + (error is null ? 0 : 1);
+            _hasTold = false;
+            if (_failures > MaxFailures)
             {
                 Stop();
-                Log(error.Message);
+                Log(error!.Message);
                 return wasThere;
             }
             Start();
@@ -283,19 +302,16 @@ public sealed class FileEvents : IFileEvents
             void OnNew(object sender, FileSystemEventArgs e)
             {
                 if (!owner._rules.Comparer.Equals(e.Name, next)) return;
-                owner._told.Post(() =>
-                {
-                    _failures = 0;
-                    owner.Restart(this, watcher, null);
-                });
+                _hasTold = true;
+                owner._told.Post(() => owner.Restart(this, watcher, null));
             }
         }
 
-        private void Tell(FileEventKind kind, string changed) => owner._told.Post(() =>
+        private void Tell(FileEventKind kind, string changed)
         {
-            _failures = 0;
+            _hasTold = true;
             owner.Tell(this, kind, changed);
-        });
+        }
 
         private void Log(string message) => owner._log($"Could not watch {path} for changes: {message}");
     }

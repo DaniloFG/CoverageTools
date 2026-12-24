@@ -65,12 +65,6 @@ public sealed class ReportWatcher : IDisposable
     /// <summary>How long ago a report may have been written that is found by a search.</summary>
     private static readonly TimeSpan Recent = TimeSpan.FromMinutes(1);
 
-    /// <summary>The extensions of files that are certainly no folders: looking at an <c>a.ts</c> costs nothing, at a <c>my.results</c> it does.</summary>
-    private static readonly HashSet<string> FileExtensions = new(
-        ("ts tsx js jsx mjs cjs py pyc cs csproj sln java kt go rs rb php c cc cpp h hpp md txt log yml yaml toml ini cfg lock html css scss map svg "
-            + "png jpg gif zip tgz gz sh ps1 bat dll exe pdb so o class jar tmp swp bak orig json xml info lcov sqlite db").Split(' '),
-        StringComparer.OrdinalIgnoreCase);
-
     private readonly ReportWatcherServices _services;
     private readonly PathRules _rules;
     private readonly ReportBatcher _batcher;
@@ -153,18 +147,12 @@ public sealed class ReportWatcher : IDisposable
         _open.Cancel();
     }
 
-    private static bool MayBeFolder(string name)
-    {
-        var dot = name.LastIndexOf('.');
-        return dot < 0 || !FileExtensions.Contains(name.Substring(dot + 1));
-    }
-
     private void OnEvent(FileEvent e)
     {
         // A report that is gone brings no coverage, and takes none away.
         if (e.Kind == FileEventKind.Deleted || _watched.GlobsOf(e.Folder) is not { } globs) return;
         if (globs.IsReport(e.RelativePath)) Push(e.Path);
-        else if (e.Kind == FileEventKind.Created && e.RelativePath.Length > 0 && MayBeFolder(e.Name)) SearchLater(e);
+        else if (e.Kind == FileEventKind.Created && e.RelativePath.Length > 0 && FileNames.MayBeFolder(e.Name)) SearchLater(e);
     }
 
     private void OnLost(RootFolder folder)
@@ -364,7 +352,7 @@ public sealed class ReportWatcher : IDisposable
         /// <summary>The excludes that hold for the paths inside any folder, too. They keep a search from going where it need not.</summary>
         public IReadOnlyList<string> ExcludeAnywhere { get; } =
         [
-            "**/.git/**",
+            .. WatchedFolders.NeverWatched,
             .. settings.Exclude.Where(glob => glob.Replace('\\', '/').StartsWith(AnyFolder, StringComparison.Ordinal)),
         ];
 
