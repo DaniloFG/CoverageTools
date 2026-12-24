@@ -78,7 +78,8 @@ public class WorkspaceSettingsTests
     [InlineData(" \r\n")]
     [InlineData("// nothing\n/* here */")]
     [InlineData("{}")]
-    [InlineData("""{ "editor.tabSize": 2, "[csharp]": { "coverageTools.exclude": [] }, "coverageTools": { "exclude": [] }, "a": [{ "coverageTools.exclude": [] }] }""")]
+    [InlineData("""{ "editor.tabSize": 2, "[csharp]": { "coverageTools.exclude": [] }, "coverageTools": { "exclude": [] } }""")]
+    [InlineData("""{ "a": [{ "coverageTools.exclude": [] }] }""")]
     [InlineData("""{ "coveragetools.exclude": [], "coverageTools.Exclude": [], "coverageTools.": 1, "coverageTools.other": 1 }""")]
     public void A_file_that_sets_nothing_leaves_everything_as_the_user_has_it(string? json)
     {
@@ -225,7 +226,8 @@ public class WorkspaceSettingsTests
     [Fact]
     public void However_often_something_is_not_valid_there_is_one_line_for_each_setting()
     {
-        var commands = string.Join(",", Enumerable.Range(0, 100).Select(i => $"\"coverageTools.commands\": {{ \"a{i}\": 1, \"b{i}\": 1 }}, \"coverageTools.exclude\": {i}"));
+        var commands = string.Join(
+            ",", Enumerable.Range(0, 100).Select(i => $"\"coverageTools.commands\": {{ \"a{i}\": 1, \"b{i}\": 1 }}, \"coverageTools.exclude\": {i}"));
         Assert.Equal(
             [$"Ignored coverageTools.exclude in {Path}: it must be an array of strings.", $"Ignored what is not a string in coverageTools.commands in {Path}."],
             Read("{" + commands + "}").Log);
@@ -292,7 +294,8 @@ public class WorkspaceSettingsTests
             new string(' ', Size) + "{}",
             "{" + new string(',', Size) + "}",
         ];
-        var user = User with { Settings = User.Settings with { Commands = Enumerable.Range(0, 20_000).Select(i => KeyValuePair.Create($"{i}", "")).ToArray() } };
+        var commands = Enumerable.Range(0, 20_000).Select(i => KeyValuePair.Create($"{i}", "")).ToArray();
+        var user = User with { Settings = User.Settings with { Commands = commands } };
         foreach (var json in hostile)
         {
             var watch = Stopwatch.StartNew();

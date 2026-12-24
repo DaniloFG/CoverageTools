@@ -19,7 +19,9 @@ internal sealed class EngineBench : IDisposable
     public static readonly WorkspaceRoots Folder = WorkspaceRoots.ForFolder("/w", PathRules.Posix);
 
     private readonly ConcurrentQueue<string> _told = new();
+    private readonly ManualResetEventSlim _mayWatch = new(true);
     private int _readers;
+    private int _settled;
 
     public EngineBench()
     {
@@ -38,7 +40,14 @@ internal sealed class EngineBench : IDisposable
             Machine = () => new Machine(16, 64L << 30, 64L << 30),
             MakeFileEvents = _ =>
             {
-                var events = new FakeFileEvents(PathRules.Posix, Files.KindOf) { OnWatch = () => OnWatch?.Invoke() };
+                var events = new FakeFileEvents(PathRules.Posix, Files.KindOf)
+                {
+                    OnWatch = () =>
+                    {
+                        _mayWatch.Wait(Limits.Long);
+                        OnWatch?.Invoke();
+                    },
+                };
                 AllEvents.Enqueue(events);
                 return events;
             },
@@ -112,13 +121,32 @@ internal sealed class EngineBench : IDisposable
     /// <summary>Opens it and waits until its projects are known and that is told.</summary>
     public async Task OpenAsync(WorkspaceRoots roots)
     {
-        var searches = Searches;
+        var (searches, isFirst, told) = (Searches, Engine.Roots is null, Discoveries.Length);
+        if (isFirst) _mayWatch.Reset();
         Engine.Open(roots);
+        if (isFirst)
+        {
+            // An event tells what there is when it is raised: that nothing is known yet, only if the search has not ended.
+            await Eventually.TrueAsync(() => Discoveries.Length > told);
+            _mayWatch.Set();
+        }
         await Eventually.TrueAsync(() => Searches > searches);
         await Engine.WhenReadyAsync().WaitAsync(Limits.Long);
     }
 
-    /// <summary>Another search, and so the end of all that was asked for before it.</summary>
+    /// <summary>
+    /// The end of all that was asked for before: the settings are read, the folders watched and searched. For that, the user's options become the defaults
+    /// with a command that they did not have.
+    /// </summary>
+    public async Task SettleAsync()
+    {
+        var command = new KeyValuePair<string, string>("settle", $"{++_settled}");
+        Engine.Configure(EngineSettings.Default with { Settings = Settings.Default with { Commands = [command] } });
+        await Eventually.TrueAsync(() =>
+            Discovery.Requests.Last().Settings.Values.First().Commands.Contains(command) && Searches == Discovery.Requests.Count);
+    }
+
+    /// <summary>Another search, and so the end of those that were asked for before it.</summary>
     public async Task SearchAgainAsync()
     {
         var searches = Searches;
@@ -147,7 +175,11 @@ internal sealed class EngineBench : IDisposable
 
     public void Advance(double milliseconds) => Clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
 
-    public void Dispose() => Engine.Dispose();
+    public void Dispose()
+    {
+        _mayWatch.Set();
+        Engine.Dispose();
+    }
 
     private string[] Of(string kind) =>
         _told.Where(told => told.StartsWith(kind, StringComparison.Ordinal)).Select(told => told.Substring(kind.Length)).ToArray();

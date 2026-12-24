@@ -119,8 +119,9 @@ public sealed class CoverageEngine : IDisposable
                 _session.Open(roots);
                 return;
             }
-            // Under the lock, so that they are told in the order they happen: to tell is only to add to a queue.
-            _session = new CoverageEngineSession(_options, _services, roots, _user, new CoverageEngineSessionEvents(Log, TellDiscoveryChanged, TellCoverageChanged));
+            var events = new CoverageEngineSessionEvents(Log, TellDiscoveryChanged, TellCoverageChanged);
+            _session = new CoverageEngineSession(_options, _services, roots, _user, events);
+            // Under the lock, so that things are told in the order they happen: to tell is only to add to a queue.
             TellDiscoveryChanged();
             _session.Start();
         }
