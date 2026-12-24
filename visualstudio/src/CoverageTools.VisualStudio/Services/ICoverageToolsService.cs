@@ -47,7 +47,7 @@ public interface ICoverageToolsService
     /// <summary>Whether a run is being prepared, waits or is under way.</summary>
     bool IsRunning { get; }
 
-    /// <summary>What there is to tell the user, the worst first, until it is dismissed or the next run starts.</summary>
+    /// <summary>What there is to tell the user, the worst first, until it is dismissed, the next run starts or something else is opened.</summary>
     IReadOnlyList<Notice> Notices { get; }
 
     /// <summary>Whether lines are marked in the editor.</summary>
