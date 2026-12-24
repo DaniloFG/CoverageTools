@@ -56,7 +56,7 @@ internal sealed class EngineBench : IDisposable
         });
         Engine.DiscoveryChanged += (_, _) => Tell($"discovery {Engine.Discovery.Phase}: {string.Join(" ", Engine.Discovery.Projects.Select(p => p.Name))}");
         Engine.CoverageChanged += (_, _) => Tell($"coverage {string.Join(" ", Engine.Coverage.Files.Select(file => file.Path))}");
-        Engine.BusyChanged += (_, _) => Tell("busy");
+        Engine.BusyChanged += (_, _) => Tell(Engine.IsBusy ? "busy" : "idle");
         Engine.NoticeRaised += (_, notice) => Tell($"notice {notice.Severity}: {notice.Text}");
         Engine.OutputWritten += (_, line) => Tell($"output {line}");
     }
