@@ -146,7 +146,10 @@ test('partial plan adds the framework filter for the test classes of the files a
 
   const helper = path.join(dir, 'Helper.cs');
   const none = await dotnetMtpAdapter.plan(project, { kind: 'partial', paths: [helper] }, ctx(memoryFs({ [csproj]: XUNIT3, [helper]: 'class Helper {}' })));
-  expect(none).toEqual({ steps: [], reportSearchDir: tmp, hint: 'No test classes were found in the selected files, so there is nothing to run.' });
+  expect(none).toEqual({
+    steps: [], reportSearchDir: tmp,
+    hint: 'The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes.',
+  });
 });
 
 test('isTestFile accepts .cs files with test attributes inside the project, outside bin/ and obj/', async () => {
