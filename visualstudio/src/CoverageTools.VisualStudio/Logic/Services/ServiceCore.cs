@@ -13,6 +13,11 @@ namespace CoverageTools.VisualStudio.Logic.Services;
 /// <remarks>Any thread. The tasks never fail, and after <see cref="Dispose"/> nothing does anything.</remarks>
 internal sealed class ServiceCore : IDisposable
 {
+    /// <summary>A build can also replace a file that was made ready to be measured: the tests pass, and none of what they ran is covered.</summary>
+    private static readonly Notice BuildMeanwhile = new(
+        NoticeSeverity.Warning,
+        "A build began during this run, and both can write to the same files. If the run failed or its numbers look wrong, run coverage again.");
+
     private readonly JoinableTaskFactory _mainThread;
     private readonly StateStore _state;
     private readonly IEngine _engine;
@@ -233,7 +238,10 @@ internal sealed class ServiceCore : IDisposable
         try
         {
             await _host.PrepareAsync(display, cancelled.Token);
+            var builds = _host.Builds;
             await run(display, cancelled.Token);
+            // One that was stopped has no numbers, only what failed before.
+            if (_host.Builds != builds && (!cancelled.IsCancellationRequested || _state.Current.Notices.Count > 0)) _state.Tell(BuildMeanwhile);
         }
         catch (OperationCanceledException) when (cancelled.IsCancellationRequested)
         {

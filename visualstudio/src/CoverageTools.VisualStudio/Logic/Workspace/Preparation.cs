@@ -15,6 +15,9 @@ internal interface IBuildStatus
 {
     bool IsBuilding { get; }
 
+    /// <summary>How many have begun so far.</summary>
+    int Builds { get; }
+
     event EventHandler? Changed;
 }
 
@@ -22,6 +25,9 @@ internal interface IBuildStatus
 /// <param name="log">Gets the lines for the output pane.</param>
 internal sealed class Preparation(IOpenDocuments documents, IBuildStatus build, Action<string> log)
 {
+    /// <summary>How many builds have begun so far.</summary>
+    public int Builds => build.Builds;
+
     /// <summary>Saves the documents that were changed, as Visual Studio does before a build, and waits for a build that is under way.</summary>
     /// <param name="progress">Told when there is a build to wait for.</param>
     /// <exception cref="OperationCanceledException">It was cancelled.</exception>

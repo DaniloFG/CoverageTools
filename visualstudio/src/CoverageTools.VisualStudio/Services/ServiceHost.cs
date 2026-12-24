@@ -29,6 +29,8 @@ internal sealed class ServiceHost(
 
     public Task PrepareAsync(IProgress<RunProgress> progress, CancellationToken cancellationToken) => preparation.PrepareAsync(progress, cancellationToken);
 
+    public int Builds => preparation.Builds;
+
     public void SaveRunMode(RunMode mode)
     {
         options.RunMode = mode;

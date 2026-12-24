@@ -89,6 +89,7 @@ public class RunPreparationTests
         var preparation = new RunPreparation(_services, ThreadHelper.JoinableTaskFactory);
         Assert.True(preparation.IsBuilding);
 
+        var builds = preparation.Builds;
         List<bool> heard = [];
         preparation.Changed += (_, _) => heard.Add(preparation.IsBuilding);
         _build.Set(false);
@@ -96,6 +97,7 @@ public class RunPreparationTests
         _build.Set(false);
 
         Assert.Equal([false, true, false], heard);
+        Assert.Equal(builds + 1, preparation.Builds);
     }
 
     private sealed class FakeDocuments : DocumentTableStub

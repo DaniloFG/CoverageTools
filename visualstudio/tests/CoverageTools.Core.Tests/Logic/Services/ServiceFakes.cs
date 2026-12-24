@@ -119,6 +119,8 @@ internal sealed class FakeHost(Journal journal) : IHost
 
     public List<FakeRunDisplay> Displays { get; } = [];
 
+    public int Builds { get; set; }
+
     public IRunDisplay ShowRun()
     {
         journal.Add("ShowRun");

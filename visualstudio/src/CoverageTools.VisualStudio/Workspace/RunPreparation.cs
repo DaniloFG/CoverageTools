@@ -17,6 +17,7 @@ internal sealed class RunPreparation : IOpenDocuments, IBuildStatus
     /// <summary>Visual Studio itself only holds it weakly.</summary>
     private readonly UIContext _build;
     private volatile bool _isBuilding;
+    private volatile int _builds;
 
     /// <summary>On the UI thread.</summary>
     public RunPreparation(IAsyncServiceProvider services, JoinableTaskFactory mainThread)
@@ -27,12 +28,15 @@ internal sealed class RunPreparation : IOpenDocuments, IBuildStatus
         _build.UIContextChanged += (_, change) =>
         {
             _isBuilding = change.Activated;
+            if (change.Activated) _builds++;
             Changed?.Invoke(this, EventArgs.Empty);
         };
         _isBuilding = _build.IsActive;
     }
 
     public bool IsBuilding => _isBuilding;
+
+    public int Builds => _builds;
 
     public event EventHandler? Changed;
 
