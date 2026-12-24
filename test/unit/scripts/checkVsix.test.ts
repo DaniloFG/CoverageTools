@@ -1,11 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { MAX_PACKAGE_BYTES, checkVsix } from '../../../scripts/check-vsix.mjs';
-import { GOOD, MANIFEST, pack, target, type Files } from './vsix';
+import { copyC8 } from '../../../scripts/visualstudio-c8.mjs';
+import { readManifest } from '../../../scripts/visualstudio-manifest.mjs';
+import { MANIFEST as MANIFEST_FILE } from '../../../scripts/visualstudio-version.mjs';
+import { GOOD, MANIFEST, filesOf, pack, target, type Files } from './vsix';
 import { zip } from './zip';
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -163,35 +166,16 @@ describe('a file that is not a right zip', () => {
 });
 
 describe('with the c8 installed in this repository', () => {
-  const MODULES = realpathSync(path.join(ROOT, 'node_modules'));
+  let folder: string;
   let real: Files;
 
-  /** c8 and every package it depends on, as npm laid them out, without what is not run (as .vscodeignore does). */
   beforeAll(() => {
-    real = { ...without(/^node_modules\//) };
-    const find = (from: string, name: string): string => {
-      const candidate = path.join(from, 'node_modules', name);
-      return existsSync(path.join(candidate, 'package.json')) ? candidate : find(path.dirname(from), name);
-    };
-    const add = (dir: string) => {
-      const at = (file: string) => `node_modules/${path.relative(MODULES, file).split(path.sep).join('/')}`;
-      if (at(path.join(dir, 'package.json')) in real) return;
-      const walk = (folder: string) => {
-        for (const entry of readdirSync(folder, { withFileTypes: true })) {
-          const file = path.join(folder, entry.name);
-          if (entry.isDirectory()) {
-            if (entry.name !== 'node_modules') walk(file);
-          } else if (!/\.(md|markdown|map|[cm]?ts|txt|yml)$|^\./.test(entry.name)) {
-            real[at(file)] = readFileSync(file);
-          }
-        }
-      };
-      walk(dir);
-      const { dependencies = {} } = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as { dependencies?: object };
-      for (const name of Object.keys(dependencies)) add(find(dir, name));
-    };
-    add(path.join(MODULES, 'c8'));
+    folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'check-vsix-c8-')));
+    copyC8(ROOT, folder);
+    real = { ...without(/^node_modules\//), ...filesOf(folder) };
   });
+
+  afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
   test('nothing is missing, and the package is well under the limit', () => {
     expect(Object.keys(real).length).toBeGreaterThan(300);
@@ -260,7 +244,16 @@ describe('the command', () => {
     expect(lines.filter((line) => /^\s*::(?!error::)/.test(line))).toEqual([]);
   });
 
-  test.each([[[]], [['good.vsix']], [['good.vsix', 'abc']], [['good.vsix', '0.1.2', 'x']]])('bad arguments %j: the usage', (args) => {
+  test('without a version, the package has the one of the manifest in the repository', () => {
+    const { version } = readManifest(readFileSync(path.join(ROOT, MANIFEST_FILE), 'utf8'));
+    writeFileSync(path.join(dir, 'ours.vsix'), pack({ ...GOOD, 'extension.vsixmanifest': MANIFEST.replace('0.1.2', String(version)) }));
+    expect(run(['ours.vsix'])).toMatchObject({ status: 0, stderr: '' });
+    const other = run(['good.vsix']);
+    expect(other.status).toBe(1);
+    expect(other.stderr).toContain(`"0.1.2", and this one is ${version}`);
+  });
+
+  test.each([[[]], [['good.vsix', '']], [['good.vsix', 'abc']], [['good.vsix', '0.1.2', 'x']]])('bad arguments %j: the usage', (args) => {
     const result = run(args);
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/usage/i);

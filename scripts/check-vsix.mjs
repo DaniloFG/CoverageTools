@@ -1,6 +1,8 @@
 // Checks the package of the Visual Studio extension before it is published.
 //
-//   node scripts/check-vsix.mjs <package.vsix> <version>
+//   node scripts/check-vsix.mjs <package.vsix> [version]
+//
+// Without a version, it expects the one of the manifest in the repository.
 //
 // Prints every problem it finds, each with what to do about it, and fails when there is one. It looks for what the
 // build lets through: a package without its .pkgdef (it installs and never loads), without part of c8 (Node
@@ -12,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { annotation } from './visualstudio-actions.mjs';
 import { readManifest } from './visualstudio-manifest.mjs';
 import { missingModules } from './visualstudio-modules.mjs';
+import { MANIFEST as SOURCE_MANIFEST } from './visualstudio-version.mjs';
 import { readZip } from './visualstudio-zip.mjs';
 
 /** The budget of the design: what everyone downloads and Visual Studio unpacks. */
@@ -286,9 +289,11 @@ function report(problem) {
 }
 
 function main() {
-  const [file, version, ...rest] = process.argv.slice(2);
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const ours = () => readManifest(readFileSync(join(root, SOURCE_MANIFEST), 'utf8')).version;
+  const [file, version = ours(), ...rest] = process.argv.slice(2);
   if (file === undefined || !/^\d+\.\d+\.\d+$/.test(version ?? '') || rest.length > 0) {
-    throw new Error('Usage: node scripts/check-vsix.mjs <package.vsix> <version x.y.z>');
+    throw new Error('Usage: node scripts/check-vsix.mjs <package.vsix> [version x.y.z]');
   }
   if (!existsSync(file)) {
     const where = "in the project's output folder, or where -p:TargetVsixContainer=<file> says";
@@ -298,7 +303,6 @@ function main() {
   if (size > 20 * MAX_PACKAGE_BYTES) {
     throw new Error(`${file} has ${count(size)} bytes: it is not the package (limit ${count(MAX_PACKAGE_BYTES)}).`);
   }
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const { publisher } = JSON.parse(readFileSync(join(root, 'visualstudio/publishManifest.json'), 'utf8'));
   const vsix = readFileSync(file);
   const problems = checkVsix(vsix, { version, publisher });

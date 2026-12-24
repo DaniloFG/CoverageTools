@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { zip } from './zip';
 
 /** What is in a package: the content of each file, by its path. */
@@ -99,5 +101,14 @@ export const GOOD: Files = {
   'images/preview.png': 'PNG',
   ...C8,
 };
+
+/** What there is in a folder, by its path from there. */
+export const filesOf = (folder: string): Files =>
+  Object.fromEntries(
+    readdirSync(folder, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .map((file) => [path.relative(folder, file).split(path.sep).join('/'), readFileSync(file)]),
+  );
 
 export const pack = (files: Files) => zip(Object.entries(files).map(([name, data]) => ({ name, data })));

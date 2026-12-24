@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -6,7 +6,7 @@ import { checkVsix } from '../../../scripts/check-vsix.mjs';
 import { copyC8 } from '../../../scripts/visualstudio-c8.mjs';
 import { readManifest } from '../../../scripts/visualstudio-manifest.mjs';
 import { MANIFEST as MANIFEST_FILE } from '../../../scripts/visualstudio-version.mjs';
-import { pack, type Files } from './vsix';
+import { filesOf, pack, type Files } from './vsix';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const FOLDER = path.join(ROOT, path.dirname(MANIFEST_FILE));
@@ -58,10 +58,6 @@ describe('the package that the project makes', () => {
   beforeAll(() => {
     folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'visual studio package ')));
     copyC8(ROOT, folder);
-    const c8 = readdirSync(folder, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => path.join(entry.parentPath, entry.name))
-      .map((file) => [path.relative(folder, file).split(path.sep).join('/'), readFileSync(file)] as const);
     files = {
       // The build puts what the project makes in the place of these two names.
       'extension.vsixmanifest': source
@@ -74,7 +70,7 @@ describe('the package that the project makes', () => {
       'catalog.json': '{}',
       '[Content_Types].xml': '<Types />',
       ...Object.fromEntries(Object.entries(added).map(([name, file]) => [name, readFileSync(file)])),
-      ...Object.fromEntries(c8),
+      ...filesOf(folder),
     };
   });
 
