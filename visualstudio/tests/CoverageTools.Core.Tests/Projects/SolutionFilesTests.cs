@@ -158,7 +158,7 @@ public class SolutionFilesTests
     public void Text_made_to_hurt_takes_no_longer_than_its_length_does(string part)
     {
         foreach (var path in new[] { "/w/a.sln", "/w/a.slnx", "/w/a.slnf" })
-            SmallStack.Run(() => SolutionFiles.ProjectsIn(SmallStack.Repeat(part), path, PathRules.Windows).Count);
+            Bounded.Run(() => SolutionFiles.ProjectsIn(Bounded.Repeat(part), path, PathRules.Windows).Count);
     }
 
     private static void Check(string[] expected, string path, string text)

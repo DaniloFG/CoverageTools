@@ -294,7 +294,7 @@ public class DotnetSourceTests
             "@", "$", "\"", "'", "\\", "/", "*", "\n", "{", "}", "[", "]", "(", ")", ":", ";", "class", "namespace", "[Fact]", "\"\"\"",
         ];
 
-        var read = SmallStack.Run(() =>
+        var read = Bounded.Run(() =>
         {
             var count = 0;
             var sequences = new List<string> { "" };
@@ -375,19 +375,19 @@ public class DotnetSourceTests
     [InlineData("\u0301")]
     public void Text_made_to_hurt_takes_no_longer_than_its_length_does(string part)
     {
-        var filler = new string('a', SmallStack.Size);
+        var filler = new string('a', Bounded.Size);
         foreach (var source in new[]
         {
-            SmallStack.Repeat(part),
-            "class A { [Fact] void T() {} } " + SmallStack.Repeat(part),
+            Bounded.Repeat(part),
+            "class A { [Fact] void T() {} } " + Bounded.Repeat(part),
             part + filler + part,
-            part + new string(' ', SmallStack.Size) + part,
-            new string(part[0], SmallStack.Size) + part,
-            "class A { [Fact(" + SmallStack.Repeat(part),
+            part + new string(' ', Bounded.Size) + part,
+            new string(part[0], Bounded.Size) + part,
+            "class A { [Fact(" + Bounded.Repeat(part),
         })
         {
-            SmallStack.Run(() => DotnetSource.HasTestAttributes(source));
-            SmallStack.Run(() => DotnetSource.TestTypesIn(source).Count);
+            Bounded.Run(() => DotnetSource.HasTestAttributes(source));
+            Bounded.Run(() => DotnetSource.TestTypesIn(source).Count);
         }
     }
 

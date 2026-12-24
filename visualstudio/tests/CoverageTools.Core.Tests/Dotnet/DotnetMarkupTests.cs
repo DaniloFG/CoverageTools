@@ -69,9 +69,9 @@ public class DotnetMarkupTests
     [InlineData("   \t\r\n")]
     public void Text_made_to_hurt_takes_no_longer_than_its_length_does(string part)
     {
-        var text = SmallStack.Repeat(part);
-        SmallStack.Run(() => DotnetMarkup.ElementsOf(text).Count);
-        SmallStack.Run(() => DotnetMarkup.ElementsOf(part + new string(' ', SmallStack.Size) + part).Count);
-        SmallStack.Run(() => DotnetMarkup.ElementsOf(new string(part[0], SmallStack.Size) + part).Count);
+        var text = Bounded.Repeat(part);
+        Bounded.Run(() => DotnetMarkup.ElementsOf(text).Count);
+        Bounded.Run(() => DotnetMarkup.ElementsOf(part + new string(' ', Bounded.Size) + part).Count);
+        Bounded.Run(() => DotnetMarkup.ElementsOf(new string(part[0], Bounded.Size) + part).Count);
     }
 }
