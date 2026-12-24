@@ -106,6 +106,12 @@ public sealed class CoverageWindow(VisualStudioApp app)
         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem),
         new PropertyCondition(AutomationElement.HelpTextProperty, path)));
 
+    /// <summary>Opens the output from the notice.</summary>
+    public void ShowOutput() => app.FindElement(AutomationIds.ShowOutput).Click();
+
+    /// <summary>Dismisses the notice.</summary>
+    public void Dismiss() => app.FindElement(AutomationIds.Dismiss).Click();
+
     /// <summary>Clicks a button of the window by its text.</summary>
     public void Click(string button) => (Content.Find(ControlType.Button, button)
         ?? throw new InvalidOperationException($"The window has no button \"{button}\".")).Click();

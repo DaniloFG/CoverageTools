@@ -53,7 +53,7 @@ public sealed class VisualStudioApp : IDisposable
     public bool IsRunning => !tree.Root.HasExited;
 
     /// <summary>The processes that Visual Studio and what it started have running, itself included.</summary>
-    public IReadOnlyList<int> ProcessIds => tree.ProcessIds;
+    public IReadOnlyList<RunningProcess> Processes => tree.Processes;
 
     /// <summary>Opens a solution, and returns when it is loaded and the window is maximized.</summary>
     /// <param name="hive">The world to open it in.</param>
@@ -173,6 +173,16 @@ public sealed class VisualStudioApp : IDisposable
             return $"The activity log says about it: {string.Join(Environment.NewLine, about)}";
         });
 
+    /// <summary>Closes the solution that is open, without saving.</summary>
+    public void CloseSolution() => Dte(dte => dte.Solution.Close(SaveFirst: false));
+
+    /// <summary>Opens a solution in the same window, and returns when it is loaded.</summary>
+    public void OpenSolution(string path)
+    {
+        Dte(dte => dte.Solution.Open(path));
+        WaitForSolution(path);
+    }
+
     /// <summary>Opens a file in its editor, with the caret on a line.</summary>
     public void OpenDocument(string path, int line = 1)
     {
@@ -261,6 +271,14 @@ public sealed class VisualStudioApp : IDisposable
                 throw;
             }
         });
+    }
+
+    /// <summary>Tells Visual Studio to end, whatever it is doing, and waits for that.</summary>
+    /// <returns>Its exit code; null when it is still there after the time given.</returns>
+    public int? Quit(TimeSpan limit)
+    {
+        Dte(dte => dte.Quit());
+        return tree.Root.WaitForExit((int)limit.TotalMilliseconds) ? tree.Root.ExitCode : null;
     }
 
     /// <summary>Closes the solution without saving and ends Visual Studio; one that does not end in time is killed.</summary>
