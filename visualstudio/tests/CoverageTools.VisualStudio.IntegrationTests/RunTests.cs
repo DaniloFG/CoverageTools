@@ -15,7 +15,7 @@ public sealed class RunTests(ExtensionFixture fixture) : ExtensionTest(fixture)
         using (var slow = new SlowTest(Shop))
         {
             var output = Runs.Follow(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll));
-            var running = slow.WaitForStart(Runs);
+            var running = slow.WaitForStart(Runs, output);
 
             App.ExecuteCommand(Ids.CommandSet, CommandIds.Stop);
 

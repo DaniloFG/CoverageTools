@@ -12,8 +12,8 @@ public sealed class VisualStudioTests(ExtensionFixture fixture) : ExtensionTest(
     {
         Window.Open();
         using var slow = new SlowTest(Shop);
-        Runs.Follow(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll));
-        var running = slow.WaitForStart(Runs);
+        var output = Runs.Follow(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll));
+        var running = slow.WaitForStart(Runs, output);
 
         Assert.Equal(0, HarnessLog.Time("close Visual Studio", () => App.Quit(TimeSpan.FromMinutes(1))));
 

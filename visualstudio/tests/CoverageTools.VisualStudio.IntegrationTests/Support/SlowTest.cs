@@ -15,6 +15,8 @@ public sealed class SlowTest : IDisposable
         code = shop.PathOf($"tests/{Shop.Orders}/SlowTests.cs");
         File.Delete(signal);
         File.WriteAllText(code, $$"""
+            using Xunit;
+
             namespace Shop.Orders.Tests;
 
             public class SlowTests
@@ -31,14 +33,21 @@ public sealed class SlowTest : IDisposable
     }
 
     /// <summary>Waits until the test is running.</summary>
+    /// <param name="runs">The runs of the extension.</param>
+    /// <param name="output">What the one that the test is in writes.</param>
     /// <returns>Every process of the run, the one that the test is in among them.</returns>
-    public IReadOnlyList<RunningProcess> WaitForStart(CoverageRuns runs)
+    public IReadOnlyList<RunningProcess> WaitForStart(CoverageRuns runs, CoverageRuns.RunOutput output)
     {
         // The dot is the last thing written.
         var written = Wait.For(
             "the slow test to start",
             () =>
             {
+                if (output.Finished.Count > 0)
+                {
+                    Assert.Fail($"The run ended without the slow test:{Environment.NewLine}{output.Text}");
+                }
+
                 try
                 {
                     return File.Exists(signal) && File.ReadAllText(signal) is var text && text.EndsWith(".", StringComparison.Ordinal) ? text : null;
@@ -48,7 +57,8 @@ public sealed class SlowTest : IDisposable
                     return null;
                 }
             },
-            TimeSpan.FromMinutes(3));
+            TimeSpan.FromMinutes(3),
+            () => $"Written until then:{Environment.NewLine}{output.Text}");
         var processes = runs.Processes;
         foreach (var process in processes) HarnessLog.Write($"running {process}");
         Assert.Contains(int.Parse(written.TrimEnd('.'), CultureInfo.InvariantCulture), processes.Select(process => process.Id));
