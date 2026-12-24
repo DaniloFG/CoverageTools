@@ -178,3 +178,31 @@ test('replaceInSlices gives the event loop control back, then replaces like repl
   await store.replaceInSlices('a', many, options);
   expect(store.merged()).toHaveLength(2000);
 });
+
+test('of the replacements of a project that overlap, the last one to start wins, whichever ends first', async () => {
+  const store = new CoverageStore();
+  const goOn: Array<() => void> = [];
+  // Each waits once: after its sixteenth file.
+  const start = (name: string): Promise<void> => store.replaceInSlices(
+    'a', Array.from({ length: 16 }, (_, i) => file(`/${name}/f${i}.ts`, [[1, 1]])),
+    { sliceMs: 0, yieldToLoop: () => new Promise(resolve => goOn.push(resolve)) });
+  const held = (): string[] => [...new Set(store.merged().map(e => e.path.split('/')[1]))];
+
+  const first = start('first');
+  const second = start('second');
+  goOn[1]();
+  await second;
+  const third = start('third');
+  goOn[0]();
+  await first;
+  expect(held()).toEqual(['second']);
+  goOn[2]();
+  await third;
+  expect(held()).toEqual(['third']);
+
+  const fourth = start('fourth');
+  store.replace('a', [file('/run/f.ts', [[1, 1]])]);
+  goOn[3]();
+  await fourth;
+  expect(held()).toEqual(['run']);
+});

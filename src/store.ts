@@ -10,6 +10,9 @@ export interface MergedEntry { path: string; parts: readonly FileCoverageData[];
 export class CoverageStore {
   private readonly projects = new Map<string, readonly FileCoverageData[]>();
   private readonly listeners = new Set<() => void>();
+  /** The number of the last replacement in slices that started; it never starts over, so each has its own. */
+  private lastReplacement = 0;
+  /** By project, the number of the one that is to take its place. */
   private readonly replacements = new Map<string, number>();
   private readonly reported = new Set<() => void>();
   private mergedCache: readonly MergedEntry[] | undefined;
@@ -23,6 +26,7 @@ export class CoverageStore {
 
   /** Replaces everything a project holds. An empty list keeps the project, with no files. */
   replace(key: string, files: readonly FileCoverageData[]): void {
+    this.replacements.delete(key);
     const current = this.projects.get(key);
     if (current !== undefined && current.length === 0 && files.length === 0) return;
     this.projects.set(key, unionFileLists(files, []));
@@ -35,7 +39,7 @@ export class CoverageStore {
    * started meanwhile wins; this one then changes nothing.
    */
   async replaceInSlices(key: string, files: readonly FileCoverageData[], options?: SliceOptions): Promise<void> {
-    const ticket = (this.replacements.get(key) ?? 0) + 1;
+    const ticket = ++this.lastReplacement;
     this.replacements.set(key, ticket);
     try {
       const next = await unionFileListsInSlices(files, [], options);
