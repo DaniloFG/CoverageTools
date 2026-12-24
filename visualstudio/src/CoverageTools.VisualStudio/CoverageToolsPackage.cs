@@ -16,8 +16,8 @@ using Microsoft.VisualStudio.Shell.Interop;
 namespace CoverageTools.VisualStudio;
 
 /// <summary>
-/// Loaded in the background once a solution or a folder is open, or when one of its commands is used. On the UI thread it only registers the commands and
-/// asks for services, in less than 50 ms.
+/// Loaded in the background once a solution or a folder is open, or when one of its commands is used. On the UI thread it only reads the options, registers
+/// the commands and asks for services, for which it has 50 ms.
 /// </summary>
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [Guid(Ids.PackageString)]
