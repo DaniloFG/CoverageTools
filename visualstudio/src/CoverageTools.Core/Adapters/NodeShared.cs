@@ -511,13 +511,13 @@ public static class NodeShared
             {
                 return i + 2 < words.Count ? new ScriptCommand(words[i + 2], true, words.Skip(i + 3).ToList(), variables) : null;
             }
-            else if (word is "yarn" or "pnpm" && following is not null && !IsOption(following))
+            else if (word is "yarn" or "pnpm" && following is not null)
             {
                 // "yarn x" runs the script x when there is one, and the program x otherwise.
                 if (package.Scripts.ContainsKey(following)) return new ScriptCommand(following, true, words.Skip(i + 2).ToList(), variables);
                 i++;
             }
-            else if (following is not null && ToolName(word) == "node")
+            else if (ToolName(word) == "node")
             {
                 i++;
                 while (i < words.Count && IsOption(words[i])) i += NodeOptionsWithValue.Contains(words[i]) ? 2 : 1;

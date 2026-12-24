@@ -128,6 +128,15 @@ public class NodeGenericAdapterTests
     }
 
     [Fact]
+    public async Task Runs_Mocha_itself_when_the_package_is_gone()
+    {
+        var bench = Script("mocha");
+        bench.Project = bench.Detect();
+        bench.Files.Remove("app/package.json");
+        Assert.Equal([$"{C8} npx --no-install mocha"], await bench.Lines());
+    }
+
+    [Fact]
     public async Task Takes_the_package_manager_of_the_workspace_folder_and_none_above_it()
     {
         var bench = Script("mocha");
@@ -196,11 +205,21 @@ public class NodeGenericAdapterTests
     public async Task Tells_a_tool_that_watches_by_default_to_run_once(string script, string added) =>
         Assert.Equal([$"{C8} npm run test{added}"], await Script(script).Lines());
 
+    [Fact]
+    public async Task Tells_it_to_run_once_after_the_arguments_of_the_settings()
+    {
+        var bench = Script("karma start");
+        bench.Settings = Settings.Default with { NodeExtraArgs = ["--log-level", "warn"] };
+        Assert.Equal([$"{C8} npm run test -- --log-level warn --single-run"], await bench.Lines());
+    }
+
     [Theory]
     [InlineData("node --test", $"node --test {Coverage} {Reporter}")]
     [InlineData("node --test test/a.js", $"node --test {Coverage} {Reporter} test/a.js")]
     [InlineData("tsc && node --test dist && echo ok", $"tsc && node --test {Coverage} {Reporter} dist && echo ok")]
     [InlineData("node --test --test-reporter=dot", $"node --test {Coverage} --test-reporter-destination=stdout --test-reporter=dot")]
+    [InlineData(
+        "node --test --test-reporter-destination=out.txt", $"node --test {Coverage} --test-reporter=spec --test-reporter-destination=out.txt")]
     [InlineData(
         "node --test --test-reporter dot --test-reporter-destination out.txt",
         $"node --test {Coverage} --test-reporter dot --test-reporter-destination out.txt")]

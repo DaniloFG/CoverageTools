@@ -110,7 +110,7 @@ public sealed class PythonAdapter : IAdapter
         var name = parts[parts.Length - 1];
         return name.EndsWith(".py", StringComparison.Ordinal)
             && (name.StartsWith("test_", StringComparison.Ordinal) || name.EndsWith("_test.py", StringComparison.Ordinal))
-            && !parts.Take(parts.Length - 1).Any(ForeignFolders.Contains);
+            && !parts.Any(ForeignFolders.Contains);
     }
 
     /// <summary>Asks the interpreter which tools it has (<see cref="PlanContext.Probe"/>) before it plans.</summary>
@@ -195,7 +195,7 @@ public sealed class PythonAdapter : IAdapter
             if (line.IndexOf("\"pytest_cov\"", StringComparison.Ordinal) < 0) continue;
             try
             {
-                if (StrictJson.Parse(line.Trim()) is JObject answer
+                if (StrictJson.Parse(line) is JObject answer
                     && Has("pytest") is { } pytest && Has("pytest_cov") is { } pytestCov && Has("coverage") is { } coverage)
                 {
                     return new Tools(pytest, pytestCov, coverage);

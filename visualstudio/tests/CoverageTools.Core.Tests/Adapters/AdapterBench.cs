@@ -24,6 +24,11 @@ internal sealed class AdapterBench(IAdapter adapter, PathRules? rules = null)
 
     public int? CommandLineLimit { get; set; }
 
+    public CancellationToken Cancellation { get; set; }
+
+    /// <summary>What was found before, when a plan is not for the project that the files make now.</summary>
+    public Project? Project { get; set; }
+
     /// <summary>What a command that only answers a question prints; null when there is no such command.</summary>
     public Func<string, string?> Answer { get; set; } = _ => null;
 
@@ -44,7 +49,7 @@ internal sealed class AdapterBench(IAdapter adapter, PathRules? rules = null)
 
     /// <summary>The plan for some files and folders of the project, or for all of it when there are none.</summary>
     public Task<RunPlan> Plan(params string[] selection) => adapter.PlanAsync(
-        (Detect() ?? throw new InvalidOperationException("Not a project of this adapter.")) with { WorkspaceFolder = WorkspaceFolder },
+        (Project ?? Detect() ?? throw new InvalidOperationException("Not a project of this adapter.")) with { WorkspaceFolder = WorkspaceFolder },
         selection.Length == 0 ? RunTarget.Full : RunTarget.Partial(selection.Select(Files.At)),
         new PlanContext
         {
@@ -62,7 +67,7 @@ internal sealed class AdapterBench(IAdapter adapter, PathRules? rules = null)
                     : Task.FromException<ProbeResult>(new ProcessStartException($"No such file: {spec.Command}"));
             },
         },
-        CancellationToken.None);
+        Cancellation);
 
     /// <summary>The command lines of the plan.</summary>
     public async Task<string[]> Lines(params string[] selection) => (await Plan(selection)).Steps.Select(LineOf).ToArray();

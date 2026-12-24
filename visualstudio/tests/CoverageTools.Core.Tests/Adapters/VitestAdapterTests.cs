@@ -64,9 +64,12 @@ public class VitestAdapterTests
     [InlineData("export default { a: b\n  test: {} }", true)]
     [InlineData("export default { a: { b: [ { c: 1 }, ] }, test\ufeff: {} }", true)]
     [InlineData("export default { a: [{ b: { test: 1 } }], test: {} }", true)]
+    [InlineData("export default mergeConfig({ base: 1 }, { test: {} })", true)]
+    [InlineData("const a = [1]; export default { test: {} }", true)]
     [InlineData("export default { build: { rollupOptions: { input: { main: \"a.html\", test: \"t.html\" } } } };", false)]
     [InlineData("export default {\n  // test: { environment: \"jsdom\" },\n  plugins: [],\n};", false)]
     [InlineData("export default {\n  /* test: {} */ plugins: [],\n};", false)]
+    [InlineData("export default { /*/ test: {} */ }", false)]
     [InlineData("export default { plugins: [foo({ test: true })] };", false)]
     [InlineData("export default { plugins: { a: foo({ b: { test: true } }) } };", false)]
     [InlineData("export default [{ test: true }];", false)]
@@ -74,6 +77,7 @@ public class VitestAdapterTests
     [InlineData("export default { a: \"\\\" test: {}\" }", false)]
     [InlineData("export default { a: `test: ${b}` }", false)]
     [InlineData("export default { latest: {}, test_: {}, $test: {}, te: {}, tests: {} }", false)]
+    [InlineData("export default { 1test: {} }", true)]
     [InlineData("export default { \"te\\st\": {} }", false)]
     [InlineData("export default { test\u0085: {} }", false)]
     [InlineData("const test: Config = {}; test::x", false)]
@@ -127,7 +131,10 @@ public class VitestAdapterTests
     [InlineData("""{"test":"vitest dev"}""", "npx --no-install vitest run", "CI=true")]
     [InlineData("""{"test":"vitest --watch"}""", "npx --no-install vitest run", "CI=true")]
     [InlineData("""{"test":"vitest -w"}""", "npx --no-install vitest run", "CI=true")]
+    [InlineData("""{"test":"vitest --watch=true"}""", "npx --no-install vitest run", "CI=true")]
     [InlineData("""{"test":"yarn unit --watch","unit":"vitest"}""", "npx --no-install vitest run", "CI=true")]
+    [InlineData("""{"test":"vitest developer"}""", "npm run test --", "CI=true")]
+    [InlineData("""{"test":"vitest --watchTriggerPatterns=x"}""", "npm run test --", "CI=true")]
     public async Task Finds_the_command_that_reaches_Vitest(string scripts, string command, string variables)
     {
         var step = Assert.Single((await Bench($$"""{"scripts":{{scripts}}}""").Plan()).Steps);
@@ -147,6 +154,15 @@ public class VitestAdapterTests
         if (lockFile is not null) bench[$"app/{lockFile}"] = "";
         bench.Settings = Settings.Default with { NodeExtraArgs = ["--silent"] };
         Assert.Equal([$"{command} {Coverage} --silent"], await bench.Lines());
+    }
+
+    [Fact]
+    public async Task Runs_the_program_of_the_project_when_the_package_is_gone()
+    {
+        var bench = Bench("""{"scripts":{"test":"vitest"}}""");
+        bench.Project = bench.Detect();
+        bench.Files.Remove("app/package.json");
+        Assert.Equal([$"npx --no-install vitest run {Coverage}"], await bench.Lines());
     }
 
     [Fact]
@@ -172,6 +188,7 @@ public class VitestAdapterTests
     [InlineData("src/a.test.json", false)]
     [InlineData("src/test.ts", false)]
     [InlineData("src/.test.ts", false)]
+    [InlineData("src/a.test.ts\n", false)]
     [InlineData("src/__tests__/x.ts", false)]
     [InlineData("node_modules/lib/a.test.ts", false)]
     [InlineData("../other/a.test.ts", false)]
@@ -185,8 +202,9 @@ public class VitestAdapterTests
     public async Task Runs_the_files_that_are_selected()
     {
         var bench = Bench("""{"scripts":{"test":"vitest"}}""");
-        foreach (var file in new[] { "src/a.test.ts", "src/deep/b.test.ts", "src/deep/c.ts", "docs/a.md", "src/__tests__/x.ts" }) bench[$"app/{file}"] = "";
-        bench.Settings = Settings.Default with { NodeExtraArgs = ["--silent"] };
+        string[] files = ["src/a.test.ts", "src/deep/b.test.ts", "src/deep/c.ts", "src/deep/generated/d.test.ts", "docs/a.md", "src/__tests__/x.ts"];
+        foreach (var file in files) bench[$"app/{file}"] = "";
+        bench.Settings = Settings.Default with { NodeExtraArgs = ["--silent"], Exclude = ["**/generated/**"] };
         Assert.Equal([$"npm run test -- {Coverage} --silent src/a.test.ts src/deep/b.test.ts"], await bench.Lines("app/src/a.test.ts", "app/src/deep"));
 
         foreach (var nothing in new[] { "app/docs", "app/src/__tests__", "app/src/__tests__/x.ts" })
@@ -214,6 +232,32 @@ public class VitestAdapterTests
                 + " --exclude=src/calc.test.ts.d/x.test.ts --exclude=src/calc.test.tsx src/calc.test.ts",
             ],
             await bench.Lines("app/src/calc.test.ts"));
+    }
+
+    [Fact]
+    public void Excludes_a_file_by_its_very_name()
+    {
+        foreach (var character in @"\*?[]{}()!+@")
+        {
+            Assert.Equal(
+                [[$@"--exclude=x\{character}/a.test.ts", "a.test.ts"]],
+                VitestAdapter.Selections(["a.test.ts"], ["a.test.ts", $"x{character}/a.test.ts"], PathRules.Posix, 0, int.MaxValue));
+        }
+    }
+
+    /// <summary>It is run when it is selected by itself, but is not among the test files of the project.</summary>
+    [Fact]
+    public void Runs_nothing_else_with_a_file_that_the_settings_exclude() => Assert.Equal(
+        [["--exclude=lib/src/a.test.ts", "src/a.test.ts"]],
+        VitestAdapter.Selections(["src/a.test.ts"], ["lib/src/a.test.ts"], PathRules.Posix, 0, int.MaxValue));
+
+    [Fact]
+    public async Task Stops_looking_for_test_files_when_the_run_is_cancelled()
+    {
+        var bench = Bench("""{"scripts":{"test":"vitest"}}""");
+        bench["app/a.test.ts"] = "";
+        bench.Cancellation = new CancellationToken(canceled: true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bench.Plan("app"));
     }
 
     [Fact]

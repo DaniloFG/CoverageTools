@@ -60,6 +60,7 @@ public class ScriptLineTests
     [InlineData("""{"test":"npm run a","a":"npm run b","b":"jest"}""", null)]
     [InlineData("""{"test":"npm run a","a":"jest && eslint ."}""", null)]
     [InlineData("""{"test":"npm run missing"}""", null)]
+    [InlineData("""{"test":"npm run -- unit","unit":"jest"}""", null)]
     [InlineData("""{"test":"yarn test"}""", null)]
     // Operators in quotes do not count; pipes, background jobs and redirections do.
     [InlineData("""{"test":"jest --testNamePattern \"a && b\""}""", "test")]
@@ -76,6 +77,11 @@ public class ScriptLineTests
     [InlineData("""{"test":"jest --watch=true"}""", null)]
     [InlineData("""{"test":"yarn unit --watch","unit":"jest"}""", null)]
     [InlineData("""{"test":"npm run unit","unit":"jest --watchAll"}""", null)]
+    // Only a name can be set to a value.
+    [InlineData("""{"test":"_A1=x jest"}""", "test")]
+    [InlineData("""{"test":"1A=x jest"}""", null)]
+    [InlineData("""{"test":"a-b=x jest"}""", null)]
+    [InlineData("""{"test":"=x jest"}""", null)]
     // Other tools.
     [InlineData("""{"test":"vitest"}""", null)]
     [InlineData("""{"test":"jest-runner-foo"}""", null)]
@@ -111,6 +117,7 @@ public class ScriptLineTests
     [InlineData("tools/run.cjs", "run")]
     [InlineData(@"C:\node\node.exe", "node")]
     [InlineData("run.ts", "run.ts")]
+    [InlineData("jest.js\n", "jest.js\n")]
     [InlineData("", "")]
     public void Tells_the_tool_from_its_path(string word, string expected) => Assert.Equal(expected, NodeShared.ToolName(word));
 
@@ -374,6 +381,8 @@ public class NodeSharedTests
     [InlineData("src/a.test.cts", true)]
     [InlineData("src/__tests__/a.js", true)]
     [InlineData("__tests__/deep/b.ts", true)]
+    [InlineData("__tests__/b.mts", true)]
+    [InlineData("__tests__/b.ts\n", false)]
     [InlineData(@"C:\p\src\a.test.js", true)]
     [InlineData(@"src\__tests__\a.js", true)]
     [InlineData("src/a.js", false)]
@@ -401,6 +410,14 @@ public class NodeSharedTests
         Assert.Equal(int.MaxValue, NodeShared.CommandLineLimit(Context(PathRules.Posix)));
         Assert.Equal(300, NodeShared.CommandLineLimit(Context(PathRules.Posix, 300)));
         Assert.Equal(300, NodeShared.CommandLineLimit(Context(PathRules.Windows, 300)));
+    }
+
+    [Fact]
+    public void Fills_a_run_up_to_the_limit()
+    {
+        var length = 4 + NodeShared.ArgumentCost("a") + NodeShared.ArgumentCost("b");
+        Assert.Equal([["a", "b"]], NodeShared.SplitByCost(["a", "b"], 4, length));
+        Assert.Equal([["a"], ["b"]], NodeShared.SplitByCost(["a", "b"], 4, length - 1));
     }
 
     [Fact]

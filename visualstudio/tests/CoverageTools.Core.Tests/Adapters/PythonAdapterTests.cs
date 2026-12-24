@@ -31,20 +31,19 @@ public class PythonAdapterTests
     {
         var bench = Bench();
         bench["app/tox.ini"] = "";
-        bench["app/setup.cfg"] = "";
         Assert.Equal(
             new Project
             {
                 Key = "project:/golden-root/app",
                 Adapter = AdapterId.Python,
                 Directory = "/golden-root/app",
-                DefiningFile = "/golden-root/app/setup.cfg",
+                DefiningFile = "/golden-root/app/tox.ini",
                 Name = "app",
                 SupportsPartial = true,
             },
             bench.Detect());
 
-        foreach (var marker in new[] { "setup.py", "pyproject.toml" })
+        foreach (var marker in new[] { "pytest.ini", "setup.cfg", "setup.py", "pyproject.toml" })
         {
             bench[$"app/{marker}"] = "";
             Assert.Equal($"/golden-root/app/{marker}", bench.Detect()!.DefiningFile);
@@ -342,9 +341,11 @@ public class PythonConfigurationTests
     [InlineData("setup.cfg", "[tool:pytest]\naddopts =\n  -q\n  --cov=pkg\n", true)]
     [InlineData("setup.cfg", "[flake8]\nignore = --cov\n[tool:pytest]\naddopts = -q\n", false)]
     [InlineData("tox.ini", "[testenv]\ncommands = pytest --cov\n[pytest]\naddopts = -q\n", false)]
+    [InlineData("tox.ini", "[pytest]\naddopts = -q,--cov\n", true)]
     [InlineData("pyproject.toml", "[tool.pytest]\naddopts = [\"--cov\"]\n", true)]
     [InlineData("pyproject.toml", "[tool.pytest.ini_options]\naddopts = [\n  '-q',\n  '--cov',\n]\n", true)]
     [InlineData("pyproject.toml", "[tool.pytest.ini_options.more]\naddopts = \"--cov\"\n", false)]
+    [InlineData("pyproject.toml", "  [ tool.pytest.ini_options ]  \naddopts = \"--cov\"\n", true)]
     // Tables of a list begin another section, too.
     [InlineData("pyproject.toml", "[tool.pytest.ini_options]\naddopts = \"-q\"\n[[tool.poe.tasks.check.sequence]]\ncmd = \"pytest --cov\"\n", false)]
     [InlineData("pyproject.toml", "[[tool.x]]\n[tool.pytest.ini_options]\naddopts = \"--cov\"\n", true)]

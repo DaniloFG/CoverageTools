@@ -118,6 +118,15 @@ public class JestAdapterTests
         Assert.Equal([$"pnpm exec jest {Coverage} --runInBand"], await bench.Lines());
     }
 
+    [Fact]
+    public async Task Runs_the_program_of_the_project_when_the_package_is_gone()
+    {
+        var bench = Bench("""{"scripts":{"test":"jest"}}""");
+        bench.Project = bench.Detect();
+        bench.Files.Remove("app/package.json");
+        Assert.Equal([$"npx --no-install jest {Coverage}"], await bench.Lines());
+    }
+
     /// <summary>With --runTestsByPath every other argument is an exact path, too, so a pattern in the script adds nothing.</summary>
     [Fact]
     public async Task Runs_exactly_the_files_that_are_selected()
@@ -144,6 +153,15 @@ public class JestAdapterTests
         Assert.Empty(nothing.Steps);
         Assert.Equal("/golden-tmp", nothing.ReportSearchDirectory);
         Assert.Equal("No test files were found in the selected folder.", nothing.Hint);
+    }
+
+    [Fact]
+    public async Task Stops_looking_for_test_files_when_the_run_is_cancelled()
+    {
+        var bench = Bench("""{"jest":{}}""");
+        bench["app/a.test.js"] = "";
+        bench.Cancellation = new CancellationToken(canceled: true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bench.Plan("app"));
     }
 
     [Fact]
