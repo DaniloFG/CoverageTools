@@ -30,13 +30,13 @@ Of commit 3d6949e, in both versions, twice: runs [51456124956](https://github.co
 
 ## Running it
 
-In CI, every push to a pull request that touches `visualstudio/` runs it, and so does every push to `main` that does. To test the extension instead of the probe, change the three variables at the top of the workflow:
+In CI, every push to a pull request that touches `visualstudio/` runs it, and so does every push to `main` that does. It tests the extension. To test the probe instead, for a change to the harness, set the three variables at the top of the workflow:
 
-| Variable | Now | For the extension |
-|---|---|---|
-| `EXTENSION` | `visualstudio/probe/ProbeExtension` | The folder of the project that makes the `.vsix` |
-| `TESTS` | `visualstudio/probe/ProbeTests` | `visualstudio/tests/CoverageTools.VisualStudio.IntegrationTests` |
-| `VSIX` | `CoverageTools.Probe.vsix` | The name of the file in `bin/Release/net472/` |
+| Variable | | For the extension, as it is now | For the probe |
+|---|---|---|---|
+| `EXTENSION` | The folder of the project that makes the `.vsix` | `visualstudio/src/CoverageTools.VisualStudio` | `visualstudio/probe/ProbeExtension` |
+| `TESTS` | The folder of the tests | `visualstudio/tests/CoverageTools.VisualStudio.IntegrationTests` | `visualstudio/probe/ProbeTests` |
+| `VSIX` | The name of the file in `bin/Release/net472/` | `CoverageTools.VisualStudio.vsix` | `CoverageTools.Probe.vsix` |
 
 On a Windows machine, in PowerShell:
 
@@ -189,7 +189,7 @@ The first three and the last are what the tests of Roslyn set, and nothing was t
 - **The row that is selected in a plain WPF tree is white on white** in the dark theme, as in the window of the probe: the colours of the selection come from the theme too, `TreeViewColors.SelectedItemActiveBrushKey` and `SelectedItemActiveTextBrushKey`.
 - `[ProvideToolWindow]` without a style makes a window that floats. `Style = VsDockStyle.Tabbed, Window = ToolWindowGuids80.ErrorList` puts it with the ones at the bottom.
 - A margin is a `FrameworkElement`: UI Automation only sees it if it overrides `OnCreateAutomationPeer`.
-- **A MEF part that cannot be composed fails in silence**: the margin just is not there. The reason is in `%LOCALAPPDATA%\Microsoft\VisualStudio\<hive>\ComponentModelCache\Microsoft.VisualStudio.Default.err`, and in the report of a test that fails.
+- **A MEF part that cannot be composed fails in silence**: the margin just is not there. The reason is in `%LOCALAPPDATA%\Microsoft\VisualStudio\<hive>\ComponentModelCache\Microsoft.VisualStudio.Default.err`, which `Hive.ReadCompositionErrors` reads, and in the report of a test that fails. The lines with nothing but `- C:\….dll` in that file are the list of all the assemblies, not errors.
 - A `.gitignore` with `bin/` hides `c8/bin/`, and the `.vsix` goes without it: the probe has an exception for it.
 
 ## 2022 and 2026
