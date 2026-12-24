@@ -10,8 +10,7 @@ public sealed class PythonAdapter : IAdapter
 {
     private const string NoToolHint = "No coverage tool found in this project's Python environment. Install \"coverage\" or \"pytest-cov\".";
 
-    private const string NoReportHint =
-        "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.";
+    private const string NoReportHint = "The Python tests did not produce a coverage report. Check the test output in the Coverage Tools output.";
 
     /// <summary>
     /// Prints which of the tools can be imported. With <c>-c</c> Python looks for modules in the folder of the project first, which is <c>''</c> here,

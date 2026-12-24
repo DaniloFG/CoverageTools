@@ -151,7 +151,7 @@ public class PythonAdapterTests
             Assert.Equal(step.Arguments.Contains("combine"), step.IgnoreFailure);
         });
         Assert.Equal(("/golden-tmp", false), (plan.ReportSearchDirectory, plan.UnionReports));
-        Assert.Equal("The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.", plan.Hint);
+        Assert.Equal("The Python tests did not produce a coverage report. Check the test output in the Coverage Tools output.", plan.Hint);
     }
 
     [Theory]
