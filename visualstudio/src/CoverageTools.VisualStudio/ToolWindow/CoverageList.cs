@@ -66,6 +66,7 @@ internal sealed class CoverageList : ListBox
         Template = new ControlTemplate(typeof(CoverageList)) { VisualTree = factory };
         ApplyTemplate();
         Viewer = (ScrollViewer)GetTemplateChild(viewer);
+        Viewer.ScrollChanged += OnScrollChanged;
     }
 
     /// <summary>What scrolls the rows, by whole rows.</summary>
@@ -168,6 +169,15 @@ internal sealed class CoverageList : ListBox
             Go(found);
             e.Handled = true;
         });
+    }
+
+    /// <summary>
+    /// WPF decides whether there is a scroll bar before the rows above come down to fill a list that was at its end, and not again when that leaves nothing to
+    /// scroll.
+    /// </summary>
+    private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (Viewer.ScrollableHeight == 0 && Viewer.ComputedVerticalScrollBarVisibility == Visibility.Visible) Viewer.InvalidateMeasure();
     }
 
     private void OnArrowClicked(object? sender, EventArgs e)
