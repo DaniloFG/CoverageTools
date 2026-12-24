@@ -167,17 +167,42 @@ public class RunQueueTests
     [Fact]
     public async Task Jobs_of_one_call_never_start_once_it_is_cancelled()
     {
-        for (var round = 0; round < 50; round++)
+        var queue = new RunQueue();
+        using var call = new CancellationTokenSource();
+        var started = new ConcurrentQueue<int>();
+        var all = Enumerable.Range(0, 5).Select(i => queue.EnqueueAsync(UntilCancelled(i, started), null, call.Token)).ToArray();
+        await Waits.Until(() => !started.IsEmpty);
+        call.Cancel();
+        Assert.Equal(Enumerable.Range(0, 5).Select(i => $"cancelled {i}"), await Task.WhenAll(all).Soon());
+        Assert.Equal([0], started);
+    }
+
+    [Fact]
+    public async Task A_job_that_starts_while_its_call_is_being_cancelled_is_told_so_from_the_start()
+    {
+        var queue = new RunQueue();
+        var jobs = new Jobs(queue);
+        var before = jobs.Add("before");
+        await jobs.Started("before");
+        using var call = new CancellationTokenSource();
+        using var started = new ManualResetEventSlim();
+        var next = queue.EnqueueAsync(
+            token =>
+            {
+                var isTold = token.IsCancellationRequested;
+                started.Set();
+                return Task.FromResult(isTold);
+            },
+            null, call.Token);
+        // A token calls the last one that registered first, so the queue does not know yet.
+        using var registration = call.Token.Register(() =>
         {
-            var queue = new RunQueue();
-            using var call = new CancellationTokenSource();
-            var started = new ConcurrentQueue<int>();
-            var all = Enumerable.Range(0, 5).Select(i => queue.EnqueueAsync(UntilCancelled(i, started), null, call.Token)).ToArray();
-            await Waits.Until(() => !started.IsEmpty);
-            call.Cancel();
-            Assert.Equal(Enumerable.Range(0, 5).Select(i => $"cancelled {i}"), await Task.WhenAll(all).Soon());
-            Assert.Equal([0], started);
-        }
+            jobs.Finish("before");
+            Assert.True(started.Wait(TimeSpan.FromSeconds(30)));
+        });
+        call.Cancel();
+        Assert.True(await next.Soon());
+        Assert.Equal("before", await before.Soon());
     }
 
     [Fact]

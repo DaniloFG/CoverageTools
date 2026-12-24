@@ -57,8 +57,6 @@ public sealed class RunQueue
     /// <param name="cancellationToken">Cancels this job only.</param>
     public Task<T> EnqueueAsync<T>(Func<CancellationToken, Task<T>> job, string? exclusive, CancellationToken cancellationToken)
     {
-        if (cancellationToken.IsCancellationRequested) return Task.Run(() => job(cancellationToken), CancellationToken.None);
-
         var entry = new Entry(exclusive);
         lock (_lock)
         {
