@@ -139,7 +139,7 @@ internal sealed class FakeHost(Journal journal) : IHost
         SaveMode(mode);
     }
 
-    public Task RevealWindowAsync(CancellationToken cancellationToken)
+    public Task RevealWindowAsync()
     {
         journal.Add("RevealWindow");
         return Task.CompletedTask;

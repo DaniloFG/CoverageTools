@@ -203,11 +203,12 @@ internal sealed class ServiceCore : IDisposable
     private async Task RunAsync(Func<IProgress<RunProgress>, CancellationToken, Task> run)
     {
         CancellationToken stopped;
+        string? place;
         lock (_lock)
         {
             if (_isDisposed) return;
             _runs++;
-            stopped = _stop.Token;
+            (stopped, place) = (_stop.Token, PlaceOf(_roots));
         }
         _state.Update(state => state with { IsRunning = true, Notices = [] });
         await TaskScheduler.Default;
@@ -221,7 +222,8 @@ internal sealed class ServiceCore : IDisposable
         }
         lock (_lock) _runs--;
         UpdateRunning();
-        if (_state.Current.Notices.Count > 0) await RevealWindowAsync(stopped);
+        // Also when it was stopped. Where another solution is open by now, the notices are on their way out.
+        if (_state.Current.Notices.Count > 0 && Place == place) await RevealWindowAsync();
     }
 
     private async Task PrepareAndRunAsync(Func<IProgress<RunProgress>, CancellationToken, Task> run, CancellationToken stopped)
@@ -239,14 +241,14 @@ internal sealed class ServiceCore : IDisposable
         }
     }
 
-    private async Task RevealWindowAsync(CancellationToken cancellationToken)
+    private async Task RevealWindowAsync()
     {
         if (IsDisposed) return;
         try
         {
-            await _host.RevealWindowAsync(cancellationToken);
+            await _host.RevealWindowAsync();
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (IsDisposed)
         {
         }
         catch (Exception error)

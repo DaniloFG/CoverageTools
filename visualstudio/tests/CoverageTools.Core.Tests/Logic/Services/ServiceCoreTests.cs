@@ -243,6 +243,46 @@ public class ServiceCoreTests
         Assert.Equal([Failure], _state.Current.Notices);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_window_comes_in_sight_for_a_run_that_was_stopped_after_a_failure_too(bool isStoppedWhereItIsShown) => MainThread.Run(async factory =>
+    {
+        using var core = Core(factory);
+        core.Open(Solution);
+        _engine.Run = (_, token) => FailAndGoOnAsync(token);
+        var run = core.RunAllAsync();
+        await UntilAsync(() => _state.Current.Notices.Count > 0);
+
+        if (isStoppedWhereItIsShown) _host.Displays[0].Cancel();
+        else core.Stop();
+        await run.WaitAsync(Limit);
+
+        Assert.Equal("RevealWindow", _journal.Lines[^1]);
+        Assert.Equal([Failure], _state.Current.Notices);
+        Assert.Empty(_log);
+    });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/other")]
+    public void No_window_comes_in_sight_for_a_run_whose_solution_was_closed(string? next) => MainThread.Run(async factory =>
+    {
+        using var core = Core(factory);
+        core.Open(Solution);
+        _engine.Run = (_, token) => FailAndGoOnAsync(token);
+        var run = core.RunAllAsync();
+        await UntilAsync(() => _state.Current.Notices.Count > 0);
+
+        // On a pool thread, the run ends within the call: before its notices are taken away.
+        await Task.Run(() => core.Open(next is null ? null : WorkspaceRoots.ForFolder(next, PathRules.Posix)));
+        await run.WaitAsync(Limit);
+
+        Assert.DoesNotContain("RevealWindow", _journal.Lines);
+        Assert.Empty(_state.Current.Notices);
+        Assert.Empty(_log);
+    });
+
     [Fact]
     public void Cancelling_a_run_where_it_is_shown_leaves_the_others() => MainThread.Run(async factory =>
     {
@@ -571,6 +611,15 @@ public class ServiceCoreTests
     private static int Count<T>(List<T> list)
     {
         lock (list) return list.Count;
+    }
+
+    /// <summary>One project fails, and the next one runs until it is cancelled.</summary>
+    private Task FailAndGoOnAsync(CancellationToken token)
+    {
+        _engine.Raise(Failure);
+        var cancelled = new TaskCompletionSource();
+        token.Register(cancelled.SetResult);
+        return cancelled.Task;
     }
 
     private static async Task UntilCancelledAsync(CancellationToken token)

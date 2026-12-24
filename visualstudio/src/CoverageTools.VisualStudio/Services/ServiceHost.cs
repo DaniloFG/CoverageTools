@@ -35,7 +35,7 @@ internal sealed class ServiceHost(
         options.SaveSettingsToStorage();
     }
 
-    public Task RevealWindowAsync(CancellationToken cancellationToken) => windows.RevealCoverageAsync(cancellationToken);
+    public Task RevealWindowAsync() => windows.RevealCoverageAsync();
 
     private sealed class NoDisplay : IRunDisplay
     {

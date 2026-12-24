@@ -17,8 +17,8 @@ internal interface IHost
     /// <summary>Keeps how runs are scheduled in the user's options. On the UI thread.</summary>
     void SaveRunMode(RunMode mode);
 
-    /// <summary>Brings the coverage window in sight, and leaves the focus where it is.</summary>
-    Task RevealWindowAsync(CancellationToken cancellationToken);
+    /// <summary>Brings the coverage window in sight, and leaves the focus where it is. Only the end of Visual Studio cancels it.</summary>
+    Task RevealWindowAsync();
 }
 
 /// <summary>Any thread. What is reported after the end is dropped.</summary>
