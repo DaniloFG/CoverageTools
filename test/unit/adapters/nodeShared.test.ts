@@ -236,4 +236,6 @@ test('scriptCommandWords reads all the commands of the longest script there can 
   expect(scriptCommandWords({ scripts: { test: 'yarn x', x: longest } }).at(-1)).toEqual(['mocha', '--watch']);
   const words = scriptCommandWords({ scripts: { test: `${'yarn x;'.repeat(3)}mocha`, x: `${'a'.repeat(90_000)};b` } });
   expect(words.map(w => w[0].length)).toEqual([4, 90_000, 1, 4, 90_000, 1, 4]);
+  // Each command gets the arguments that are given to the script.
+  expect(scriptCommandWords({ scripts: { test: `yarn x ${'b'.repeat(70_000)}`, x: 'a;a;a;a' } })).toHaveLength(3);
 });

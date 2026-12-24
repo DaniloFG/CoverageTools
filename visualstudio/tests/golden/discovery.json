@@ -6188,6 +6188,11 @@
       "expected": null
     },
     {
+      "name": "vite.config.ts: a parameter named test",
+      "files": { "app/package.json": "{}", "app/vite.config.ts": "export default defineConfig((test: ConfigEnv) => ({ plugins: [] }));" },
+      "expected": null
+    },
+    {
       "name": "vite.config.ts: C++ colons",
       "files": { "app/package.json": "{}", "app/vite.config.ts": "export default { test::x };" },
       "expected": null
