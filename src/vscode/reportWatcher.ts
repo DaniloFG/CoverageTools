@@ -15,7 +15,7 @@ import { applyReport } from '../watcher/apply';
 import { ownerOf, ownersOf, resultsRootOf, unownedKey } from '../watcher/attribution';
 import { ReportBatcher, type IngestResult } from '../watcher/batcher';
 import { ingestCoverageData } from '../watcher/coveragepy';
-import type { FileEvent, FileEventSource } from './fileEvents';
+import { mayBeFolder, type FileEvent, type FileEventSource } from './fileEvents';
 
 /** Quiet time after the last event of a group before its report is read. */
 const WATCH_DEBOUNCE_MS = 750;
@@ -23,21 +23,10 @@ const WATCH_DEBOUNCE_MS = 750;
 const RETRY_MS = 1_000;
 /** At most this many report files are looked at in one created folder, then only the recent ones are kept. */
 const MAX_FOLDER_RESULTS = 200;
-/** At most this many created paths wait for the next scan; further ones of the same burst are not looked at. */
 /** At most this many recent reports of one created folder are loaded. */
 const MAX_FOLDER_REPORTS = 50;
+/** At most this many created paths wait for the next scan; further ones of the same burst are not looked at. */
 const MAX_PENDING_DIRS = 1_000;
-/** Extensions of files that are certainly not folders: a created `a.ts` costs no stat, a created `my.results` does. */
-const FILE_EXTENSIONS = new Set([
-  'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'pyc', 'cs', 'csproj', 'sln', 'java', 'kt', 'go', 'rs', 'rb', 'php', 'c', 'cc', 'cpp', 'h', 'hpp',
-  'md', 'txt', 'log', 'yml', 'yaml', 'toml', 'ini', 'cfg', 'lock', 'html', 'css', 'scss', 'map', 'svg', 'png', 'jpg', 'gif', 'zip', 'tgz', 'gz',
-  'sh', 'ps1', 'bat', 'dll', 'exe', 'pdb', 'so', 'o', 'class', 'jar', 'tmp', 'swp', 'bak', 'orig', 'json', 'xml', 'info', 'lcov', 'sqlite', 'db',
-]);
-
-function mayBeFolder(name: string): boolean {
-  const dot = name.lastIndexOf('.');
-  return dot < 0 || !FILE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
-}
 /** At most this many created folders are searched per quiet period (the outermost ones). */
 const MAX_FOLDER_SCANS = 200;
 /**
@@ -89,7 +78,7 @@ const posixRelative = (from: string, to: string): string => nodePath.relative(fr
  * timer and probes no interpreter.
  *
  * A folder created with reports already inside comes as one event for the folder (VS Code drops the
- * children's). Created extension-less paths are collected over one quiet period; then only the
+ * children's). Created paths that may be folders are collected over one quiet period; then only the
  * outermost ones are stat'ed and, if they are folders, searched for report names (at most
  * MAX_FOLDER_RESULTS each). Of what is found, only reports written in the last RECENT_REPORT_MS are
  * loaded: a folder moved or copied in brings its old reports, which are not loaded.
@@ -98,7 +87,7 @@ export class ReportWatcher {
   private readonly batcher: ReportBatcher;
   /** Per watched workspace folder: its report globs and excludes, compiled once. */
   private readonly matchers = new Map<string, Matcher>();
-  /** Created extension-less paths waiting for the quiet period to end, with their event. */
+  /** Created paths that may be folders, waiting for the quiet period to end, with their event. */
   private readonly createdDirs = new Map<string, FileEvent>();
   private scanTimer: ReturnType<typeof setTimeout> | undefined;
   /** The keys of the projects that share a group: a run of any of them may be what wrote its reports. */
@@ -161,7 +150,7 @@ export class ReportWatcher {
     const matcher = this.matchers.get(e.folder);
     if (matcher === undefined) return;
     if (matcher.globs.test(e.rel)) this.batcher.push(e.path);
-    // A name without a file extension may be a folder created with reports in it (`coverage`, a TestResults run).
+    // It may be a folder created with reports in it (`coverage`, a TestResults run).
     else if (e.kind === 'create' && e.rel !== '' && mayBeFolder(e.name)) this.queueCreated(e);
   }
 

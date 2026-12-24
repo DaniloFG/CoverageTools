@@ -3,7 +3,7 @@ import type { Adapter, FsReader, Project } from '../adapters/types';
 import { discover, MARKER_FILE, refreshFile, type DiscoveryState, type TestFileCache } from '../discovery';
 import type { Settings } from '../settings';
 import { isWithin } from '../watcher/attribution';
-import type { FileEvent, FileEventSource } from './fileEvents';
+import { mayBeFolder, type FileEvent, type FileEventSource } from './fileEvents';
 import type { VSCodeFsReader } from './fsReader';
 
 /** Quiet time after the last change that can add or remove a project before discovery runs again. */
@@ -45,8 +45,8 @@ export interface ProjectDiscoveryDeps {
  * discovery setting change, and a `refreshFile` for a test file created, changed or deleted inside a
  * project. Events are sorted out by name with no file access: only a path that a containing project
  * could take as a test file (any `.cs` file of a .NET test project, a name a Node or Python adapter
- * accepts), a Python test name anywhere, or an extension-less path created or deleted (a folder moved
- * in or out) is re-evaluated; a burst of more than MAX_PENDING such paths becomes one discovery. The
+ * accepts), a Python test name anywhere, or a path created or deleted that may be a folder (moved in
+ * or out) is re-evaluated; a burst of more than MAX_PENDING such paths becomes one discovery. The
  * only timer is the debounce.
  */
 export class ProjectDiscovery {
@@ -153,8 +153,8 @@ export class ProjectDiscovery {
     }
     // A discovery is due: it will see this change too.
     if (this.timer !== undefined) return;
-    // A name without an extension may be a directory moved in or deleted; directories do not "change".
-    if ((!name.includes('.') && e.kind !== 'change' && e.rel !== '') || PYTHON_TEST.test(name)) {
+    // What may be a directory was perhaps moved in or deleted; directories do not "change".
+    if ((e.kind !== 'change' && e.rel !== '' && mayBeFolder(name)) || PYTHON_TEST.test(name)) {
       this.enqueue(e);
       return;
     }

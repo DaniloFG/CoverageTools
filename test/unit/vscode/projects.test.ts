@@ -158,6 +158,38 @@ test('a test file saved inside a project is re-evaluated without a search', asyn
   expect(discovery.current?.testFiles.get(`project:${n(n('/w/web/package.json'))}`)).toEqual([n('/w/web/a.test.js'), n('/w/web/b.test.js')]);
 });
 
+test('a folder that is created or deleted is seen whatever its name, one with a dot included', async () => {
+  const names = (): string[] => discovery.projects().map(p => p.name);
+  files.set(n('/w/tests/App.Tests/App.Tests.csproj'), VSTEST_CSPROJ);
+  fire('create', n('/w/tests/App.Tests'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(names()).toEqual(['T', 'App.Tests', 'web']);
+
+  // Renamed: two events, and none for what is in it.
+  files.delete(n('/w/tests/App.Tests/App.Tests.csproj'));
+  files.set(n('/w/tests/Api.Tests/Api.Tests.csproj'), VSTEST_CSPROJ);
+  fire('delete', n('/w/tests/App.Tests'));
+  fire('create', n('/w/tests/Api.Tests'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(names()).toEqual(['T', 'Api.Tests', 'web']);
+
+  files.delete(n('/w/tests/Api.Tests/Api.Tests.csproj'));
+  fire('delete', n('/w/tests/Api.Tests'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(names()).toEqual(['T', 'web']);
+  expect(discoveries()).toBe(4);
+});
+
+test('a file that is created or deleted and can be no folder costs nothing', async () => {
+  for (const name of ['README.md', 'Pages/Index.cshtml', 'Pages/Counter.razor', 'Texts.resx', 'logo.svg', 'App.user']) {
+    fire('create', n(`/w/T/${name}`));
+    fire('delete', n(`/w/T/${name}`));
+  }
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(h.io).toEqual([]);
+  expect(readers).toBe(0);
+});
+
 test('marker events make exactly one discovery, 750 ms after the last one', async () => {
   fire('change', n('/w/web/package.json'));
   fire('change', n('/w/T/T.csproj'));
