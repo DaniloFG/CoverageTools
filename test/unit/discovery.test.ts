@@ -14,6 +14,7 @@ import { vitestAdapter } from '../../src/adapters/vitest';
 import { discover, refreshFile, resolveTarget, type DiscoveryState } from '../../src/discovery';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings';
 import { nodeFsReader } from '../e2e/helpers';
+import { processorSeconds } from './adapters/processorTime';
 
 /**
  * Stands in for the MTP adapter until it exists: a test project on Microsoft.Testing.Platform, with
@@ -593,6 +594,18 @@ test('custom commands apply after the nesting rule', async () => {
   ]);
   expect(outer.testFiles.get(outer.projects[0].key)).toEqual([at(root, 'root.test.js')]);
 });
+
+test('a selection of thousands of test files is resolved at once, with the files of a state that has changed', async () => {
+  const project: Project = { key: 'project:app', adapter: 'vitest', ecosystem: 'node', dir: path.resolve('/w/app'), name: 'app', supportsPartial: true, meta: {} };
+  const files = Array.from({ length: 8_000 }, (_, i) => path.join(project.dir, 'src', `feature${i % 100}`, `component${i}.test.ts`));
+  const state: DiscoveryState = {
+    folders: [project.dir], projects: [project], testFiles: new Map([[project.key, files]]), solutions: new Map(), runnablePaths: new Set(files),
+  };
+  const found = (from: DiscoveryState, paths: readonly string[]): number => paths.filter(p => resolveTarget(p, false, from).length === 1).length;
+  expect(await processorSeconds(() => expect(found(state, files)).toBe(files.length))).toBeLessThan(5);
+  expect(found({ ...state, testFiles: new Map([[project.key, files.slice(1)]]) }, files.slice(0, 2))).toBe(1);
+  expect(resolveTarget(path.join(project.dir, 'src', 'component.ts'), false, state)).toEqual([]);
+}, 120_000);
 
 test('resolveTarget on a directory with nested projects also runs the tests of the enclosing project there', async () => {
   const root = await tree({

@@ -75,6 +75,15 @@ const CASE_INSENSITIVE = process.platform === 'win32';
 const cmp = (p: string): string => (CASE_INSENSITIVE ? path.resolve(p).toLowerCase() : path.resolve(p));
 const samePath = (a: string, b: string): boolean => cmp(a) === cmp(b);
 
+/** What `cmp` gives for the test files of a state, whose lists never change: a selection asks for thousands of files, one by one. */
+const compared = new WeakMap<readonly string[], Set<string>>();
+
+function hasPath(files: readonly string[], p: string): boolean {
+  let paths = compared.get(files);
+  if (paths === undefined) compared.set(files, (paths = new Set(files.map(cmp))));
+  return paths.has(cmp(p));
+}
+
 /** Whether `child` is `parent` or inside it. */
 const atOrUnder = (child: string, parent: string): boolean => relativeWithin(parent, child) !== undefined;
 
@@ -407,7 +416,7 @@ export function resolveTarget(p: string, isDirectory: boolean, state: DiscoveryS
     for (const [sln, keys] of state.solutions) {
       if (samePath(sln, p)) return keys.flatMap(k => state.projects.filter(x => x.key === k)).map(full);
     }
-    return state.projects.filter(x => x.supportsPartial && filesOf(x).some(f => samePath(f, p))).map(x => partial(x));
+    return state.projects.filter(x => x.supportsPartial && hasPath(filesOf(x), p)).map(x => partial(x));
   }
   const inside = state.projects.filter(x => atOrUnder(x.dir, p));
   const enclosing: Array<{ project: Project; target: RunTarget }> = [];
