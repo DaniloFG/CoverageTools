@@ -13,13 +13,17 @@ const SKIPPED_DIRS = new Set(['node_modules', 'bin', 'obj', '.venv', 'venv', '.t
  * The configuration files pytest picks from, in its order of precedence: in a directory it reads
  * the first of these that exists (`always`) or that has a pytest section, and only that one.
  */
-const PYTEST_CONFIGS: ReadonlyArray<{ file: string; header: RegExp; toml: boolean; always: boolean }> = [
-  { file: 'pytest.ini', header: /^\[\s*pytest\s*\]$/, toml: false, always: true },
-  { file: '.pytest.ini', header: /^\[\s*pytest\s*\]$/, toml: false, always: true },
-  { file: 'pyproject.toml', header: /^\[\s*tool\.pytest(\.ini_options)?\s*\]$/, toml: true, always: false },
-  { file: 'tox.ini', header: /^\[\s*pytest\s*\]$/, toml: false, always: false },
-  { file: 'setup.cfg', header: /^\[\s*tool:pytest\s*\]$/, toml: false, always: false },
+const PYTEST_CONFIGS: ReadonlyArray<{ file: string; sections: readonly string[]; always: boolean }> = [
+  { file: 'pytest.toml', sections: ['pytest'], always: true },
+  { file: '.pytest.toml', sections: ['pytest'], always: true },
+  { file: 'pytest.ini', sections: ['pytest'], always: true },
+  { file: '.pytest.ini', sections: ['pytest'], always: true },
+  { file: 'pyproject.toml', sections: ['tool.pytest', 'tool.pytest.ini_options'], always: false },
+  { file: 'tox.ini', sections: ['pytest'], always: false },
+  { file: 'setup.cfg', sections: ['tool:pytest'], always: false },
 ];
+/** The header of a section, with its name; a table of a list in TOML (`[[name]]`) begins one, too, and has none here. */
+const SECTION_HEADER = /^\[(?:\[[^\]]*\]|([^\]]*))\]\s*(?:[#;].*)?$/s;
 /** Without a workspace folder to stop at, how many parent directories are searched for a configuration. */
 const MAX_CONFIG_LEVELS_UP = 5;
 /** `--cov` or `--cov=<source>` as an option of its own (not `--cov-report`, `--no-cov`…). */
@@ -106,19 +110,19 @@ export async function withPythonFallback<T>(
 function stripComment(line: string, toml: boolean): string {
   const trimmed = line.trim();
   if (trimmed.startsWith('#') || (!toml && trimmed.startsWith(';'))) return '';
-  const inline = toml ? /(^|\s)#.*$/ : /(^|\s)[#;].*$/;
+  const inline = toml ? /(^|\s)#.*$/s : /(^|\s)[#;].*$/s;
   return line.replace(inline, '');
 }
 
-/** The lines of the section whose header matches `header`, comments removed; undefined without that section. */
-function sectionLines(text: string, header: RegExp, toml: boolean): string[] | undefined {
+/** The lines of the sections with these names, comments removed; undefined without such a section. */
+function sectionLines(text: string, sections: readonly string[], toml: boolean): string[] | undefined {
   const out: string[] = [];
   let inside = false;
   let found = false;
   for (const raw of text.split(/\r?\n/)) {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith('[') && /^\[[^\]]*\]\s*(#.*)?$/.test(trimmed)) {
-      inside = header.test(trimmed.replace(/\s*#.*$/, ''));
+    const header = SECTION_HEADER.exec(raw.trim());
+    if (header !== null) {
+      inside = header[1] !== undefined && sections.includes(header[1].trim());
       found ||= inside;
       continue;
     }
@@ -129,10 +133,10 @@ function sectionLines(text: string, header: RegExp, toml: boolean): string[] | u
 
 /** The pytest section of the configuration file pytest would read in `dir`; undefined when it reads none there. */
 async function selectedConfig(dir: string, fs: FsReader): Promise<string[] | undefined> {
-  for (const { file, header, toml, always } of PYTEST_CONFIGS) {
+  for (const { file, sections, always } of PYTEST_CONFIGS) {
     const text = await fs.readText(path.join(dir, file));
     if (text === undefined) continue;
-    const lines = sectionLines(text, header, toml);
+    const lines = sectionLines(text, sections, file.endsWith('.toml'));
     if (lines !== undefined) return lines;
     if (always) return [];
   }
