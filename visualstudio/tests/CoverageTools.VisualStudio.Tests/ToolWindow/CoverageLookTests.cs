@@ -25,7 +25,7 @@ public class CoverageLookTests
 
     /// <summary>
     /// All that is behind has one colour here, and all that is said another. The edges of a letter are a mix of the two, a little different for each part of
-    /// the colour: what is of neither has too much of a third part, or too little of all.
+    /// the colour, and not always quite opaque: what is of neither has too much of a third part, or too little of all.
     /// </summary>
     [WpfTheory]
     [InlineData(true)]
@@ -51,7 +51,7 @@ public class CoverageLookTests
                 for (var x = 0; x < picture.Width; x++)
                 {
                     var color = picture[x, y];
-                    if (color.A == 255 && isOfThem(color)) continue;
+                    if (color.A >= 253 && isOfThem(color)) continue;
                     var element = VisualTreeHelper.HitTest(scene.Control, new Point(x, y))?.VisualHit;
                     Assert.Fail($"{when}, the pixel at {x}, {y} is {color} and not of {colours}. It is in a {element?.GetType().Name ?? "hole"}.");
                 }
