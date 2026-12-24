@@ -14,8 +14,8 @@ internal sealed class DiscoveryReader(IFileReader files) : IFileReader
 
     public PathRules Rules => files.Rules;
 
-    /// <summary>The Python tests of the folder whose projects are being told.</summary>
-    public IReadOnlyList<string> PythonTests { get; set; } = [];
+    /// <summary>The Python tests of the folder whose projects are being told, by each directory they are in.</summary>
+    public ILookup<string, string> PythonTests { get; set; } = Enumerable.Empty<string>().ToLookup(test => test);
 
     public string? ReadText(string path) => _texts.GetOrAdd(path, files.ReadText);
 
@@ -26,7 +26,7 @@ internal sealed class DiscoveryReader(IFileReader files) : IFileReader
     public IReadOnlyList<string> Find(
         string directory, IReadOnlyList<string> include, IReadOnlyList<string> exclude, CancellationToken cancellationToken = default) =>
         include.All(DiscoveryFiles.PythonTests.Contains)
-            ? PythonTests
+            ? PythonTests[directory]
                 .Where(test => Rules.RelativeWithin(directory, test) is { } relative
                     && Glob.MatchesAny(relative, include)
                     && !Glob.MatchesAny(relative, exclude))

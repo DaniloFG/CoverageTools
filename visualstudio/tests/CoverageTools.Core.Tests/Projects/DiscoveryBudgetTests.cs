@@ -1,4 +1,5 @@
 using CoverageTools.Core.Adapters;
+using CoverageTools.Core.Tests.Model;
 using CoverageTools.Core.Tests.Support;
 
 namespace CoverageTools.Core.Tests.Projects;
@@ -12,12 +13,7 @@ public class DiscoveryBudgetTests
     public void A_large_tree_is_searched_once_and_little_of_it_is_read()
     {
         var files = MakeTree();
-        var request = new DiscoveryRequest
-        {
-            Folders = [new(files.Root, "")],
-            Settings = new Dictionary<string, Settings> { [files.Root] = Settings.Default },
-            Adapters = AdapterRegistry.ForDiscovery,
-        };
+        var request = RequestFor(files, Settings.Default);
 
         var state = new Discovery().Discover(request, files, CancellationToken.None);
 
@@ -39,6 +35,53 @@ public class DiscoveryBudgetTests
         new Discovery().Discover(request, files, CancellationToken.None);
         Assert.DoesNotContain(files.Read, path => path.EndsWith(".cs"));
     }
+
+    /// <summary>What each project costs may not depend on how many tests the others have. The search of the reader takes a third of the limit.</summary>
+    [Fact]
+    public void Hundreds_of_Python_projects_take_less_than_100_MB_to_tell()
+    {
+        const int Projects = 300;
+        const int Tests = 30;
+        var files = new MemoryReader();
+        for (var i = 0; i < Projects; i++)
+        {
+            files.Write($"packages/service{i}/pyproject.toml", "[project]\nname = \"service\"\n");
+            for (var test = 0; test < Tests; test++) files.Write($"packages/service{i}/tests/test_feature{test}.py", "");
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var state = new Discovery().Discover(RequestFor(files, Settings.Default), files, CancellationToken.None);
+
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100 * 1024 * 1024);
+        Assert.Equal(Projects, state.Projects.Count);
+        Assert.All(state.Projects, project => Assert.Equal((AdapterId.Python, Tests), (project.Adapter, state.TestFiles[project.Key].Count)));
+    }
+
+    [Fact]
+    public void A_hundred_thousand_commands_are_sorted_out_at_once()
+    {
+        const int Count = 100_000;
+        var files = new MemoryReader();
+        files.Write("app/readme.md", "");
+        files.Write("app/py/test_a.py", "");
+        files.Write("lib/test_b.py", "");
+        // All of them for the same folder, but for the first one: it is inside it.
+        var commands = Enumerable.Range(0, Count).Select(i => KeyValuePair.Create($"app/{i}/..", $"make {i}")).Prepend(new("app/py", "make py")).ToArray();
+
+        var state = Bounded.Run(() =>
+            new Discovery().Discover(RequestFor(files, Settings.Default with { Commands = commands }), files, CancellationToken.None));
+
+        Assert.Equal([(AdapterId.Python, files.Root), (AdapterId.Custom, files.At("app"))], state.Projects.Select(project => (project.Adapter, project.Directory)));
+        Assert.Equal("make 0", state.Projects[1].Command);
+        Assert.Equal([files.At("lib/test_b.py")], state.TestFiles[state.Projects[0].Key]);
+    }
+
+    private static DiscoveryRequest RequestFor(MemoryReader files, Settings settings) => new()
+    {
+        Folders = [new(files.Root, "")],
+        Settings = new Dictionary<string, Settings> { [files.Root] = settings },
+        Adapters = AdapterRegistry.ForDiscovery,
+    };
 
     private static MemoryReader MakeTree()
     {

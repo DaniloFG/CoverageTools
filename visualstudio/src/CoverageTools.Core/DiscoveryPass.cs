@@ -10,6 +10,9 @@ internal sealed class DiscoveryPass(DiscoveryRequest request, IFileReader files,
     private readonly Dictionary<string, DiscoveryScan> _scans = [];
     private readonly List<string> _solutions = [];
 
+    /// <summary>The directories of the commands, none of them inside another one.</summary>
+    private readonly HashSet<string> _commanded = new(files.Rules.Comparer);
+
     /// <summary>Those of every folder, and whether a command runs them.</summary>
     private readonly List<(string File, bool IsCovered)> _pythonTests = [];
 
@@ -22,7 +25,7 @@ internal sealed class DiscoveryPass(DiscoveryRequest request, IFileReader files,
         {
             // Only after the nesting rule does a command take the place of what is in its directory: a project left out for those inside it
             // stays out when one of them gets a command.
-            var found = ProjectsIn(folder, commands).Where(project => !IsCovered(project.Directory, commands));
+            var found = ProjectsIn(folder).Where(project => CommandedAt(project.Directory) is null);
             var ordered = commands
                 .Where(command => command.WorkspaceFolder == folder.Path)
                 .Concat(found)
@@ -33,9 +36,10 @@ internal sealed class DiscoveryPass(DiscoveryRequest request, IFileReader files,
         }
 
         var owners = new DiscoveryOwners(projects, _rules);
+        var pythonTests = ByDirectory(_pythonTests.Where(test => !test.IsCovered).Select(test => test.File));
         var testFiles = projects
             .Where(project => project.SupportsPartial)
-            .ToDictionary(project => project.Key, project => TestFilesOf(project, owners));
+            .ToDictionary(project => project.Key, project => TestFilesOf(project, owners, pythonTests));
         var listed = new HashSet<string>(testFiles.Values.SelectMany(files => files), _rules.Comparer);
         var others = _pythonTests.Select(test => test.File).Where(test => !listed.Contains(test)).ToArray();
         return DiscoveryStates.Make(request, _rules, projects, testFiles, others, Solutions(projects));
@@ -47,16 +51,18 @@ internal sealed class DiscoveryPass(DiscoveryRequest request, IFileReader files,
     private IReadOnlyList<Project> CommandProjects()
     {
         var all = request.Folders.SelectMany(folder => DiscoveryStates.CommandsOf(folder, request, _rules)).Where(command =>
-            files.KindOf(command.Directory) == PathKind.Directory).ToArray();
-        return all
-            .Where(command => !all.Any(other =>
-                other.Directory.Length < command.Directory.Length && _rules.IsWithin(other.Directory, command.Directory)))
-            .ToArray();
+            _reader.KindOf(command.Directory) == PathKind.Directory).ToArray();
+        var directories = new HashSet<string>(all.Select(command => command.Directory), _rules.Comparer);
+        var outer = all.Where(command => !DiscoveryOwners.DirectoriesAbove(command.Directory, _rules).Any(directories.Contains)).ToArray();
+        _commanded.UnionWith(outer.Select(command => command.Directory));
+        return outer;
     }
 
-    private bool IsCovered(string path, IReadOnlyList<Project> commands) => commands.Any(command => _rules.IsWithin(command.Directory, path));
+    /// <summary>The directory whose command runs what is at a path: the path itself or one above it. Null when there is none.</summary>
+    private string? CommandedAt(string path) =>
+        _commanded.Contains(path) ? path : DiscoveryOwners.DirectoriesAbove(path, _rules).FirstOrDefault(_commanded.Contains);
 
-    private IEnumerable<Project> ProjectsIn(RootFolder folder, IReadOnlyList<Project> commands)
+    private IEnumerable<Project> ProjectsIn(RootFolder folder)
     {
         var settings = DiscoveryStates.SettingsOf(folder.Path, request);
         var found = files.Find(folder.Path, DiscoveryFiles.GlobsFor(folder), settings.Exclude, cancellationToken);
@@ -72,14 +78,20 @@ internal sealed class DiscoveryPass(DiscoveryRequest request, IFileReader files,
             inner.Length == 0 ? scan[kind] : scan[kind].Where(file => !inner.Any(other => _rules.IsWithin(other, file))).ToArray();
 
         _solutions.AddRange(Own(DiscoveryFileKind.Solution));
-        _reader.PythonTests = Own(DiscoveryFileKind.PythonTest);
+        var pythonTests = Own(DiscoveryFileKind.PythonTest);
+        _reader.PythonTests = ByDirectory(pythonTests);
         var markers = new HashSet<string>(Own(DiscoveryFileKind.PythonMarker).Select(_rules.DirName), _rules.Comparer);
         var projects = Detect(Ecosystem.Dotnet, Own(DiscoveryFileKind.DotnetProject).Where(file => request.DotnetProjects?.Contains(file) != false))
             .Concat(Detect(Ecosystem.Node, Own(DiscoveryFileKind.NodePackage)))
-            .Concat(Detect(Ecosystem.Python, PythonDirectories(folder, markers, commands)))
+            .Concat(Detect(Ecosystem.Python, PythonDirectories(folder, pythonTests, markers)))
             .ToArray();
         return WithoutNested(projects, settings.NestedProjects).Select(project => project with { WorkspaceFolder = folder.Path });
     }
+
+    /// <summary>Files by each directory they are in, for those below one to be told without a look at all the others.</summary>
+    private ILookup<string, string> ByDirectory(IEnumerable<string> files) => files
+        .SelectMany(file => DiscoveryOwners.DirectoriesAbove(file, _rules), (file, directory) => (file, directory))
+        .ToLookup(pair => pair.directory, pair => pair.file, _rules.Comparer);
 
     /// <summary>For each candidate, what the first adapter that knows it says it is.</summary>
     private IEnumerable<Project> Detect(Ecosystem ecosystem, IEnumerable<string> candidates)
@@ -94,18 +106,18 @@ internal sealed class DiscoveryPass(DiscoveryRequest request, IFileReader files,
     }
 
     /// <summary>The nearest directory with a marker above each Python test, and the folder itself where there is none.</summary>
-    private IEnumerable<string> PythonDirectories(RootFolder folder, HashSet<string> markers, IReadOnlyList<Project> commands)
+    private IEnumerable<string> PythonDirectories(RootFolder folder, IReadOnlyList<string> tests, HashSet<string> markers)
     {
         var known = new HashSet<string>(_rules.Comparer);
-        foreach (var test in _reader.PythonTests)
+        foreach (var test in tests)
         {
             var directory = DiscoveryOwners.DirectoriesAbove(test, _rules)
                 .TakeWhile(above => above.Length > folder.Path.Length)
                 .FirstOrDefault(markers.Contains) ?? folder.Path;
-            var command = commands.FirstOrDefault(command => _rules.IsWithin(command.Directory, test));
-            _pythonTests.Add((test, IsCovered: command is not null));
+            var commanded = CommandedAt(test);
+            _pythonTests.Add((test, IsCovered: commanded is not null));
             // A project around the directory of the command would run the test a second time.
-            if (command is not null && !_rules.IsWithin(command.Directory, directory)) continue;
+            if (commanded is not null && !_rules.IsWithin(commanded, directory)) continue;
             if (known.Add(directory)) yield return directory;
         }
     }
@@ -125,10 +137,10 @@ internal sealed class DiscoveryPass(DiscoveryRequest request, IFileReader files,
             return group.Where(project => !DiscoveryOwners.DirectoriesAbove(project.Directory, _rules).Any(directories.Contains));
         });
 
-    private IReadOnlyList<string> TestFilesOf(Project project, DiscoveryOwners owners)
+    private IReadOnlyList<string> TestFilesOf(Project project, DiscoveryOwners owners, ILookup<string, string> pythonTests)
     {
         var candidates = project.Ecosystem == Ecosystem.Python
-            ? _pythonTests.Where(test => !test.IsCovered).Select(test => test.File)
+            ? pythonTests[project.Directory]
             : _scans[project.WorkspaceFolder!].Below(project.Directory, DiscoveryStates.TestsOf(project.Ecosystem));
         return candidates
             .Where(file => owners.Owns(project, file) && DiscoveryStates.IsTest(project, file, request, files, cancellationToken))
