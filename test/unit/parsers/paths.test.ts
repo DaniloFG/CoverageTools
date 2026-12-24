@@ -104,6 +104,14 @@ test('Windows: backslashes and drive-letter case are normalized', () => {
   expect(resolveReportPath('/_/src/a.cs', [], c, path.win32)).toBe('C:\\w\\src\\a.cs');
 });
 
+test('Windows: an absolute path without a drive is on the drive of the report', () => {
+  const c = ctxOf(['D:\\src\\a.cs', 'D:\\w\\src\\a.cs'], 'D:\\w\\TestResults', ['D:\\w']);
+  expect(resolveReportPath('/src/a.cs', [], c, path.win32)).toBe('D:\\src\\a.cs');
+  expect(resolveReportPath('\\src\\a.cs', ['D:\\w'], c, path.win32)).toBe('D:\\src\\a.cs');
+  const share = ctxOf(['\\\\nas\\dev\\src\\a.cs'], '\\\\nas\\dev\\w\\TestResults', ['\\\\nas\\dev\\w']);
+  expect(resolveReportPath('/src/a.cs', [], share, path.win32)).toBe('\\\\nas\\dev\\src\\a.cs');
+});
+
 test('a report outside every root tries the roots before the report directory\'s ancestors', () => {
   const c = ctxOf(['/tmp/src/a.js', '/w/src/a.js', '/tmp/run-1/only-up.js'], '/tmp/run-1/cov', ['/w']);
   expect(resolveReportPath('src/a.js', [], c, path.posix)).toBe('/w/src/a.js');

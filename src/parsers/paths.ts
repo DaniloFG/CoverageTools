@@ -65,7 +65,7 @@ function searchDirs(ctx: ParseContext, pathImpl: PathImpl): readonly string[] {
 
 /**
  * Resolves a path written in a coverage report to an existing file, or undefined. Tries, in order:
- * 1. an absolute path as it is;
+ * 1. an absolute path as it is (on Windows, one without a drive is on the drive of the report);
  * 2. for a relative path, each `<source>` + path (a relative source is taken from the report directory);
  * 3. for a relative path, the report directory and each of its ancestors + path, walking upward and
  *    stopping at (and including) the innermost workspace root that contains the report directory;
@@ -92,7 +92,8 @@ export function resolveReportPath(
   if (rawRest !== undefined) deterministic.push(rawRest);
 
   if (pathImpl.isAbsolute(raw)) {
-    if ((found = exists(raw))) return found;
+    // On Windows it may lack a drive, and the one of the process has nothing to do with the report.
+    if ((found = exists(pathImpl.resolve(ctx.reportDir, raw)))) return found;
   } else {
     for (const source of sources) {
       if ((found = exists(pathImpl.resolve(ctx.reportDir, source, raw)))) return found;

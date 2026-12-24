@@ -4618,6 +4618,17 @@
       "expectedPath": "D:\\missing.cs"
     },
     {
+      "name": "Windows: an absolute path without a drive is on the drive of the report",
+      "rules": "windows",
+      "raw": "/src/a.cs",
+      "sources": ["C:\\w"],
+      "reportDir": "D:\\w\\TestResults",
+      "roots": ["D:\\w"],
+      "exists": ["C:\\src\\a.cs", "D:\\src\\a.cs", "D:\\w\\src\\a.cs"],
+      "expected": "D:\\src\\a.cs",
+      "expectedPath": "\\src\\a.cs"
+    },
+    {
       "name": "Windows: a share",
       "rules": "windows",
       "raw": "\\\\server\\share\\src\\a.cs",

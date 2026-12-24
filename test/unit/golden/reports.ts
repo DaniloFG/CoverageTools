@@ -334,6 +334,7 @@ export function resolveCases(): ResolveCase[] {
     windows('a report next to the root is outside', 'src/a.js', [], { reportDir: 'C:\\w\\x', roots: ['C:\\w\\app'], exists: ['C:\\w\\src\\a.js', 'C:\\w\\app\\src\\a.js'] }),
     windows('nowhere, relative', 'src/missing.cs', [], drive),
     windows('nowhere, absolute', 'd:/x/../missing.cs', [], drive),
+    windows('an absolute path without a drive is on the drive of the report', '/src/a.cs', ['C:\\w'], { reportDir: 'D:\\w\\TestResults', roots: ['D:\\w'], exists: ['C:\\src\\a.cs', 'D:\\src\\a.cs', 'D:\\w\\src\\a.cs'] }),
     windows('a share', '\\\\server\\share\\src\\a.cs', [], { ...drive, exists: ['\\\\server\\share\\src\\a.cs'] }),
   ];
 }

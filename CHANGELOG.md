@@ -86,6 +86,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   shows its coverage. It used to load without a single line.
 - A Cobertura report whose `<!DOCTYPE>` has a comment, or a `>` in quotes, is no
   longer taken for a file that is not a report.
+- On Windows, a report that names its files without a drive, as `/src/a.cs`, shows
+  its coverage also when the project is on another drive than VS Code.
 
 ## [0.1.2] - 2026-12-23
 
