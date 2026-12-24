@@ -8,26 +8,26 @@ namespace CoverageTools.Core.Tests.Logic.Services;
 /// <summary>The service over the real engine, with nothing in between that says what the other would do.</summary>
 public sealed class ServiceOverEngineTests : IDisposable
 {
+    /// <summary>Says that one of the two lines of a.js has run.</summary>
+    private const string Tool = "require('node:fs').writeFileSync(process.argv[2] + '/lcov.info', 'SF:a.js\\nDA:1,1\\nDA:2,0\\nend_of_record\\n');";
+
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
-    private readonly string _home = Directory.CreateTempSubdirectory("coverage-tools-test-").FullName;
+    private readonly TemporaryFolder _home = new();
     private readonly Journal _journal = new();
     private readonly List<string> _log = [];
     private StateStore _state = null!;
 
-    public void Dispose() => Directory.Delete(_home, recursive: true);
+    public void Dispose() => _home.Dispose();
 
-    [UnixFact]
+    [Fact]
     public void Finds_runs_and_shows_and_begins_again_with_another_folder() => MainThread.Run(async factory =>
     {
-        var first = Path.Combine(_home, "first");
-        var app = Path.Combine(first, "app");
-        var second = Path.Combine(_home, "second");
-        Directory.CreateDirectory(app);
+        var (first, app, second) = (_home.At("first"), _home.At("first/app"), _home.At("second"));
+        _home.Write("first/app/a.js", "a();\nb();\n");
+        _home.Write("first/app/tool.js", Tool);
         Directory.CreateDirectory(second);
-        File.WriteAllText(Path.Combine(app, "a.js"), "a();\nb();\n");
-        const string Report = "printf 'TN:\\nSF:a.js\\nDA:1,1\\nDA:2,0\\nend_of_record\\n' > \"${coverageDir}/lcov.info\"";
-        var settings = Settings.Default with { Commands = [new KeyValuePair<string, string>("app", Report)] };
+        var settings = Settings.Default with { Commands = [new KeyValuePair<string, string>("app", "node tool.js \"${coverageDir}\"")] };
         var told = StateParts.None;
 
         _state = new StateStore(factory, this, Log);
