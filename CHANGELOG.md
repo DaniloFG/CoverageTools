@@ -29,6 +29,20 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - Nothing yet.
 
+## [0.1.4] - 2026-12-24
+
+### Fixed
+
+- In a folder with projects of different stacks (say a `package.json` next to
+  a `pyproject.toml` or a `.csproj`), each report now counts for the project
+  whose tool wrote it, which the extension tells by the name of the report:
+  - A report written in the terminal is no longer missed while the extension
+    runs another project of the folder.
+  - The report of one project no longer takes the place of another's coverage,
+    as `coverage.lcov` from pytest did with the coverage of Jest.
+  - Running a project again replaces its earlier coverage instead of adding to
+    it, and a run that writes its report in several formats counts once.
+
 ## [0.1.3] - 2026-12-24
 
 ### Fixed
