@@ -70,6 +70,28 @@ public class ServiceCoreTests
     });
 
     [Fact]
+    public void Another_solution_begins_without_the_coverage_and_the_runs_of_the_last_one() => MainThread.Run(async factory =>
+    {
+        using var core = Core(factory);
+        core.Open(Solution);
+        core.Open(WorkspaceRoots.ForSolution("/w/App.sln", ["/w/a/a.csproj"], PathRules.Posix));
+        Assert.Equal(["Open /w/App.sln", "Open /w/App.sln"], _journal.Lines);
+
+        _host.Prepare = (_, cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken);
+        var run = core.RunAllAsync();
+        await UntilAsync(() => _journal.Lines.Contains("Prepare"));
+
+        // Visual Studio closes one and opens the next in one go.
+        core.Open(WorkspaceRoots.ForSolution("/w/Other.sln", ["/w/a/a.csproj"], PathRules.Posix));
+
+        await run.WaitAsync(Limit);
+        Assert.Equal(["Close", "Open /w/Other.sln"], _journal.Lines.Where(line => line.StartsWith("Close") || line.Contains("Other")));
+        Assert.DoesNotContain("RunAll", _journal.Lines);
+        Assert.Empty(_state.Current.Notices);
+        Assert.False(_state.Current.IsRunning);
+    });
+
+    [Fact]
     public void Notices_go_away_with_the_solution_they_are_about() => MainThread.Run(async factory =>
     {
         using var core = Core(factory);

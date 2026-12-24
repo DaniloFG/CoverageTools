@@ -56,16 +56,24 @@ internal sealed class ServiceCore : IDisposable
     public void Open(WorkspaceRoots? roots)
     {
         bool isElsewhere;
+        bool wasOpen;
         lock (_lock)
         {
             if (_isDisposed) return;
             isElsewhere = PlaceOf(roots) != PlaceOf(_roots);
+            wasOpen = _roots is not null;
             _roots = roots;
+        }
+        if (isElsewhere && wasOpen)
+        {
+            // Visual Studio goes from one solution to the next in one step. The engine would take that for a solution with other projects, and keep the
+            // coverage and the runs.
+            _engine.Close();
+            CancelRequests();
         }
         IReadOnlyList<NamedFolder> folders = roots is null ? [] : [.. roots.Folders.Select(folder => new NamedFolder(folder.Name, folder.Path))];
         _state.Update(state => state with { Folders = folders, Notices = isElsewhere ? [] : state.Notices });
-        if (roots is null) _engine.Close();
-        else _engine.Open(roots);
+        if (roots is not null) _engine.Open(roots);
     }
 
     /// <summary>The user's options, now and each time they change.</summary>
@@ -125,13 +133,7 @@ internal sealed class ServiceCore : IDisposable
         if (IsDisposed) return;
         // Before the others: after them, it would take along a run that was asked for meanwhile.
         _engine.CancelRuns();
-        CancellationTokenSource stop;
-        lock (_lock)
-        {
-            if (_isDisposed) return;
-            (stop, _stop) = (_stop, new CancellationTokenSource());
-        }
-        Cancel(stop);
+        CancelRequests();
     }
 
     public void Clear()
@@ -251,6 +253,18 @@ internal sealed class ServiceCore : IDisposable
         {
             _log($"Could not show the coverage window: {error}");
         }
+    }
+
+    /// <summary>Cancels what was asked for here so far, the runs that the engine does not know yet included.</summary>
+    private void CancelRequests()
+    {
+        CancellationTokenSource stop;
+        lock (_lock)
+        {
+            if (_isDisposed) return;
+            (stop, _stop) = (_stop, new CancellationTokenSource());
+        }
+        Cancel(stop);
     }
 
     private void Cancel(CancellationTokenSource source)
