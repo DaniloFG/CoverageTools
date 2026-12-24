@@ -35,6 +35,8 @@ public sealed class OptionsPage(VisualStudioApp app)
             app.FindElement(ControlType.Hyperlink, "General").Click();
         }
 
+        // The dialog lays the page out for the size it has when the page comes, and not again for one that it got before.
+        app.FindElement(ControlType.Table, "Properties Window", Limit);
         var dialog = Wait.For("the dialog of the options", () => Dialog, Limit);
         if (AutomationElement.FromHandle(dialog.Handle).TryGetCurrentPattern(TransformPattern.Pattern, out var transform)
             && ((TransformPattern)transform).Current.CanResize)
