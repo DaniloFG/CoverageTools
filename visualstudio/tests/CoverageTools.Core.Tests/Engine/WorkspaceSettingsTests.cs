@@ -106,6 +106,13 @@ public class WorkspaceSettingsTests
     }
 
     [Theory]
+    [InlineData("\r")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void A_comment_ends_with_its_line(string end) =>
+        AssertRead(With(user => user with { Exclude = ["a"] }), $"{{ // b, }}{end}\"coverageTools.exclude\": // c{end}[\"a\", // d{end}] }}//");
+
+    [Theory]
     [InlineData("coverageTools.run.mode", "\"Parallel\"", "it must be \"sequential\" or \"parallel\"")]
     [InlineData("coverageTools.run.mode", "1", "it must be \"sequential\" or \"parallel\"")]
     [InlineData("coverageTools.run.maxParallel", "-1", "it must be a whole number, 0 or more")]
@@ -174,7 +181,8 @@ public class WorkspaceSettingsTests
     [InlineData("{ \"coverageTools.commands\": { \"a\"")]
     [InlineData("{ \"coverageTools.exclude\": [] } more")]
     [InlineData("{ \"coverageTools.exclude\": [] \"a\": 1 }")]
-    [InlineData("{ \"coverageTools.exclude\": [] /* not closed")]
+    [InlineData("{ \"coverageTools.exclude\": [] } /* not closed")]
+    [InlineData("{ \"coverageTools.exclude\": [] } /*/")]
     [InlineData("{ \"coverageTools.exclude\": [], \"a\": \"not closed }")]
     [InlineData("<<<<<<< HEAD\n{ \"coverageTools.exclude\": [] }")]
     [InlineData("{ \"coverageTools.exclude\": [,] }")]
