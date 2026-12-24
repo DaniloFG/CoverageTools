@@ -11,8 +11,9 @@ export interface BatchDeps {
   run(item: RunItem, signal: AbortSignal): Promise<RunOutcome>;
   /** The `n`-th item (1-based) of `total` starts; not called for items cancelled before they start. */
   onStart?(item: RunItem, n: number, total: number): void;
-  /** An item `onStart` was called for has settled. */
+  /** An item `onStart` was called for has settled. When this throws, the run keeps its outcome and `warn` is told. */
   onEnd?(item: RunItem): void;
+  warn?(message: string): void;
   /** Items claimed there (see `InFlight.claim`) are released as each one settles. */
   inFlight?: InFlight;
 }
@@ -108,9 +109,17 @@ export function runBatch(items: readonly RunItem[], deps: BatchDeps): Promise<Ru
       return { item, outcome: { status: 'spawn-error', message: messageOf(e) } };
     } finally {
       deps.inFlight?.release(item);
-      if (starts) deps.onEnd?.(item);
+      if (starts) ended(item);
     }
   }, exclusiveKey(item.project))));
+
+  function ended(item: RunItem): void {
+    try {
+      deps.onEnd?.(item);
+    } catch (e) {
+      deps.warn?.(`The progress of the runs could not be shown: ${messageOf(e)}`);
+    }
+  }
 }
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));

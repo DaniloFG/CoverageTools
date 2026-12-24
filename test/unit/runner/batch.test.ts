@@ -312,6 +312,19 @@ test('on a queue that admits it, runBatch runs items at once, but never two .NET
   expect((await done).map(r => r.item.project.name)).toEqual(['Api.Tests', 'Core.Tests', 'web', 'web', 'jobs']);
 });
 
+test('an onEnd that throws is reported, and costs no item its result', async () => {
+  const warnings: string[] = [];
+  const inFlight = new InFlight();
+  const results = await runBatch(inFlight.claim([item('a'), item('b')]), {
+    queue: new RunQueue(), inFlight, run: async it => ({ status: it.project.name === 'a' ? 'tests-failed' : 'ok' }),
+    onEnd: () => { throw new Error('progress is gone'); },
+    warn: message => warnings.push(message),
+  });
+  expect(results.map(r => r.outcome.status)).toEqual(['tests-failed', 'ok']);
+  expect(warnings).toEqual(Array(2).fill('The progress of the runs could not be shown: progress is gone'));
+  expect(inFlight.claim([item('a'), item('b')])).toHaveLength(2);
+});
+
 test('onEnd is told as each started item settles, and not for items cancelled before they started', async () => {
   const queue = new RunQueue();
   const runner = fakeRunner();
