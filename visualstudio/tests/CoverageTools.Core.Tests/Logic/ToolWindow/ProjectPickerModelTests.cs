@@ -156,7 +156,7 @@ public class ProjectPickerModelTests
 
     private static Project Project(string folder, string name) => new()
     {
-        Key = Adapters.Project.KeyOf($"{folder}/{name}"),
+        Key = CoverageTools.Core.Adapters.Project.KeyOf($"{folder}/{name}"),
         Adapter = AdapterId.Jest,
         Directory = $"{folder}/{name}",
         Name = name,
