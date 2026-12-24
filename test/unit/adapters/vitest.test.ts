@@ -2,6 +2,7 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 import type { FsReader, PlanContext, Project } from '../../../src/adapters/types';
 import { hasTopLevelTestKey, vitestAdapter } from '../../../src/adapters/vitest';
+import { distinctPaths } from '../../../src/paths';
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/settings';
 import { memoryFs } from './memoryFs';
 import { processorSeconds } from './processorTime';
@@ -104,7 +105,7 @@ test('partial plan appends relative paths after extra args', async () => {
 
 test('partial plan excludes every other test file whose path contains a selected one', async () => {
   // Vitest's filters are case-insensitive substrings of the relative path.
-  const files = ['src/calc.test.ts', 'extra/src/calc.test.ts', 'src/calc.test.tsx', 'SRC/Calc.test.ts', 'src/other.test.ts', 'app/[slug]/src/calc.test.ts'];
+  const files = ['src/calc.test.ts', 'extra/src/calc.test.ts', 'src/calc.test.tsx', 'Lib/SRC/Calc.test.ts', 'src/other.test.ts', 'app/[slug]/src/calc.test.ts'];
   const abs = (rel: string): string => path.join(dir, ...rel.split('/'));
   const { project, fs } = await projectOf({
     [pkgFile]: pkg({ scripts: { test: 'vitest' } }), ...Object.fromEntries(files.map(f => [abs(f), ''])),
@@ -113,7 +114,7 @@ test('partial plan excludes every other test file whose path contains a selected
   const plan = await vitestAdapter.plan(project, { kind: 'partial', paths: [abs('src/calc.test.ts')] }, ctx(fs));
   expect(plan.steps[0].args).toEqual([
     'run', 'test', '--', ...COVERAGE_ARGS,
-    '--exclude=SRC/Calc.test.ts', '--exclude=app/\\[slug\\]/src/calc.test.ts', '--exclude=extra/src/calc.test.ts', '--exclude=src/calc.test.tsx',
+    '--exclude=Lib/SRC/Calc.test.ts', '--exclude=app/\\[slug\\]/src/calc.test.ts', '--exclude=extra/src/calc.test.ts', '--exclude=src/calc.test.tsx',
     'src/calc.test.ts',
   ]);
 });
@@ -214,10 +215,11 @@ test('a selection too long for one command line is split; every run excludes the
 });
 
 test('every run leaves out exactly the other files that its filters take in, whatever they are called', async () => {
-  const names = [
+  // Those that differ in letter case only are one file on Windows.
+  const names = distinctPaths([
     'a.test.ts', 'src/a.test.ts', 'src/a.test.tsx', 'lib/src/a.test.ts', 'src/aa.test.ts', 'src/a.test.ts.spec.js', 'lib/a.test.tsx/b.test.mts',
     'src/a.spec.test.ts', 'src/b.test.mts', 'b.test.mts/a.test.ts', 'Lib/SRC/A.test.ts', 'src/\u0130.test.ts', 'x/src/\u0130.test.ts', 'src/i\u0307.test.ts',
-  ];
+  ]);
   const abs = (rel: string): string => path.join(dir, ...rel.split('/'));
   const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'vitest' } }), ...Object.fromEntries(names.map(n => [abs(n), ''])) });
   for (const [selected, commandLineLimit] of [[names, 1], [names, 260], [names, 400], [names.slice(0, 1), 1000], [names.slice(3, 9), 300]] as Array<[string[], number]>) {
