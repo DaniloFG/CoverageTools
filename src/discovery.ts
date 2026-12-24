@@ -500,9 +500,12 @@ export async function refreshFile(state: DiscoveryState, file: string, fs: Refre
     }
     // A path already known keeps its spelling; a new one is normalized, so a differently spelled
     // watcher path never adds a duplicate.
-    const known = (f: string) => before.find(b => samePath(b, f)) ?? path.resolve(f);
-    const unique = new Map<string, string>();
-    for (const f of [...kept, ...added.map(known)]) if (!unique.has(cmp(f))) unique.set(cmp(f), f);
+    const known = new Map(before.map(f => [cmp(f), f]));
+    const unique = new Map(kept.map(f => [cmp(f), f]));
+    for (const f of added) {
+      const key = cmp(f);
+      if (!unique.has(key)) unique.set(key, known.get(key) ?? path.resolve(f));
+    }
     const after = [...unique.values()].sort();
     if (project.ecosystem === 'python' && before.length > 0 && after.length === 0) return rediscover; // The project is gone.
     if (after.length !== before.length || after.some((f, i) => f !== before[i])) {

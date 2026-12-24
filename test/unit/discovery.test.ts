@@ -607,6 +607,32 @@ test('a selection of thousands of test files is resolved at once, with the files
   expect(resolveTarget(path.join(project.dir, 'src', 'component.ts'), false, state)).toEqual([]);
 }, 120_000);
 
+test('a folder with thousands of test files that is moved in is taken over at once', async () => {
+  const root = await tree({ 'package.json': JEST('app'), 'src/a.test.js': '' });
+  const many = (folder: string): string[] => Array.from({ length: 5_000 }, (_, i) => at(root, `${folder}/b${i}.test.js`));
+  // The files that are there besides those on the disk: a disk with so many takes longer than what is measured.
+  let there = many('src');
+  const real = nodeFsReader();
+  const fs: FsReader = {
+    ...real,
+    exists: async p => p === at(root, 'more') || (await real.exists(p)),
+    find: async (dir, include, exclude) => [
+      ...(dir === root || dir === at(root, 'src') ? await real.find(dir, include, exclude) : []),
+      ...(include.some(glob => glob.includes('ts,tsx')) ? there.filter(f => f.startsWith(dir + path.sep)) : []),
+    ],
+  };
+  const state = await run([root], settings(), fs);
+  const { key } = state.projects[0];
+  expect(state.testFiles.get(key)).toHaveLength(5_001);
+
+  there = [...there, ...many('more')];
+  let next = state;
+  expect(await processorSeconds(async () => { next = (await refreshFile(state, at(root, 'more'), fs)).state; })).toBeLessThan(5);
+  expect(next.testFiles.get(key)).toHaveLength(10_001);
+  // What was known already keeps its place, and is not there twice.
+  expect((await refreshFile(next, at(root, 'more'), fs)).state).toBe(next);
+}, 120_000);
+
 test('resolveTarget on a directory with nested projects also runs the tests of the enclosing project there', async () => {
   const root = await tree({
     'package.json': JEST('web'),
