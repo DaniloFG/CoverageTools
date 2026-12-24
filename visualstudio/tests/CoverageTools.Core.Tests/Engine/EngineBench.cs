@@ -189,11 +189,14 @@ internal sealed class EngineBench : IDisposable
     }
 }
 
-/// <summary>Runs that do what the test says, and what each was started with.</summary>
+/// <summary>Runs that do what the test says, and what each was started with. As a real one does, each keeps the watcher from its reports.</summary>
 internal sealed class FakeRuns
 {
     /// <summary>What a run does; one that covers the file <c>a.js</c> of its project once when it is not set.</summary>
     public Func<StartedRun, Task<RunOutcome>>? OnRun { get; set; }
+
+    /// <summary>What each run prints before that.</summary>
+    public string? Output { get; set; }
 
     public ConcurrentQueue<StartedRun> Started { get; } = new();
 
@@ -209,6 +212,7 @@ internal sealed class FakeRuns
             runs.Started.Enqueue(run);
             using (services.Suppress(item.Project.Key))
             {
+                if (runs.Output is { } output) context.Output(output);
                 if (runs.OnRun is { } onRun) return await onRun(run);
                 run.Cover();
                 return new RunOutcome(RunStatus.Ok);
