@@ -82,6 +82,14 @@ export const NODE: readonly PlanCase[] = [
     name: 'Vitest: names that differ in letter case only', rules: 'posix', files: { 'package.json': pkg({ test: 'vitest' }), ...empty('src/calc.test.ts', 'SRC/Calc.test.ts', 'src/Calc.test.ts') },
     runs: [{ target: ['src/calc.test.ts'] }, { target: ['src'] }, { target: ['SRC/Calc.test.ts', 'src/calc.test.ts'] }],
   },
+  {
+    name: 'Jest: a file in two spellings', files: { 'package.json': pkg({ test: 'jest' }), ...empty('src/a.test.js', 'src/b.test.js') },
+    runs: [{ target: ['src/a.test.js', 'SRC/A.test.js'] }, { target: ['SRC/A.test.js', 'src/a.test.js'] }, { target: ['SRC/A.test.js', 'src'] }],
+  },
+  {
+    name: 'Vitest: a file in another spelling than on the disk', files: { 'package.json': pkg({ test: 'vitest' }), ...empty('src/a.test.ts', 'src/a.test.tsx', 'lib/src/a.test.ts') },
+    runs: [{ target: ['SRC/A.test.ts'] }, { target: ['SRC/A.test.ts', 'src/a.test.tsx'] }, { target: ['lib/src/a.test.ts', 'SRC/A.test.ts'], commandLineLimit: 10 }],
+  },
   { name: 'Vitest: no usable script', files: { 'package.json': pkg({ test: 'vitest && eslint .' }), 'vitest.config.ts': '', 'a.test.ts': '' }, runs: [{}, { target: ['a.test.ts'], settings: { nodeExtraArgs: ['--silent'] } }] },
   { name: 'Vitest: no script, Yarn', files: { 'package.json': '{}', 'vitest.config.ts': '', 'yarn.lock': '' }, runs: FULL },
   { name: 'Vitest: no script, pnpm', files: { 'package.json': '{}', 'vite.config.ts': 'export default { test: {} };', 'pnpm-lock.yaml': '' }, runs: FULL },
@@ -181,6 +189,10 @@ export const PYTHON: readonly PlanCase[] = [
       { target: ['tests/test_a.py', 'tests', 'tests/unit', 'other/test_d.py', 'other/test_d.py', 'tests'] }, { target: ['a b', 'other/test_d.py', 'tests/unit'] }, { target: ['other/test_d.py', 'other/test_x.PY'] },
       { target: ['.', 'tests', 'test_top.py'] },
     ],
+  },
+  {
+    name: 'unittest: a path in two spellings', files: PY_FILES, probes: inVenv(tools(false, false, true)),
+    runs: [{ target: ['tests', 'Tests'] }, { target: ['tests/unit', 'Tests', 'tests/test_a.py'] }, { target: ['other/test_d.py', 'Other/TEST_D.py', 'tests/test_a.py'] }],
   },
   {
     name: 'what the interpreter answers', files: PY_FILES,

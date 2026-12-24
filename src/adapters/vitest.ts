@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { pathKey } from '../paths';
 import {
   argCost, chunkDir, commandLineLimit, lineLength, localBin, NO_TEST_FILES_HINT, packageManagerOf, readPackageJson, relativePosix, scriptCommand, scriptTailCalls,
   selectedTestFiles, workspaceFolderOf,
@@ -108,7 +109,7 @@ async function partialChunks(
   const all = await selectedTestFiles(project.dir, [project.dir], fs, exclude, isTestRel);
   const rels = all.map(p => relativePosix(project.dir, p));
   const lowered = rels.map(r => r.toLowerCase());
-  const index = new Map(all.map((p, i) => [p, i]));
+  const index = new Map(all.map((p, i) => [pathKey(p), i]));
   const filters = selected.map(p => relativePosix(project.dir, p));
   /** For each selected file, the files (positions in `all`) its filter matches, itself included. */
   const matches = filters.map(f => {
@@ -126,7 +127,7 @@ async function partialChunks(
     chunks.push([...[...excluded].sort((a, b) => a - b).map(excludeArg), ...filterArgs]);
   };
   for (const [n, file] of selected.entries()) {
-    const at = index.get(file);
+    const at = index.get(pathKey(file));
     const fresh = matches[n].filter(i => i !== at && !own.has(i) && !excluded.has(i));
     // The new file joins the run: it is no longer excluded from it.
     const delta = argCost(filters[n]) + fresh.reduce((sum, i) => sum + argCost(excludeArg(i)), 0)

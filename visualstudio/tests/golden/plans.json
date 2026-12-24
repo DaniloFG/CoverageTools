@@ -4327,6 +4327,246 @@
       ]
     },
     {
+      "name": "Jest: a file in two spellings",
+      "files": { "package.json": "{\"scripts\":{\"test\":\"jest\"}}", "src/a.test.js": "", "src/b.test.js": "" },
+      "adapter": "jest",
+      "runs": [
+        {
+          "target": ["src/a.test.js", "SRC/A.test.js"],
+          "expected": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverageReporters=json", "--coverageDirectory=${tmp}", "--runTestsByPath",
+                  "SRC/A.test.js", "src/a.test.js"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Jest did not write a coverage report. Check that the project's tests run with \"--coverage\"."
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverageReporters=json", "--coverageDirectory=${tmp}", "--runTestsByPath",
+                  "src/a.test.js"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Jest did not write a coverage report. Check that the project's tests run with \"--coverage\"."
+          }
+        },
+        {
+          "target": ["SRC/A.test.js", "src/a.test.js"],
+          "expected": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverageReporters=json", "--coverageDirectory=${tmp}", "--runTestsByPath",
+                  "SRC/A.test.js", "src/a.test.js"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Jest did not write a coverage report. Check that the project's tests run with \"--coverage\"."
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverageReporters=json", "--coverageDirectory=${tmp}", "--runTestsByPath",
+                  "SRC/A.test.js"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Jest did not write a coverage report. Check that the project's tests run with \"--coverage\"."
+          }
+        },
+        {
+          "target": ["SRC/A.test.js", "src"],
+          "expected": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverageReporters=json", "--coverageDirectory=${tmp}", "--runTestsByPath",
+                  "SRC/A.test.js", "src/a.test.js", "src/b.test.js"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Jest did not write a coverage report. Check that the project's tests run with \"--coverage\"."
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverageReporters=json", "--coverageDirectory=${tmp}", "--runTestsByPath",
+                  "src/a.test.js", "src/b.test.js"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Jest did not write a coverage report. Check that the project's tests run with \"--coverage\"."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vitest: a file in another spelling than on the disk",
+      "files": {
+        "package.json": "{\"scripts\":{\"test\":\"vitest\"}}",
+        "src/a.test.ts": "",
+        "src/a.test.tsx": "",
+        "lib/src/a.test.ts": ""
+      },
+      "adapter": "vitest",
+      "runs": [
+        {
+          "target": ["SRC/A.test.ts"],
+          "expected": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverage.reporter=json", "--coverage.reportsDirectory=${tmp}",
+                  "--coverage.reportOnFailure", "--exclude=lib/src/a.test.ts", "--exclude=src/a.test.ts", "--exclude=src/a.test.tsx",
+                  "SRC/A.test.ts"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Vitest did not write a coverage report. Install its coverage provider: \"@vitest/coverage-v8\"."
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverage.reporter=json", "--coverage.reportsDirectory=${tmp}",
+                  "--coverage.reportOnFailure", "--exclude=lib/src/a.test.ts", "--exclude=src/a.test.tsx", "SRC/A.test.ts"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Vitest did not write a coverage report. Install its coverage provider: \"@vitest/coverage-v8\"."
+          }
+        },
+        {
+          "target": ["SRC/A.test.ts", "src/a.test.tsx"],
+          "expected": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverage.reporter=json", "--coverage.reportsDirectory=${tmp}",
+                  "--coverage.reportOnFailure", "--exclude=lib/src/a.test.ts", "--exclude=src/a.test.ts", "SRC/A.test.ts", "src/a.test.tsx"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Vitest did not write a coverage report. Install its coverage provider: \"@vitest/coverage-v8\"."
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverage.reporter=json", "--coverage.reportsDirectory=${tmp}",
+                  "--coverage.reportOnFailure", "--exclude=lib/src/a.test.ts", "SRC/A.test.ts", "src/a.test.tsx"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "Vitest did not write a coverage report. Install its coverage provider: \"@vitest/coverage-v8\"."
+          }
+        },
+        {
+          "target": ["lib/src/a.test.ts", "SRC/A.test.ts"],
+          "commandLineLimit": 10,
+          "expected": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverage.reporter=json", "--coverage.reportsDirectory=${tmp}/part-1",
+                  "--coverage.reportOnFailure", "--exclude=lib/src/a.test.ts", "--exclude=src/a.test.ts", "--exclude=src/a.test.tsx",
+                  "SRC/A.test.ts"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              },
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverage.reporter=json", "--coverage.reportsDirectory=${tmp}/part-2",
+                  "--coverage.reportOnFailure", "lib/src/a.test.ts"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "unionReports": true,
+            "hint": "Vitest did not write a coverage report. Install its coverage provider: \"@vitest/coverage-v8\"."
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverage.reporter=json", "--coverage.reportsDirectory=${tmp}\\part-1",
+                  "--coverage.reportOnFailure", "--exclude=lib/src/a.test.ts", "--exclude=src/a.test.tsx", "SRC/A.test.ts"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              },
+              {
+                "command": "npm",
+                "args": [
+                  "run", "test", "--", "--coverage", "--coverage.reporter=json", "--coverage.reportsDirectory=${tmp}\\part-2",
+                  "--coverage.reportOnFailure", "lib/src/a.test.ts"
+                ],
+                "cwd": "${root}",
+                "env": { "CI": "true" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "unionReports": true,
+            "hint": "Vitest did not write a coverage report. Install its coverage provider: \"@vitest/coverage-v8\"."
+          }
+        }
+      ]
+    },
+    {
       "name": "Vitest: no usable script",
       "files": { "package.json": "{\"scripts\":{\"test\":\"vitest && eslint .\"}}", "vitest.config.ts": "", "a.test.ts": "" },
       "adapter": "vitest",
@@ -12985,6 +13225,217 @@
               {
                 "command": "${root}\\.venv\\Scripts\\python.exe",
                 "args": ["-m", "coverage", "run", "--data-file=${tmp}\\.coverage", "-m", "unittest", "discover", "-s", "."],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" }
+              },
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": ["-m", "coverage", "combine", "--data-file=${tmp}\\.coverage"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" },
+                "ignoreFailure": true
+              },
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": ["-m", "coverage", "xml", "--data-file=${tmp}\\.coverage", "-o", "${tmp}\\coverage.xml"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.",
+            "probed": ["${root}\\.venv\\Scripts\\python.exe"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "unittest: a path in two spellings",
+      "files": {
+        ".venv/bin/python": "",
+        ".venv/Scripts/python.exe": "",
+        "pyproject.toml": "",
+        "tests/test_a.py": "",
+        "tests/test_b.py": "",
+        "tests/unit/test_c.py": "",
+        "other/test_d.py": "",
+        "a b/test_e.py": "",
+        "test_top.py": ""
+      },
+      "probes": {
+        "${root}/.venv/bin/python": { "code": 0, "stdout": "{\"pytest\":false,\"pytest_cov\":false,\"coverage\":true}\n" },
+        "${root}\\.venv\\Scripts\\python.exe": { "code": 0, "stdout": "{\"pytest\":false,\"pytest_cov\":false,\"coverage\":true}\n" }
+      },
+      "adapter": "python",
+      "runs": [
+        {
+          "target": ["tests", "Tests"],
+          "expected": {
+            "steps": [
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "run", "--append", "--data-file=${tmp}/.coverage", "-m", "unittest", "discover", "-s", "tests"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "run", "--append", "--data-file=${tmp}/.coverage", "-m", "unittest", "discover", "-s", "Tests"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "combine", "--data-file=${tmp}/.coverage"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" },
+                "ignoreFailure": true
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "xml", "--data-file=${tmp}/.coverage", "-o", "${tmp}/coverage.xml"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.",
+            "probed": ["${root}/.venv/bin/python"]
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": ["-m", "coverage", "run", "--data-file=${tmp}\\.coverage", "-m", "unittest", "discover", "-s", "tests"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" }
+              },
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": ["-m", "coverage", "combine", "--data-file=${tmp}\\.coverage"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" },
+                "ignoreFailure": true
+              },
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": ["-m", "coverage", "xml", "--data-file=${tmp}\\.coverage", "-o", "${tmp}\\coverage.xml"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.",
+            "probed": ["${root}\\.venv\\Scripts\\python.exe"]
+          }
+        },
+        {
+          "target": ["tests/unit", "Tests", "tests/test_a.py"],
+          "expected": {
+            "steps": [
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "run", "--append", "--data-file=${tmp}/.coverage", "-m", "unittest", "tests/test_a.py"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": [
+                  "-m", "coverage", "run", "--append", "--data-file=${tmp}/.coverage", "-m", "unittest", "discover", "-s", "tests/unit"
+                ],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "run", "--append", "--data-file=${tmp}/.coverage", "-m", "unittest", "discover", "-s", "Tests"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "combine", "--data-file=${tmp}/.coverage"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" },
+                "ignoreFailure": true
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "xml", "--data-file=${tmp}/.coverage", "-o", "${tmp}/coverage.xml"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.",
+            "probed": ["${root}/.venv/bin/python"]
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": ["-m", "coverage", "run", "--data-file=${tmp}\\.coverage", "-m", "unittest", "discover", "-s", "Tests"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" }
+              },
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": ["-m", "coverage", "combine", "--data-file=${tmp}\\.coverage"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" },
+                "ignoreFailure": true
+              },
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": ["-m", "coverage", "xml", "--data-file=${tmp}\\.coverage", "-o", "${tmp}\\coverage.xml"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}\\.coverage" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.",
+            "probed": ["${root}\\.venv\\Scripts\\python.exe"]
+          }
+        },
+        {
+          "target": ["other/test_d.py", "Other/TEST_D.py", "tests/test_a.py"],
+          "expected": {
+            "steps": [
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": [
+                  "-m", "coverage", "run", "--data-file=${tmp}/.coverage", "-m", "unittest", "other/test_d.py", "Other/TEST_D.py",
+                  "tests/test_a.py"
+                ],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "combine", "--data-file=${tmp}/.coverage"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" },
+                "ignoreFailure": true
+              },
+              {
+                "command": "${root}/.venv/bin/python",
+                "args": ["-m", "coverage", "xml", "--data-file=${tmp}/.coverage", "-o", "${tmp}/coverage.xml"],
+                "cwd": "${root}",
+                "env": { "COVERAGE_FILE": "${tmp}/.coverage" }
+              }
+            ],
+            "reportSearchDir": "${tmp}",
+            "hint": "The Python tests did not produce a coverage report. Check the test output in the \"Coverage Tools\" output channel.",
+            "probed": ["${root}/.venv/bin/python"]
+          },
+          "windows": {
+            "steps": [
+              {
+                "command": "${root}\\.venv\\Scripts\\python.exe",
+                "args": [
+                  "-m", "coverage", "run", "--data-file=${tmp}\\.coverage", "-m", "unittest", "other\\test_d.py", "tests\\test_a.py"
+                ],
                 "cwd": "${root}",
                 "env": { "COVERAGE_FILE": "${tmp}\\.coverage" }
               },

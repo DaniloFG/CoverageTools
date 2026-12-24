@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { distinctPaths, pathKey } from '../paths';
 import { cmdCommandLine, quoteForCmd } from '../runner/exec';
 import type { FsReader, PlanContext, Project } from './types';
 
@@ -27,14 +28,14 @@ const LOCKFILES: ReadonlyArray<[string, PackageManager]> = [
  * file system root; npm when there is none.
  */
 export async function packageManagerOf(dir: string, fs: FsReader, stopAt?: string): Promise<PackageManager> {
-  const stop = stopAt === undefined ? undefined : path.resolve(stopAt);
+  const stop = stopAt === undefined ? undefined : pathKey(path.resolve(stopAt));
   let current = path.resolve(dir);
   for (;;) {
     for (const [file, pm] of LOCKFILES) {
       if (await fs.exists(path.join(current, file))) return pm;
     }
     const parent = path.dirname(current);
-    if (current === stop || parent === current) return 'npm';
+    if (pathKey(current) === stop || parent === current) return 'npm';
     current = parent;
   }
 }
@@ -285,19 +286,19 @@ export function workspaceFolderOf(project: Project): string | undefined {
 export async function selectedTestFiles(
   dir: string, paths: readonly string[], fs: FsReader, exclude: readonly string[], isTestFile: (rel: string) => boolean,
 ): Promise<string[]> {
-  const selected = new Set<string>();
-  const accept = (p: string): void => {
+  const isSelected = (p: string): boolean => {
     const rel = relativePosix(dir, p);
-    if (!rel.startsWith('../') && !path.isAbsolute(rel) && !rel.split('/').includes('node_modules') && isTestFile(rel)) {
-      selected.add(p);
-    }
+    return !rel.startsWith('../') && !path.isAbsolute(rel) && !rel.split('/').includes('node_modules') && isTestFile(rel);
   };
+  const found: string[][] = [];
+  const alone: string[] = [];
   for (const p of paths) {
     const under = await fs.find(p, ['**/*'], exclude);
-    if (under.length > 0) under.forEach(accept);
-    else accept(p);
+    if (under.length > 0) found.push(under);
+    else alone.push(p);
   }
-  return [...selected].sort();
+  // Those of a directory first: a file that is also selected by itself is then spelled as on the disk.
+  return distinctPaths([...found.flat(), ...alone].filter(isSelected)).sort();
 }
 
 /** Shown when a partial run selects no test file. */

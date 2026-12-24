@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { relativeWithin } from '../paths';
+import { distinctPaths, relativeWithin } from '../paths';
 import { DEFAULT_SETTINGS, type Settings } from '../settings';
 import type { Adapter, CommandSpec, FsReader, PlanContext, Project, RunPlan, RunTarget } from './types';
 
@@ -196,10 +196,11 @@ function relativeTo(dir: string, p: string): string {
 function unittestRuns(project: Project, target: RunTarget, extraArgs: readonly string[]): string[][] {
   if (target.kind === 'full') return [['discover', ...extraArgs]];
   const isFile = (p: string) => p.toLowerCase().endsWith('.py');
-  const allDirs = target.paths.filter(p => !isFile(p)).map(p => path.resolve(p));
-  const coveredByOther = (p: string) => allDirs.some(d => d !== p && relativeWithin(d, p) !== undefined);
-  const files = [...new Set(target.paths.filter(isFile).map(p => path.resolve(p)))].filter(p => !coveredByOther(p));
-  const dirs = [...new Set(allDirs)].filter(d => !coveredByOther(d));
+  const selected = distinctPaths(target.paths.map(p => path.resolve(p)));
+  const allDirs = selected.filter(p => !isFile(p));
+  const uncovered = selected.filter(p => !allDirs.some(d => d !== p && relativeWithin(d, p) !== undefined));
+  const files = uncovered.filter(isFile);
+  const dirs = uncovered.filter(p => !isFile(p));
   const runs: string[][] = [];
   if (files.length > 0) runs.push([...extraArgs, ...files.map(p => relativeTo(project.dir, p))]);
   for (const dir of dirs) runs.push(['discover', ...extraArgs, '-s', relativeTo(project.dir, dir)]);

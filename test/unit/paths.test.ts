@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { relativeWithin } from '../../src/paths';
+import { distinctPaths, pathKey, relativeWithin } from '../../src/paths';
 
 test.each([
   ['/w', '/w', ''],
@@ -21,4 +21,15 @@ test.each([
   ['C:\\w', 'D:\\w\\a', undefined],
 ])('on Windows, relativeWithin(%s, %s) is %s', (dir, p, expected) => {
   expect(relativeWithin(dir, p, path.win32)).toBe(expected);
+});
+
+test('a path has the same key in any letter case on Windows only', () => {
+  expect(pathKey('C:\\W\\App', path.win32)).toBe(pathKey('c:\\w\\app', path.win32));
+  expect(pathKey('/w/App', path.posix)).not.toBe(pathKey('/w/app', path.posix));
+});
+
+test('distinctPaths keeps each path once, in the spelling that comes first', () => {
+  const paths = ['b/x', 'a', 'B/X', 'A', 'b/x', 'c'];
+  expect(distinctPaths(paths, path.win32)).toEqual(['b/x', 'a', 'c']);
+  expect(distinctPaths(paths, path.posix)).toEqual(['b/x', 'a', 'B/X', 'A', 'c']);
 });
