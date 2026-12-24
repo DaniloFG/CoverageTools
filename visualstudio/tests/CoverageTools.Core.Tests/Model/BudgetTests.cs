@@ -29,7 +29,7 @@ public class BudgetTests
         var second = Files.Many(5_000, 200, hits: 2);
         var store = new CoverageStore();
 
-        var time = MedianOf(
+        var time = TimeOf(
             () => store.Replace("p", first),
             () =>
             {
@@ -58,27 +58,31 @@ public class BudgetTests
         var tree = CoverageTree.Empty;
         IReadOnlyList<CoverageRow> rows = [];
 
-        Assert.InRange(MedianOf(() => { }, () => tree = CoverageTree.Build(files, folders, PathRules.Windows)), 0, Limit);
+        Assert.InRange(TimeOf(() => { }, () => tree = CoverageTree.Build(files, folders, PathRules.Windows)), 0, Limit);
         Assert.Equal(Count, tree.FileCount);
-        Assert.InRange(MedianOf(() => { }, () => tree.OrderBy(TreeOrder.Percent, descending: true, DisplayedPercent.Statement)), 0, Limit);
-        Assert.InRange(MedianOf(() => { }, () => tree.Filter("module features file0")), 0, Limit);
-        Assert.InRange(MedianOf(() => { }, () => rows = tree.Rows(_ => true)), 0, Limit);
+        Assert.InRange(TimeOf(() => { }, () => tree.OrderBy(TreeOrder.Percent, descending: true, DisplayedPercent.Statement)), 0, Limit);
+        Assert.InRange(TimeOf(() => { }, () => tree.Filter("module features file0")), 0, Limit);
+        Assert.InRange(TimeOf(() => { }, () => rows = tree.Rows(_ => true)), 0, Limit);
         Assert.Equal(Count + (openFolders == 1 ? 101 : 100), rows.Count);
     }
 
-    /// <summary>The median time of several runs in milliseconds, after one that does not count.</summary>
-    private static double MedianOf(Action prepare, Action run)
+    /// <summary>
+    /// The least time of several runs in milliseconds, after one that does not count: that of the processor, unless the clock says less. On a
+    /// machine that is busy with something else the clock says too much.
+    /// </summary>
+    private static double TimeOf(Action prepare, Action run)
     {
         var times = new List<double>();
         for (var round = 0; round < 6; round++)
         {
             prepare();
-            var watch = Stopwatch.StartNew();
+            var clock = Stopwatch.StartNew();
+            var before = Bounded.ProcessorTime();
             run();
-            if (round > 0) times.Add(watch.Elapsed.TotalMilliseconds);
+            var used = Bounded.ProcessorTime() - before;
+            if (round > 0) times.Add(Math.Min(used.TotalMilliseconds, clock.Elapsed.TotalMilliseconds));
         }
-        times.Sort();
-        return times[times.Count / 2];
+        return times.Min();
     }
 
     [CollectionDefinition(Name, DisableParallelization = true)]

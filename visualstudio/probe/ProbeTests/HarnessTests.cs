@@ -64,6 +64,7 @@ public sealed class ProcessTreeTests
 
         Wait.Until("the tree to end", () => tree.ProcessIds.Count == 0, TimeSpan.FromSeconds(10));
         Assert.DoesNotContain(Process.GetProcesses(), process => ids.Contains(process.Id));
-        Assert.Equal(others, other.ProcessIds);
+        // Not the same list: its command may have started one more by now.
+        Assert.Empty(others.Except(other.ProcessIds));
     }
 }

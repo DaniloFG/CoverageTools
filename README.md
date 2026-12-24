@@ -97,6 +97,8 @@ write, whatever tool wrote it:
 
 A test run only produces data if it writes one of these. A plain
 `dotnet test`, `yarn test`, or `pytest` without coverage options is ignored.
+When projects of different stacks share a folder, the name of a report says
+which of them it belongs to.
 
 ## Usage
 

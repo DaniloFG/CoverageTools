@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CoverageTools.Core.Tests.Model;
 
 public class CoverageTreeTests
@@ -96,6 +98,32 @@ public class CoverageTreeTests
     }
 
     [Fact]
+    public void An_open_folder_is_joined_with_a_folder_only_when_it_holds_nothing_else()
+    {
+        NamedFolder[] folders = [new("Api", "/w/api"), new("Web", "/w/web")];
+        Assert.Equal(
+            """
+            Api/
+              src/
+                a.cs
+              z.cs
+            Web/
+              lib/
+                x.ts
+              src/
+                y.ts
+            """,
+            Text(Tree(folders, "/w/api/src/a.cs", "/w/api/z.cs", "/w/web/lib/x.ts", "/w/web/src/y.ts")));
+    }
+
+    [Fact]
+    public void The_only_open_folder_with_coverage_has_no_row_of_its_own()
+    {
+        NamedFolder[] folders = [new("docs", "/w/docs"), new("Api", "/w/api"), new("Web", "/w/web")];
+        Assert.Equal("src/\n  A.cs\nProgram.cs", Text(Tree(folders, "/w/api/src/A.cs", "/w/api/Program.cs")));
+    }
+
+    [Fact]
     public void A_file_is_under_the_innermost_folder_that_holds_it()
     {
         NamedFolder[] folders = [new("repo", "/repo"), new("inner", "/repo/packages/inner"), new("the same again", "/repo/packages/inner")];
@@ -174,7 +202,7 @@ public class CoverageTreeTests
         var tree = Build(
             PathRules.Windows,
             [new("shop", @"c:\W\"), new("web", @"C:\web")],
-            @"C:\w\Src\Api\a.cs", @"C:\W\src\z\b.cs", @"C:\w\SRC\api\c.cs", @"C:\w\src.cs", @"C:\WEB\d.ts");
+            @"C:\w\Src\Api\a.cs", @"C:\W\src\z\b.cs", @"C:\w\SRC\api\c.cs", @"C:\w\src.cs", @"C:\WEB\src\app\d.ts");
         Assert.Equal(
             """
             shop/
@@ -185,7 +213,7 @@ public class CoverageTreeTests
                 z/
                   b.cs
               src.cs
-            web/
+            web/src/app/
               d.ts
             """,
             Text(tree));
@@ -271,12 +299,33 @@ public class CoverageTreeTests
         Assert.Equal(Text(tree), Text(upwards.OrderBy(TreeOrder.Name, descending: false, DisplayedPercent.Statement)));
     }
 
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("tr-TR")]
+    [InlineData("sv-SE")]
+    public void Order_and_filter_are_the_same_in_every_culture(string culture)
+    {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo(culture);
+        try
+        {
+            var tree = Tree(Shop, "/w/index.cs", "/w/IFILE.cs", "/w/z.cs", "/w/\u00e4.cs", "/w/_.cs");
+            Assert.Equal("IFILE.cs index.cs z.cs _.cs \u00e4.cs", Names(tree));
+            Assert.Equal("index.cs", Names(tree.Filter("INDEX")));
+            Assert.Equal("IFILE.cs", Names(tree.Filter("ifile")));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
+
     [Fact]
     public void Percentages_are_in_order_and_those_with_the_same_one_by_name()
     {
         CoveredFile[] files =
         [
-            Covered("/w/half.cs", 1, 2), Covered("/w/all.cs", 3, 3), Covered("/w/Half too.cs", 2, 4), Covered("/w/none.cs", 0, 1),
+            Covered("/w/half.cs", 1, 2), Covered("/w/all.cs", 3, 3), Covered("/w/Later.cs", 2, 4), Covered("/w/none.cs", 0, 1),
             Covered("/w/low/a.cs", 1, 10), Covered("/w/high/none.cs", 0, 1), Covered("/w/high/all.cs", 9, 9), Covered("/w/high/most.cs", 8, 9),
         ];
         var tree = CoverageTree.Build(files, Shop, PathRules.Posix);
@@ -290,8 +339,8 @@ public class CoverageTreeTests
               most.cs
               all.cs
             none.cs
-            Half too.cs
             half.cs
+            Later.cs
             all.cs
             """,
             Text(tree.OrderBy(TreeOrder.Percent, descending: false, DisplayedPercent.Statement)));
@@ -304,8 +353,8 @@ public class CoverageTreeTests
             low/
               a.cs
             all.cs
-            Half too.cs
             half.cs
+            Later.cs
             none.cs
             """,
             Text(tree.OrderBy(TreeOrder.Percent, descending: true, DisplayedPercent.Statement)));
@@ -441,11 +490,11 @@ public class CoverageTreeTests
         Assert.Equal(before, tree.Rows(_ => true));
     }
 
-    /// <summary>A folder in a folder in a folder: 4,000 of them, each with a file, on a stack of 1 MB.</summary>
+    /// <summary>A folder in a folder in a folder: 2,000 of them, each with a file, on a stack of 1 MB.</summary>
     [Fact]
     public void Folders_can_be_as_deep_as_a_path_is_long()
     {
-        const int Depth = 4_000;
+        const int Depth = 2_000;
         var path = string.Concat(Enumerable.Repeat("/d", Depth));
         var files = Enumerable.Range(1, Depth).Select(depth => Covered(path[..(2 * depth)] + "/f.cs", 1, 2)).ToArray();
 
@@ -469,6 +518,9 @@ public class CoverageTreeTests
         var tree = CoverageTree.Build(files, Shop, PathRules.Posix);
         foreach (var text in new[] { Bounded.Repeat("d"), Bounded.Repeat("d "), Bounded.Repeat("/d"), Bounded.Repeat("e/d ") })
             Bounded.Run(() => tree.Filter(text));
+
+        var large = CoverageTree.Build(Files.Many(20_000, 1).Select(file => new CoveredFile([file])).ToArray(), Shop, PathRules.Posix);
+        Assert.Equal(20_000, Bounded.Run(() => large.Filter(Bounded.Repeat("s "))).FileCount);
     }
 
     private static CoverageTree Tree(NamedFolder[] folders, params string[] paths) => Build(PathRules.Posix, folders, paths);

@@ -110,6 +110,8 @@ public class FormatTests
     [InlineData("unowned:/w/api/TestResults#Api|Api.Core", "/w/api/TestResults")]
     [InlineData("unowned:/w/web/coverage#", "/w/web/coverage")]
     [InlineData("plain", "plain")]
+    [InlineData(":/w/a", "/w/a")]
+    [InlineData("unowned:#Api", "")]
     [InlineData("unowned:/w/C#/Api/TestResults#Api", "/w/C#/Api/TestResults")]
     [InlineData("unowned:/w/C#/web/coverage#", "/w/C#/web/coverage")]
     [InlineData(@"project:C:\w\C#\a.csproj", @"C:\w\C#\a.csproj")]

@@ -64,6 +64,42 @@ public class FileBuilderTests
         Assert.Equal(new CoverageCount(3, 4), file.Summary.Declarations);
     }
 
+    [Fact]
+    public void The_order_is_the_same_whatever_the_one_they_are_given_in()
+    {
+        StatementRecord[] statements =
+        [
+            new(1, 9, 9, 9, 1), new(2, 0, 0, 0, 2), new(2, 0, 2, 9, 3), new(2, 0, 3, 1, 4), new(2, 4, 2, 5, 5), new(2, 4, 2, EndOfLine, 6),
+        ];
+        BranchRecord[] branches = [new(2, 3, 1, 1), new(5, 0, 0, 2), new(5, 0, 1, 3), new(5, 2, 0, 4)];
+        DeclarationRecord[] declarations = [new("alpha", 3, 9, 9, 9, 1), new("alpha", 9, 0, 9, 1, 2), new("zeta", 1, 0, 2, 1, 3)];
+
+        foreach (var given in OrdersOf(statements))
+        {
+            var builder = new FileBuilder("/w/a.ts");
+            foreach (var (startLine, startColumn, endLine, endColumn, count) in given)
+                builder.AddStatement(startLine, startColumn, endLine, endColumn, count);
+            Assert.Equal(statements, builder.Build().Statements);
+        }
+        foreach (var given in OrdersOf(branches))
+        {
+            var builder = new FileBuilder("/w/a.ts");
+            foreach (var (line, column, arm, count) in given) builder.AddBranch(line, column, arm, count);
+            Assert.Equal(branches, builder.Build().Branches);
+        }
+        foreach (var given in OrdersOf(declarations))
+        {
+            var builder = new FileBuilder("/w/a.ts");
+            foreach (var (name, startLine, startColumn, endLine, endColumn, count) in given)
+                builder.AddDeclaration(name, startLine, startColumn, endLine, endColumn, count);
+            Assert.Equal(declarations, builder.Build().Declarations);
+        }
+
+        static IEnumerable<T[]> OrdersOf<T>(T[] items) => items.Length == 0
+            ? [[]]
+            : items.SelectMany((item, i) => OrdersOf(items.Where((_, other) => other != i).ToArray()).Select(rest => (T[])[item, .. rest]));
+    }
+
     [Theory]
     [InlineData("en-US")]
     [InlineData("tr-TR")]
