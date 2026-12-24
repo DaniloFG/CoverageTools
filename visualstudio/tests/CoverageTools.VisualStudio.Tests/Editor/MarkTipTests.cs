@@ -22,7 +22,12 @@ public class MarkTipTests
             tip.MoveTo("Covered, 1 hit", new Rect(0, 0, 8, 10));
             Assert.False(tip.IsOpen);
             var waited = Stopwatch.StartNew();
-            while (!tip.IsOpen && failures.Count == 0 && waited.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(20);
+            while (!tip.IsOpen && failures.Count == 0 && waited.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                await Task.Delay(20);
+                // The mouse stirs on the row, and the editor lays its lines out again where they were.
+                tip.MoveTo("Covered, 1 hit", new Rect(0, 0, 8, 10));
+            }
             Assert.Empty(failures);
             Assert.True(tip.IsOpen, "It did not open.");
 

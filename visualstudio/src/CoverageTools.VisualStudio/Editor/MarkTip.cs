@@ -34,7 +34,7 @@ internal sealed class MarkTip
 
     public bool IsOpen => _tip is { IsOpen: true };
 
-    /// <summary>The mouse came to another row. A tip that is open goes there at once; one that is not opens when the mouse rests.</summary>
+    /// <summary>The mouse is on a row. A tip that is open goes there at once; one that is not opens when the mouse has rested on the row.</summary>
     /// <param name="text">Null when there is nothing to say of the row.</param>
     /// <param name="row">Where the row is in the margin.</param>
     public void MoveTo(string? text, Rect row)
@@ -44,6 +44,7 @@ internal sealed class MarkTip
             Close();
             return;
         }
+        if (text == Text && row == _row) return;
         (Text, _row) = (text, row);
         if (IsOpen)
         {

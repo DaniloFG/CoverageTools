@@ -22,7 +22,9 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
     private readonly Failures _failures;
     private readonly MarkBrushes _brushes;
     private MarkedRows _rows = MarkedRows.None;
-    private int? _pointedRow;
+
+    /// <summary>Where on the margin the mouse is; null when it is elsewhere, or when nobody wants a tooltip where it is.</summary>
+    private Point? _mouse;
 
     /// <summary>How large what is drawn now is, against the text.</summary>
     private double _scale = 1;
@@ -85,17 +87,22 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
     /// <summary>The mouse is at a place of the margin.</summary>
     internal void PointAt(Point place)
     {
-        var row = _rows.RowAt(place.Y / _scale);
-        if (row == _pointedRow) return;
-        _pointedRow = row;
-        if (row is { } pointed)
+        _mouse = place;
+        try
         {
-            var (top, bottom) = _rows.PlaceOf(pointed);
-            Tip.MoveTo(_rows.TipOf(pointed), new Rect(0, top * _scale, ActualWidth, (bottom - top) * _scale));
+            if (_rows.RowAt(place.Y / _scale) is { } row)
+            {
+                var (top, bottom) = _rows.PlaceOf(row);
+                Tip.MoveTo(_rows.TipOf(row), new Rect(0, top * _scale, ActualWidth, (bottom - top) * _scale));
+            }
+            else
+            {
+                Tip.Close();
+            }
         }
-        else
+        catch (Exception error)
         {
-            Tip.Close();
+            _failures.Report("Could not find the line under the mouse", error);
         }
     }
 
@@ -144,14 +151,7 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        try
-        {
-            PointAt(e.GetPosition(this));
-        }
-        catch (Exception error)
-        {
-            _failures.Report("Could not find the line under the mouse", error);
-        }
+        PointAt(e.GetPosition(this));
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
@@ -169,11 +169,16 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
 
     private void PointAtNothing()
     {
-        _pointedRow = null;
+        _mouse = null;
         Tip.Close();
     }
 
-    private void OnLayoutChanged(object sender, TextViewLayoutChangedEventArgs e) => Refresh();
+    private void OnLayoutChanged(object sender, TextViewLayoutChangedEventArgs e)
+    {
+        // Who types looks at the text, and the tooltip is over it.
+        if (e.NewSnapshot != e.OldSnapshot) PointAtNothing();
+        Refresh();
+    }
 
     private void OnMarksChanged(object sender, EventArgs e) => Refresh();
 
@@ -181,6 +186,7 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
 
     private void OnZoomLevelChanged(object sender, ZoomLevelChangedEventArgs e)
     {
+        PointAtNothing();
         InvalidateMeasure();
         InvalidateVisual();
     }
@@ -190,8 +196,6 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
     /// <summary>Looks at what is in sight, and draws only when that looks different.</summary>
     private void Refresh()
     {
-        // Another line may be under the mouse now.
-        PointAtNothing();
         var rows = MarkedRows.None;
         try
         {
@@ -207,6 +211,8 @@ internal sealed class CoverageMargin : FrameworkElement, IWpfTextViewMargin
         var looksTheSame = rows.Stripes.SequenceEqual(_rows.Stripes);
         _rows = rows;
         if (!looksTheSame) InvalidateVisual();
+        // Another line may be under the mouse now, and WPF is silent while the mouse itself rests.
+        if (_mouse is { } place) PointAt(place);
     }
 
     /// <summary>

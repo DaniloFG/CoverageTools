@@ -185,7 +185,7 @@ public class CoverageMarginTests
     }
 
     [WpfFact]
-    public async Task The_tooltip_finds_the_line_at_every_zoom_and_goes_away_when_the_text_moves()
+    public async Task The_tooltip_finds_the_line_at_every_zoom()
     {
         var scene = new EditorScene("a\nb\nc");
         var margin = new HostedMargin(scene);
@@ -197,10 +197,42 @@ public class CoverageMarginTests
         margin.Margin.PointAt(new Point(3, 7));
         Assert.Equal("Covered, 1 hit", margin.Margin.Tip.Text);
 
-        // The bar is the same, and is about other lines.
-        scene.View.Show("2 3");
-
+        scene.View.Zoom(100);
         Assert.Null(margin.Margin.Tip.Text);
+    }
+
+    /// <summary>WPF tells of a mouse that moves, and not of what comes under one that rests.</summary>
+    [WpfFact]
+    public async Task The_tooltip_is_about_the_line_that_the_text_brings_under_the_mouse_and_goes_away_when_somebody_types()
+    {
+        var scene = new EditorScene("a\nb\nc\nd");
+        var margin = new HostedMargin(scene);
+        scene.View.Show("1 2");
+        await scene.CoverAsync("1+ 2+ 3-");
+        margin.Layout();
+        margin.Margin.PointAt(new Point(3, 15));
+        Assert.Equal("Covered, 1 hit", margin.Margin.Tip.Text);
+
+        scene.View.Show("1 2", fresh: "1");
+        Assert.Equal("Covered, 1 hit", margin.Margin.Tip.Text);
+
+        scene.View.Show("2 3", fresh: "3", top: 10);
+        Assert.Equal("Not covered", margin.Margin.Tip.Text);
+        await scene.CoverAsync("1+ 2+ 3+");
+        Assert.Equal("Covered, 1 hit", margin.Margin.Tip.Text);
+        scene.View.Show("3 4", fresh: "4", top: 20);
+        Assert.Null(margin.Margin.Tip.Text);
+        scene.View.Show("2 3", fresh: "2", top: 10);
+        Assert.Equal("Covered, 1 hit", margin.Margin.Tip.Text);
+
+        scene.Document.Replace("b", "B");
+        scene.View.Show("2 3", fresh: "2", top: 10);
+        Assert.Null(margin.Margin.Tip.Text);
+        scene.View.Show("2 3", fresh: "2", top: 10);
+        Assert.Null(margin.Margin.Tip.Text);
+        margin.Margin.PointAt(new Point(3, 16));
+        Assert.Equal("Covered, 1 hit", margin.Margin.Tip.Text);
+        scene.AssertNothingFailed();
     }
 
     [WpfFact]

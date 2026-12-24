@@ -18,6 +18,7 @@ internal sealed class FakeView
     private readonly Mock<IWpfTextView> _view = new(MockBehavior.Strict);
     private readonly Mock<IBufferGraph> _graph = new(MockBehavior.Strict);
     private ITextViewLine[]? _lines;
+    private ViewState? _state;
     private double _zoom = 100;
 
     /// <param name="document">The file.</param>
@@ -78,7 +79,6 @@ internal sealed class FakeView
     /// <param name="top">How far the text is scrolled down.</param>
     public void Show(string rows, string? fresh = null, double top = 0, double left = 0, double width = 200)
     {
-        var before = _lines is null ? null : new ViewState(View);
         (Top, Left, Width) = (top, left, width);
         var isFresh = (fresh ?? rows).Split([' '], StringSplitOptions.RemoveEmptyEntries).ToHashSet();
         var next = top;
@@ -88,7 +88,8 @@ internal sealed class FakeView
             lines.Where(line => isFresh.Contains(line.Row)).Select(line => line.Line).ToArray(),
             lines.Where(line => !isFresh.Contains(line.Row)).Select(line => line.Line).ToArray());
         Layer.OnLayout(ofFresh, _lines);
-        var now = new ViewState(View);
+        var (before, now) = (_state, new ViewState(View));
+        _state = now;
         _view.Raise(view => view.LayoutChanged += null, new TextViewLayoutChangedEventArgs(before ?? now, now, ofFresh, others));
     }
 
