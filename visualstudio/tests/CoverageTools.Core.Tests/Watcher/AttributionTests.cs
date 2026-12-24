@@ -9,8 +9,7 @@ public class AttributionTests
     private static readonly PathRules Posix = PathRules.Posix;
 
     /// <summary>Two projects whose files are next to each other.</summary>
-    private static readonly Project[] PythonAndNode =
-        [WatcherProject.Of("project:/w/pyproject.toml", "/w", "python"), WatcherProject.Of("project:/w/package.json", "/w", "node")];
+    private static readonly Project[] PythonAndNode = [Of("python"), Of("node")];
 
     [Fact]
     public void A_report_belongs_to_the_nearest_project_above_it()
@@ -57,40 +56,89 @@ public class AttributionTests
         Assert.Equal("unowned:/w/coverage#", Attribution.UnownedKey("/w/coverage/lcov.info", "", Posix));
     }
 
-    [Fact]
-    public void Projects_that_share_a_directory_are_told_apart_by_the_format()
+    [Theory]
+    [InlineData("TestResults/g1/coverage.cobertura.xml", ReportFormat.Cobertura, "dotnet")]
+    [InlineData("TestResults/g1/ana_PC_2026-12-24.03_29_15.cobertura.xml", ReportFormat.Cobertura, "dotnet")]
+    [InlineData("TestResults/g1/coverage.info", ReportFormat.Lcov, "dotnet")]
+    [InlineData("coverage/coverage-final.json", ReportFormat.Istanbul, "node")]
+    [InlineData("coverage/lcov.info", ReportFormat.Lcov, "node")]
+    [InlineData("coverage/cobertura-coverage.xml", ReportFormat.Cobertura, "node")]
+    [InlineData("coverage.xml", ReportFormat.Cobertura, "python")]
+    [InlineData("coverage.lcov", ReportFormat.Lcov, "python")]
+    [InlineData(".coverage", ReportFormat.CoveragePy, "python")]
+    public void Of_the_projects_that_share_a_directory_a_report_is_of_the_one_whose_tools_give_it_that_name(string report, ReportFormat format, string owner)
     {
-        Assert.Equal(["project:/w/package.json"], Keys("/w/coverage/lcov.info", ReportFormat.Lcov));
-        Assert.Equal(["project:/w/package.json"], Keys("/w/coverage/coverage-final.json", ReportFormat.Istanbul));
-        Assert.Equal(["project:/w/pyproject.toml"], Keys("/w/.coverage", ReportFormat.CoveragePy));
+        foreach (var projects in new[] { All("/w"), All("/w").Reverse().ToArray() })
+        {
+            Assert.Equal([owner], Keys($"/w/{report}", projects, format));
+            Assert.Equal([owner], Keys($"/w/{report}", projects, null));
+        }
+        var onWindows = @"C:\W\" + report.Replace('/', '\\').ToUpperInvariant();
+        Assert.Equal([owner], Attribution.OwnersOf(onWindows, All(@"C:\w"), format, PathRules.Windows).Select(project => project.Key));
     }
 
     [Fact]
-    public void A_tie_that_the_format_does_not_resolve_gives_every_project_of_it()
+    public void A_report_with_another_name_is_told_by_its_format_when_that_is_one_of_a_single_ecosystem()
     {
-        Assert.Equal(["project:/w/pyproject.toml", "project:/w/package.json"], Keys("/w/coverage.xml", ReportFormat.Cobertura));
-        Assert.Equal(["project:/w/pyproject.toml", "project:/w/package.json"], Keys("/w/coverage.xml", null));
-        Assert.Empty(Attribution.OwnersOf("/w/x/lcov.info", [WatcherProject.At("/w/a")], ReportFormat.Lcov, Posix));
+        Assert.Equal(["node"], Keys("/w/out/unit.info", PythonAndNode, ReportFormat.Lcov));
+        Assert.Equal(["node"], Keys("/w/out/unit.json", PythonAndNode, ReportFormat.Istanbul));
+        Assert.Equal(["python", "node"], Keys("/w/out/unit.xml", PythonAndNode, ReportFormat.Cobertura));
+        Assert.Equal(["python", "node"], Keys("/w/out/unit.xml", PythonAndNode, null));
+        Assert.Equal(["python", "node", "dotnet"], Keys("/w/out/x-cobertura.xml", All("/w"), ReportFormat.Cobertura));
+    }
+
+    [Fact]
+    public void A_name_of_an_ecosystem_that_has_no_project_there_says_nothing()
+    {
+        Project[] projects = [Of("dotnet"), Of("node")];
+        Assert.Equal(["dotnet", "node"], Keys("/w/coverage.xml", projects, ReportFormat.Cobertura));
+        Assert.Equal(["node"], Keys("/w/coverage.lcov", projects, ReportFormat.Lcov));
+        Assert.Equal(["python", "dotnet"], Keys("/w/coverage/lcov.info", [Of("python"), Of("dotnet")], ReportFormat.Lcov));
+    }
+
+    [Fact]
+    public void Two_NET_projects_in_one_directory_share_its_reports_but_not_with_the_Node_project_there()
+    {
+        var a = WatcherProject.Of("a", "/w", "dotnet");
+        var b = WatcherProject.Of("b", "/w", "dotnet");
+        const string Report = "/w/TestResults/g1/coverage.cobertura.xml";
+        Assert.Equal(["a", "b"], Keys(Report, [a, b], ReportFormat.Cobertura));
+        Assert.Equal(["a", "b"], Keys(Report, [a, Of("node"), b], ReportFormat.Cobertura));
+
+        var owner = Attribution.OwnerOf(Report, [Of("node"), b, a], Posix)!;
+        Assert.Equal("b#cobertura", owner.Key);
+        Assert.Equal(["b", "a"], owner.Projects);
+    }
+
+    [Fact]
+    public void The_name_does_not_move_a_report_away_from_the_nearest_project()
+    {
+        Assert.Equal(["web"], Keys("/w/web/coverage.xml", [.. All("/w"), WatcherProject.Of("web", "/w/web", "node")], ReportFormat.Cobertura));
+        Assert.Empty(Keys("/w/x/lcov.info", [WatcherProject.At("/w/a")], ReportFormat.Lcov));
     }
 
     [Fact]
     public void A_report_that_may_be_of_several_projects_has_a_key_for_its_format_and_the_keys_of_them_all()
     {
-        var shared = Attribution.OwnerOf("/w/coverage.xml", PythonAndNode, Posix)!;
-        Assert.Equal("project:/w/pyproject.toml#cobertura", shared.Key);
-        Assert.Equal(["project:/w/pyproject.toml", "project:/w/package.json"], shared.Projects);
+        var shared = Attribution.OwnerOf("/w/out/unit.xml", PythonAndNode, Posix)!;
+        Assert.Equal("python#cobertura", shared.Key);
+        Assert.Equal(["python", "node"], shared.Projects);
 
         var told = Attribution.OwnerOf("/w/coverage/lcov.info", PythonAndNode, Posix)!;
-        Assert.Equal("project:/w/package.json", told.Key);
-        Assert.Equal(["project:/w/package.json"], told.Projects);
+        Assert.Equal("node", told.Key);
+        Assert.Equal(["node"], told.Projects);
 
         // A name that is no report's, which a glob of the user may bring.
-        Assert.Equal("project:/w/pyproject.toml", Attribution.OwnerOf("/w/out/report", PythonAndNode, Posix)!.Key);
+        Assert.Equal("python", Attribution.OwnerOf("/w/out/report", PythonAndNode, Posix)!.Key);
     }
 
     private static IEnumerable<string> Owners(string report, IReadOnlyList<Project> projects, PathRules rules) =>
         Attribution.OwnersOf(report, projects, rules: rules).Select(project => project.Directory);
 
-    private static IEnumerable<string> Keys(string report, ReportFormat? format) =>
-        Attribution.OwnersOf(report, PythonAndNode, format, Posix).Select(project => project.Key);
+    private static IEnumerable<string> Keys(string report, IReadOnlyList<Project> projects, ReportFormat? format) =>
+        Attribution.OwnersOf(report, projects, format, Posix).Select(project => project.Key);
+
+    private static Project Of(string ecosystem, string directory = "/w") => WatcherProject.Of(ecosystem, directory, ecosystem);
+
+    private static Project[] All(string directory) => [Of("python", directory), Of("node", directory), Of("dotnet", directory)];
 }

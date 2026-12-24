@@ -9,8 +9,23 @@ public static class Attribution
     private const string TestResults = "TestResults";
 
     /// <summary>
-    /// The projects at the nearest directory above a report. Several only when projects share that directory; then those whose tools
-    /// write this format, if there are any.
+    /// Whose tools give a report this name when they are not told another: coverlet (.NET), the reporters that Jest, Vitest, nyc and c8 share (Node),
+    /// coverage.py and pytest-cov (Python). Those of <c>.cobertura.xml</c> files, which have any name before it, are of .NET.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Ecosystem> EcosystemOfName = new Dictionary<string, Ecosystem>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["coverage.info"] = Ecosystem.Dotnet,
+        ["coverage-final.json"] = Ecosystem.Node,
+        ["lcov.info"] = Ecosystem.Node,
+        ["cobertura-coverage.xml"] = Ecosystem.Node,
+        ["coverage.xml"] = Ecosystem.Python,
+        ["coverage.lcov"] = Ecosystem.Python,
+        [".coverage"] = Ecosystem.Python,
+    };
+
+    /// <summary>
+    /// The projects at the nearest directory above a report. Several only when projects share that directory; then those whose tools give a report
+    /// that name, if there are any, or else those whose tools write this format, if there are any.
     /// </summary>
     public static IReadOnlyList<Project> OwnersOf(
         string reportPath, IReadOnlyList<Project> projects, ReportFormat? format = null, PathRules? rules = null)
@@ -27,9 +42,11 @@ public static class Attribution
             length = directory.Length;
             nearest.Add(project);
         }
-        if (nearest.Count < 2 || format is null) return nearest;
-        var writers = nearest.Where(project => Writes(project.Ecosystem, format.Value)).ToArray();
-        return writers.Length > 0 ? writers : nearest;
+        if (nearest.Count < 2) return nearest;
+        return Of(EcosystemByName(rules.BaseName(report))) ?? Of(EcosystemByFormat(format)) ?? nearest;
+
+        IReadOnlyList<Project>? Of(Ecosystem? ecosystem) =>
+            nearest.Where(project => project.Ecosystem == ecosystem).ToArray() is { Length: > 0 } theirs ? theirs : null;
     }
 
     /// <summary>Whose a report is; null when no project owns it.</summary>
@@ -65,17 +82,23 @@ public static class Attribution
     public static string UnownedKey(string reportPath, string signature, PathRules? rules = null) =>
         $"unowned:{ResultsRootOf(reportPath, rules)}#{signature}";
 
-    private static bool Writes(Ecosystem ecosystem, ReportFormat format) => format switch
+    private static Ecosystem? EcosystemByName(string name) =>
+        name.EndsWith(".cobertura.xml", StringComparison.OrdinalIgnoreCase) ? Ecosystem.Dotnet
+        : EcosystemOfName.TryGetValue(name, out var ecosystem) ? ecosystem
+        : null;
+
+    /// <summary>Null for a format that more than one of them writes.</summary>
+    private static Ecosystem? EcosystemByFormat(ReportFormat? format) => format switch
     {
-        ReportFormat.Istanbul or ReportFormat.Lcov => ecosystem == Ecosystem.Node,
-        ReportFormat.CoveragePy => ecosystem == Ecosystem.Python,
-        _ => false,
+        ReportFormat.Istanbul or ReportFormat.Lcov => Ecosystem.Node,
+        ReportFormat.CoveragePy => Ecosystem.Python,
+        _ => null,
     };
 }
 
 /// <param name="Key">
-/// The key a report is stored under: that of its project. When projects share a directory and the format does not tell them apart, the format is added
-/// to it (<c>key#format</c>), so that their reports do not replace each other.
+/// The key a report is stored under: that of its project. When projects share a directory and neither the name nor the format of the report tells them
+/// apart, the format is added to it (<c>key#format</c>), so that their reports do not replace each other.
 /// </param>
 /// <param name="Projects">The keys of every project the report may be of.</param>
 public sealed record Owner(string Key, IReadOnlyList<string> Projects);

@@ -182,17 +182,53 @@ public sealed class ReportWatcherTests : IDisposable
         Assert.Single(_log, line => line.StartsWith("Loaded"));
     }
 
-    [Fact]
-    public void Node_and_Python_projects_in_one_directory_keep_their_coverage_apart_when_the_format_does_not_tell()
+    [Theory]
+    [InlineData("TestResults/1/coverage.cobertura.xml", "dotnet")]
+    [InlineData("coverage/coverage-final.json", "node")]
+    [InlineData("coverage/lcov.info", "node")]
+    [InlineData("coverage/cobertura-coverage.xml", "node")]
+    [InlineData("coverage.xml", "python")]
+    [InlineData("coverage.lcov", "python")]
+    public void Of_three_projects_in_one_directory_a_report_waits_only_for_the_run_of_its_own_and_replaces_what_that_run_gave(string report, string owner)
     {
-        _projects = [WatcherProject.Of("python", "/w/one", "python"), WatcherProject.Of("node", "/w/one", "node")];
-        Written("one/coverage/lcov.info");
-        Advance(750);
-        Assert.Equal(["node"], Keys);
+        _projects = [Sharing("dotnet"), Sharing("node"), Sharing("python")];
+        _coverage.Replace(owner, Report("/w/one/a.js").Files);
+        _running.Add(owner);
+        Written("one/" + report);
+        Advance(5000);
+        Assert.Empty(_loaded);
 
-        Written("one/coverage.xml");
+        _running.Clear();
+        _running.UnionWith(_projects.Select(project => project.Key).Where(key => key != owner));
+        Written("one/" + report);
         Advance(750);
-        Assert.Equal(["node", "python#cobertura"], Keys);
+        Assert.Single(_loaded);
+        Assert.Equal([owner], Keys);
+    }
+
+    [Theory]
+    [InlineData("coverage/coverage-final.json coverage/lcov.info coverage/cobertura-coverage.xml", "coverage/coverage-final.json")]
+    [InlineData(".coverage coverage.xml", "coverage.xml")]
+    [InlineData("coverage/cobertura-coverage.xml coverage.xml", "coverage/cobertura-coverage.xml coverage.xml")]
+    public void Of_two_projects_in_one_directory_one_report_each_is_read_however_many_formats_they_write(string written, string read)
+    {
+        _projects = [Sharing("node"), Sharing("python")];
+        foreach (var report in written.Split(' ')) Written("one/" + report);
+        Advance(5000);
+        Assert.Equal(read.Split(' ').Select(report => $"Loaded /w/one/{report} (1 file(s))."), _log);
+    }
+
+    [Fact]
+    public void A_report_replaces_the_one_before_it_when_other_projects_come_to_the_directory_or_leave_it()
+    {
+        foreach (var found in new[] { "python", "node python", "python node", "dotnet node python", "python" })
+        {
+            _projects = found.Split(' ').Select(Sharing).ToArray();
+            Written("one/coverage.xml");
+            Advance(750);
+            Assert.Equal(["python"], Keys);
+        }
+        Assert.Equal(5, _loaded.Count);
     }
 
     [Fact]
@@ -213,26 +249,24 @@ public sealed class ReportWatcherTests : IDisposable
     }
 
     [Theory]
-    [InlineData("node")]
-    [InlineData("api")]
-    public void A_report_that_may_be_of_either_of_two_projects_is_left_alone_while_one_of_them_is_run(string running)
+    [InlineData("coverage.xml", "node", "dotnet")] // A name that no tool of theirs gives.
+    [InlineData("TestResults/1/coverage.cobertura.xml", "dotnet", "dotnet")]
+    public void A_report_that_may_be_of_either_of_two_projects_is_left_alone_while_one_of_them_is_run(string report, string first, string second)
     {
-        _projects = [WatcherProject.Of("node", "/w/one", "node"), WatcherProject.Of("api", "/w/one", "dotnet")];
-        _running.Add(running);
-        Written("one/TestResults/1/coverage.cobertura.xml");
-        Assert.Equal(0, _clock.Waiting);
-        Advance(5000);
-        Assert.Empty(_loaded);
-    }
-
-    [Fact]
-    public void A_report_that_can_only_be_of_the_project_that_is_not_run_is_read()
-    {
-        _projects = [WatcherProject.Of("node", "/w/one", "node"), WatcherProject.Of("api", "/w/one", "dotnet")];
-        _running.Add("api");
-        Written("one/coverage/lcov.info");
+        _projects = [WatcherProject.Of("first", "/w/one", first), WatcherProject.Of("second", "/w/one", second)];
+        foreach (var running in new[] { "first", "second" })
+        {
+            _running.Add(running);
+            Written("one/" + report);
+            Assert.Equal(0, _clock.Waiting);
+            Advance(5000);
+            Assert.Empty(_loaded);
+            _running.Clear();
+        }
+        Written("one/" + report);
         Advance(750);
-        Assert.Equal(["node"], Keys);
+        Assert.Single(_loaded);
+        Assert.Equal(["first#cobertura"], Keys);
     }
 
     [Fact]
@@ -711,6 +745,9 @@ public sealed class ReportWatcherTests : IDisposable
         Assert.NotNull(_coverage.Snapshot().Find("/w/one/last.js"));
         Assert.All(_log, line => Assert.StartsWith("Loaded", line));
     }
+
+    /// <summary>One of the projects that share a directory, with its ecosystem for a key.</summary>
+    private static Project Sharing(string ecosystem) => WatcherProject.Of(ecosystem, "/w/one", ecosystem);
 
     private static ParsedReport Report(string file)
     {
