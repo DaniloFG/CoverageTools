@@ -437,3 +437,21 @@ test('a full plan with unionReports joins its reports and replaces the project w
   expect((await runProject(project, { kind: 'full' }, deps(), live())).status).toBe('ok');
   expect(store.merged().map(e => [e.path, e.summary.statements])).toEqual([[srcA, { covered: 2, total: 3 }]]);
 });
+
+test.each([
+  ['a step that wrote nothing', 3, [1], '1 of 3'],
+  ['a report cut short next to a step that wrote nothing', 3, [1, 0], '1 of 3'],
+  ['a report cut short', 2, [1, 0], '1 of 2'],
+  ['one of the three reports of a single step cut short', 1, [1, 0, 1], '2 of 3'],
+])('a plan with unionReports tells how many reports were loaded: %s', async (_name, steps, reports, loaded) => {
+  const output: string[] = [];
+  const script = 'const fs = require("fs"); const [dir, ...texts] = process.argv.slice(1);'
+    + 'texts.forEach((text, i) => { fs.mkdirSync(dir + "/" + i); fs.writeFileSync(dir + "/" + i + "/lcov.info", text); });';
+  planFor = ctx => ({
+    steps: Array.from({ length: steps }, (_, i): CommandSpec =>
+      ({ command: NODE, args: ['-e', script, ctx.tmpDir, ...(i === 0 ? reports.map(whole => lcov(1, whole === 1)) : [])], cwd: root })),
+    reportSearchDir: ctx.tmpDir, hint: '', unionReports: true,
+  });
+  expect(await runProject(project, partial(), deps({ output: chunk => output.push(chunk) }), live())).toEqual({ status: 'ok' });
+  expect(output.at(-1)).toBe(`Warning: ${loaded} coverage reports were loaded; coverage of some selected tests is missing.\n`);
+});

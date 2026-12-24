@@ -112,8 +112,9 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     const errors: string[] = [];
     const roots = rootsFor(project, deps.roots);
     const all = plan.unionReports === true;
+    const reports = all ? candidates.filter(c => formatOf(c) === formatOf(candidates[0])) : candidates;
     const loaded: Array<Awaited<ReturnType<typeof deps.parser.parse>>> = [];
-    for (const report of all ? candidates.filter(c => formatOf(c) === formatOf(candidates[0])) : candidates) {
+    for (const report of reports) {
       try {
         loaded.push(await deps.parser.parse(report, roots));
         if (!all) break;
@@ -132,8 +133,10 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     if (signal.aborted) return cancelled();
     if (target.kind === 'full') deps.store.replace(project.key, files);
     else await deps.store.unionInSlices(project.key, files);
-    if (all && (errors.length > 0 || loaded.length < plan.steps.length)) {
-      deps.output(`Warning: ${loaded.length} of ${plan.steps.length} coverage reports were loaded; coverage of some selected tests is missing.\n`);
+    // One for each step at least; a step may write several.
+    const expected = Math.max(plan.steps.length, reports.length);
+    if (all && loaded.length < expected) {
+      deps.output(`Warning: ${loaded.length} of ${expected} coverage reports were loaded; coverage of some selected tests is missing.\n`);
     }
 
     if (failedCode !== undefined && THRESHOLD_MESSAGE.test(tail) && !TEST_FAILURES.test(tail)) {
