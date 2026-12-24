@@ -4,7 +4,9 @@ using System.Drawing.Design;
 using System.Runtime.InteropServices;
 using CoverageTools.Core;
 using CoverageTools.VisualStudio.Logic.Options;
+using Microsoft.VisualStudio.RpcContracts.Settings;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
 
 namespace CoverageTools.VisualStudio.Options;
 
@@ -21,6 +23,16 @@ public sealed class OptionsPage : DialogPage
         "System.Windows.Forms.Design.StringArrayEditor, System.Design, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a";
 
     private readonly EditedOptions _options = new();
+
+    public OptionsPage()
+    {
+    }
+
+    /// <param name="settings">Where the options are kept; null for Visual Studio, as everywhere but in a test.</param>
+    internal OptionsPage(JoinableTaskContext joinableTaskContext, ISettingsManager3? settings)
+        : base(joinableTaskContext, settings)
+    {
+    }
 
     /// <summary>The options were read, or changed and kept, wherever that was done. On the thread that did it.</summary>
     internal event EventHandler? Applied;

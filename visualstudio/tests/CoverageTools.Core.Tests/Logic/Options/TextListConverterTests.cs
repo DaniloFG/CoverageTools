@@ -37,5 +37,6 @@ public class TextListConverterTests
     public void Anything_else_is_refused_and_says_what_to_write(string text) =>
         Assert.Equal(
             """Write a list as ["first", "second"], or open it with the button to write one item in each line.""",
-            Assert.Throws<FormatException>(() => _converter.ConvertFromInvariantString(text)).Message);
+            // Not a FormatException: the page of Visual Studio keeps those to itself when it reads the options.
+            Assert.Throws<ArgumentException>(() => _converter.ConvertFromInvariantString(text)).Message);
 }

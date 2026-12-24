@@ -196,7 +196,7 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         catch (Exception error)
         {
             WriteLine($"Could not read the options, so they are the default ones: {error}");
-            return new OptionsPage();
+            return new OptionsPage(_mainThread.Context, settings: null);
         }
     }
 

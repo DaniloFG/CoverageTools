@@ -14,7 +14,9 @@ internal sealed class TextListConverter : TypeConverter
     public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType) =>
         sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);
 
-    /// <exception cref="FormatException">The text is not such a list.</exception>
+    /// <exception cref="ArgumentException">
+    /// The text is not such a list. The usual FormatException would be lost: DialogPage drops it when it reads the options.
+    /// </exception>
     public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value)
     {
         if (value is not string text) return base.ConvertFrom(context, culture, value);
@@ -27,7 +29,7 @@ internal sealed class TextListConverter : TypeConverter
         {
             // Told below, in words that say what to write.
         }
-        throw new FormatException("""Write a list as ["first", "second"], or open it with the button to write one item in each line.""");
+        throw new ArgumentException("""Write a list as ["first", "second"], or open it with the button to write one item in each line.""");
     }
 
     public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType) =>
