@@ -1,5 +1,6 @@
 using System.Globalization;
 using CoverageTools.Core;
+using CoverageTools.VisualStudio.Logic.Services;
 using CoverageTools.VisualStudio.Logic.Workspace;
 using CoverageTools.VisualStudio.Services;
 using Microsoft.VisualStudio;
@@ -16,11 +17,13 @@ internal sealed class SolutionRoots : IDisposable
 {
     private readonly IAsyncServiceProvider _services;
     private readonly JoinableTaskFactory _mainThread;
+    private readonly UiThreadTime _time;
     private readonly RootsWatcher _watcher;
     private readonly Action<string> _log;
     private IVsSolution? _solution;
     private uint _cookie;
 
+    /// <param name="time">Counts what this takes of the UI thread.</param>
     /// <param name="changed">
     /// Gets what is open now, null for nothing: at the start if anything is, then after a solution or folder was opened or closed or a project was added
     /// to the solution or removed from it, once for the changes that come together. On a pool thread.
@@ -28,9 +31,14 @@ internal sealed class SolutionRoots : IDisposable
     /// <param name="failed">What is open could not be read, or <paramref name="changed"/> failed.</param>
     /// <param name="log">Gets the lines for the output pane.</param>
     public SolutionRoots(
-        IAsyncServiceProvider services, JoinableTaskFactory mainThread, Action<WorkspaceRoots?> changed, Action<Exception> failed, Action<string> log)
+        IAsyncServiceProvider services,
+        JoinableTaskFactory mainThread,
+        UiThreadTime time,
+        Action<WorkspaceRoots?> changed,
+        Action<Exception> failed,
+        Action<string> log)
     {
-        (_services, _mainThread, _log) = (services, mainThread, log);
+        (_services, _mainThread, _time, _log) = (services, mainThread, time, log);
         _watcher = new RootsWatcher(SystemClock.Instance, ReadAsync, changed, failed);
     }
 
@@ -39,8 +47,11 @@ internal sealed class SolutionRoots : IDisposable
     {
         var solution = await _services.GetAsync<SVsSolution, IVsSolution>(_mainThread, cancellationToken);
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
-        _solution = solution;
-        ErrorHandler.ThrowOnFailure(solution.AdviseSolutionEvents(new Listener(_watcher.Signal), out _cookie));
+        using (_time.Measure())
+        {
+            _solution = solution;
+            ErrorHandler.ThrowOnFailure(solution.AdviseSolutionEvents(new Listener(_watcher.Signal), out _cookie));
+        }
         await _watcher.StartAsync();
     }
 
@@ -60,6 +71,7 @@ internal sealed class SolutionRoots : IDisposable
     {
         await _mainThread.SwitchToMainThreadAsync();
         if (_solution is not { } solution) return new SolutionReading();
+        using var measured = _time.Measure();
         // Where nothing is open it fails, and leaves both empty.
         solution.GetSolutionInfo(out var directory, out var file, out _);
         return new SolutionReading

@@ -62,6 +62,9 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
     /// <summary>What the package keeps in the state of the solution, which it may have read before there was a service. Set before the start.</summary>
     public PickedProjects Picked { get; set; } = new();
 
+    /// <summary>What the loading of the package takes of the UI thread. Afterwards, what the reading of the solution does.</summary>
+    public UiThreadTime Load { get; } = new();
+
     /// <summary>For what the package starts and does not wait for.</summary>
     public LooseTasks Tasks { get; }
 
@@ -144,14 +147,19 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         var taskCenter = await package.GetServiceAsync(typeof(SVsTaskStatusCenterService)) as IVsTaskStatusCenterService;
         if (taskCenter is null) Log("Visual Studio did not give IVsTaskStatusCenterService: the progress of the runs is not shown.");
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
-        var options = ReadOptions(package);
-        var preparation = new RunPreparation(package, _mainThread);
+        OptionsPage options;
+        RunPreparation preparation;
+        using (Load.Measure())
+        {
+            options = ReadOptions(package);
+            preparation = new RunPreparation(package, _mainThread);
+        }
         await TaskScheduler.Default;
 
         var host = new ServiceHost(windows, options, new Preparation(preparation, preparation, Log), taskCenter, Log);
         var engine = new EngineAdapter(new CoverageEngine(new EngineOptions { C8Bin = PackageFiles.C8Bin }));
         var core = new ServiceCore(_mainThread, _state, engine, host, _picker, Picked, Log);
-        var roots = new SolutionRoots(package, _mainThread, core.Open, error => Fail("Could not look for tests in what is open", error), Log);
+        var roots = new SolutionRoots(package, _mainThread, Load, core.Open, error => Fail("Could not look for tests in what is open", error), Log);
         _started = new Started(core, options, roots);
 
         options.Applied += (_, _) => Apply(core, options);

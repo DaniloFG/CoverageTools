@@ -1,4 +1,5 @@
 using CoverageTools.Core;
+using CoverageTools.VisualStudio.Logic.Services;
 using CoverageTools.VisualStudio.Tests.Support;
 using CoverageTools.VisualStudio.Workspace;
 using Microsoft.VisualStudio;
@@ -28,7 +29,7 @@ public sealed class SolutionRootsTests : IDisposable
     {
         services.Reset();
         _services.Add<SVsSolution>(_solution);
-        _roots = new SolutionRoots(_services, ThreadHelper.JoinableTaskFactory, Told, error => Failed(error.ToString()), Failed);
+        _roots = new SolutionRoots(_services, ThreadHelper.JoinableTaskFactory, new UiThreadTime(), Told, error => Failed(error.ToString()), Failed);
     }
 
     public void Dispose() => _roots.Dispose();
