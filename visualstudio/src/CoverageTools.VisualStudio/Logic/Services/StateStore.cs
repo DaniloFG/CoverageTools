@@ -1,3 +1,4 @@
+using CoverageTools.Core.Runner;
 using CoverageTools.VisualStudio.Services;
 using Microsoft.VisualStudio.Threading;
 
@@ -7,7 +8,7 @@ namespace CoverageTools.VisualStudio.Logic.Services;
 /// The state now, replaced as a whole by whoever has news on any thread, and told on the UI thread: once for all that changed until it gets there.
 /// </summary>
 /// <param name="sender">Whom the listeners know the event from.</param>
-/// <param name="log">Gets a line for each listener that fails.</param>
+/// <param name="log">Gets the lines for the output pane.</param>
 internal sealed class StateStore(JoinableTaskFactory mainThread, object sender, Action<string> log)
 {
     private readonly object _lock = new();
@@ -32,6 +33,19 @@ internal sealed class StateStore(JoinableTaskFactory mainThread, object sender, 
             _isOnItsWay = true;
         }
         _ = mainThread.RunAsync(TellAsync);
+    }
+
+    /// <summary>Adds a notice for the user.</summary>
+    public void Tell(Notice notice) => Update(state => state with { Notices = state.Notices.With(notice) });
+
+    public void Dismiss(Notice notice) => Update(state => state with { Notices = state.Notices.Without(notice) });
+
+    /// <summary>Tells the user that something could not be done, with the details in the output.</summary>
+    /// <param name="what">Such as <c>Could not run coverage</c>.</param>
+    public void Fail(string what, Exception error)
+    {
+        log($"{what}: {error}");
+        Tell(new Notice(NoticeSeverity.Error, $"{what}: {error.Message}", ShowOutput: true));
     }
 
     /// <summary>For good: the state stays as it is, and nobody is told anything any more.</summary>

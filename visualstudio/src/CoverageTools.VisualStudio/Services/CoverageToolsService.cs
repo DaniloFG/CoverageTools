@@ -23,8 +23,9 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
     private readonly JoinableTaskFactory _mainThread;
     private readonly Lazy<IProjectPicker> _picker;
     private readonly StateStore _state;
-    private volatile Started? _started;
     private volatile OutputPane? _output;
+    private volatile PackageWindows? _windows;
+    private volatile Started? _started;
     private volatile bool _isDisposed;
 
     [ImportingConstructor]
@@ -57,6 +58,9 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         remove => _state.Changed -= value;
     }
 
+    /// <summary>What the package keeps in the state of the solution, which it may have read before there was a service. Set before the start.</summary>
+    public PickedProjects Picked { get; set; } = new();
+
     /// <summary>For what the package starts and does not wait for.</summary>
     public LooseTasks Tasks { get; }
 
@@ -67,36 +71,21 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
     /// Makes the engine and connects it to the solution, the options, the output pane and the task status center. Called once, by the package. What fails is
     /// told to the user, and leaves the service without what depends on it.
     /// </summary>
-    /// <param name="picked">What was picked last time; the package keeps it in the state of the solution.</param>
     /// <exception cref="OperationCanceledException">Visual Studio is closing.</exception>
-    public async Task StartAsync(AsyncPackage package, PickedProjects picked, CancellationToken cancellationToken)
+    public async Task StartAsync(AsyncPackage package, CancellationToken cancellationToken)
     {
         await TaskScheduler.Default;
-        _output = new OutputPane(package, _mainThread);
+        var output = new OutputPane(package, _mainThread);
+        _output = output;
+        var windows = new PackageWindows(package, _mainThread, output);
+        _windows = windows;
         try
         {
-            var options = ReadOptions(package);
-            var taskCenter = await package.GetServiceAsync(typeof(SVsTaskStatusCenterService)) as IVsTaskStatusCenterService;
-            if (taskCenter is null) WriteLine("Visual Studio did not give IVsTaskStatusCenterService: the progress of the runs is not shown.");
-            await _mainThread.SwitchToMainThreadAsync(cancellationToken);
-            var preparation = new RunPreparation(package, _mainThread);
-            await TaskScheduler.Default;
-
-            var host = new ServiceHost(package, _mainThread, options, new Preparation(preparation, preparation, WriteLine), taskCenter, WriteLine);
-            var engine = new EngineAdapter(new CoverageEngine(new EngineOptions { C8Bin = PackageFiles.C8Bin }));
-            var core = new ServiceCore(_mainThread, _state, engine, host, _picker, picked, WriteLine);
-            var roots = new SolutionRoots(package, _mainThread, core.Open, error => core.Fail("Could not look for tests in what is open", error), WriteLine);
-            _started = new Started(package, core, host, options, roots);
-
-            options.Applied += (_, _) => Apply(core, options);
-            Apply(core, options);
-            await roots.StartAsync(cancellationToken);
+            await ConnectAsync(package, windows, cancellationToken);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            WriteLine($"Could not start: {error}");
-            var notice = new Notice(NoticeSeverity.Error, $"Could not start Coverage Tools: {error.Message}", ShowOutput: true);
-            _state.Update(state => state with { Notices = state.Notices.With(notice) });
+            Fail("Could not start Coverage Tools", error);
         }
         finally
         {
@@ -117,14 +106,13 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
 
     public void Clear() => _started?.Core.Clear();
 
-    public Task ShowWindowAsync() => TryAsync("Could not open the coverage window", started => started.Host.ShowWindowAsync(started.Package.DisposalToken));
+    public Task ShowWindowAsync() => ShowAsync("Could not open the coverage window", windows => windows.ShowCoverageAsync());
 
-    public Task ShowOutputAsync() => TryAsync("Could not open the output", started => _output!.ShowAsync(started.Package.DisposalToken));
+    public Task ShowOutputAsync() => ShowAsync("Could not open the output", windows => windows.ShowOutputAsync());
 
-    public Task OpenFileAsync(string path, int? line) =>
-        TryAsync("Could not open the file", started => started.Host.OpenFileAsync(path, line, started.Package.DisposalToken));
+    public Task OpenFileAsync(string path, int? line) => ShowAsync("Could not open the file", windows => windows.OpenFileAsync(path, line));
 
-    public void Dismiss(Notice notice) => _state.Update(state => state with { Notices = state.Notices.Without(notice) });
+    public void Dismiss(Notice notice) => _state.Dismiss(notice);
 
     public void ToggleMarks()
     {
@@ -144,6 +132,10 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         else OutputPane.LogWithoutPane(line);
     }
 
+    /// <summary>Tells the user that something could not be done, with the details in the output.</summary>
+    /// <param name="what">Such as <c>Could not open the file</c>.</param>
+    public void Fail(string what, Exception error) => _state.Fail(what, error);
+
     /// <summary>Cancels the runs and lets go of everything, without waiting. By the package and by MEF.</summary>
     public void Dispose()
     {
@@ -152,27 +144,46 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         Release();
     }
 
+    private async Task ConnectAsync(AsyncPackage package, PackageWindows windows, CancellationToken cancellationToken)
+    {
+        var options = ReadOptions(package);
+        var taskCenter = await package.GetServiceAsync(typeof(SVsTaskStatusCenterService)) as IVsTaskStatusCenterService;
+        if (taskCenter is null) WriteLine("Visual Studio did not give IVsTaskStatusCenterService: the progress of the runs is not shown.");
+        await _mainThread.SwitchToMainThreadAsync(cancellationToken);
+        var preparation = new RunPreparation(package, _mainThread);
+        await TaskScheduler.Default;
+
+        var host = new ServiceHost(windows, options, new Preparation(preparation, preparation, WriteLine), taskCenter, WriteLine);
+        var engine = new EngineAdapter(new CoverageEngine(new EngineOptions { C8Bin = PackageFiles.C8Bin }));
+        var core = new ServiceCore(_mainThread, _state, engine, host, _picker, Picked, WriteLine);
+        var roots = new SolutionRoots(package, _mainThread, core.Open, error => Fail("Could not look for tests in what is open", error), WriteLine);
+        _started = new Started(core, options, roots);
+
+        options.Applied += (_, _) => Apply(core, options);
+        Apply(core, options);
+        await roots.StartAsync(cancellationToken);
+    }
+
     private void Release()
     {
         _started?.Roots.Dispose();
         _started?.Core.Dispose();
     }
 
-    /// <summary>Does what the user asked for; what prevents it is a notice.</summary>
-    private async Task TryAsync(string failure, Func<Started, Task> action)
+    /// <summary>Takes the user somewhere; what prevents it is a notice.</summary>
+    private async Task ShowAsync(string failure, Func<PackageWindows, Task> show)
     {
-        if (_started is not { } started) return;
+        if (_windows is not { } windows) return;
         try
         {
-            await action(started);
+            await show(windows);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (windows.Closing.IsCancellationRequested)
         {
-            // Visual Studio is closing.
         }
         catch (Exception error)
         {
-            started.Core.Fail(failure, error);
+            Fail(failure, error);
         }
     }
 
@@ -195,5 +206,6 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
         core.Configure(options.ToOptions());
     }
 
-    private sealed record Started(AsyncPackage Package, ServiceCore Core, ServiceHost Host, OptionsPage Options, SolutionRoots Roots);
+    /// <summary>What there is once the engine is made.</summary>
+    private sealed record Started(ServiceCore Core, OptionsPage Options, SolutionRoots Roots);
 }

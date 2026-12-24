@@ -468,16 +468,13 @@ public class ServiceCoreTests
     });
 
     [Fact]
-    public void Dismisses_forgets_and_asks_the_engine() => MainThread.Run(async factory =>
+    public void Forgets_and_asks_the_engine() => MainThread.Run(async factory =>
     {
         using var core = Core(factory);
         _engine.Find("a");
-        _engine.Raise(Failure);
 
-        core.Dismiss(Failure with { });
         core.Clear();
 
-        Assert.Empty(_state.Current.Notices);
         Assert.Equal(["Clear"], _journal.Lines);
         Assert.True(core.IsRunnable("/w/a"));
         Assert.False(core.IsRunnable("/w/b"));
@@ -512,7 +509,6 @@ public class ServiceCoreTests
         core.Configure(ExtensionOptions.Default);
         core.Stop();
         core.Clear();
-        core.Dismiss(Failure);
         Assert.Equal(before, _journal.Lines.Count);
         Assert.Empty(_log);
     });

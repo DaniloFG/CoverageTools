@@ -114,6 +114,40 @@ public class StateStoreTests
     });
 
     [Fact]
+    public void A_notice_stays_until_it_is_dismissed() => MainThread.Run(async factory =>
+    {
+        var state = Store(factory);
+        var other = Notice with { Text = "It failed too." };
+
+        state.Tell(Notice);
+        state.Tell(other);
+        state.Tell(Notice);
+        Assert.Equal([Notice, other], state.Current.Notices);
+
+        state.Dismiss(Notice with { });
+        Assert.Equal([other], state.Current.Notices);
+        await SettleAsync(factory);
+        Assert.Empty(_log);
+    });
+
+    [Fact]
+    public void A_failure_is_a_notice_with_the_details_in_the_output() => MainThread.Run(async factory =>
+    {
+        var state = Store(factory);
+
+        state.Fail("Could not open the file", new InvalidOperationException("No such place."));
+
+        Assert.Equal([new Notice(NoticeSeverity.Error, "Could not open the file: No such place.", ShowOutput: true)], state.Current.Notices);
+        Assert.StartsWith("Could not open the file: System.InvalidOperationException: No such place.", Assert.Single(_log));
+
+        state.Close();
+        state.Fail("Could not open the output", new InvalidOperationException("Closed."));
+        Assert.Single(state.Current.Notices);
+        Assert.Equal(2, _log.Count);
+        await SettleAsync(factory);
+    });
+
+    [Fact]
     public void Nothing_changes_or_is_told_once_it_is_closed() => MainThread.Run(async factory =>
     {
         var state = Store(factory);

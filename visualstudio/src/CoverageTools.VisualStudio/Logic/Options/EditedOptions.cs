@@ -98,6 +98,9 @@ internal sealed class EditedOptions
 
     public bool ShowBackgrounds { get; set; } = ExtensionOptions.Default.ShowBackgrounds;
 
+    /// <summary>What a property is until it is set; null for one that is not here.</summary>
+    public static object? DefaultOf(string property) => typeof(EditedOptions).GetProperty(property)?.GetValue(new EditedOptions());
+
     public ExtensionOptions ToOptions()
     {
         var settings = new Settings

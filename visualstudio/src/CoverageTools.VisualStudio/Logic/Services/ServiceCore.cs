@@ -110,7 +110,7 @@ internal sealed class ServiceCore : IDisposable
         }
         catch (Exception error)
         {
-            Fail("Could not run coverage", error);
+            _state.Fail("Could not run coverage", error);
             return;
         }
         finally
@@ -137,21 +137,6 @@ internal sealed class ServiceCore : IDisposable
     public void Clear()
     {
         if (!IsDisposed) _engine.Clear();
-    }
-
-    public void Dismiss(Notice notice) => _state.Update(state => state with { Notices = state.Notices.Without(notice) });
-
-    /// <summary>Tells the user that something could not be done, with the details in the output.</summary>
-    /// <param name="what">Such as <c>Could not run coverage</c>.</param>
-    public void Fail(string what, Exception error)
-    {
-        _log($"{what}: {error}");
-        Tell(new Notice(NoticeSeverity.Error, $"{what}: {error.Message}", ShowOutput: true));
-    }
-
-    public void Tell(Notice notice)
-    {
-        if (!IsDisposed) _state.Update(state => state with { Notices = state.Notices.With(notice) });
     }
 
     /// <summary>Cancels the runs and lets go of the engine, without waiting for either.</summary>
@@ -230,7 +215,7 @@ internal sealed class ServiceCore : IDisposable
         }
         catch (Exception error)
         {
-            Fail("Could not run coverage", error);
+            _state.Fail("Could not run coverage", error);
         }
         lock (_lock) _runs--;
         UpdateRunning();
@@ -286,7 +271,7 @@ internal sealed class ServiceCore : IDisposable
 
     private void OnBusyChanged(object? sender, EventArgs e) => UpdateRunning();
 
-    private void OnNoticeRaised(object? sender, Notice notice) => Tell(notice);
+    private void OnNoticeRaised(object? sender, Notice notice) => _state.Tell(notice);
 
     private void OnOutputWritten(object? sender, string line) => _log(line);
 

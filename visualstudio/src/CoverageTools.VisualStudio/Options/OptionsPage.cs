@@ -209,8 +209,7 @@ public sealed class OptionsPage : DialogPage
     }
 
     /// <summary>For an option that was never kept. Without it, the page would stay with what was changed in it and then cancelled.</summary>
-    protected override object? GetDefaultPropertyValue(PropertyDescriptor property) =>
-        typeof(EditedOptions).GetProperty(property.Name)?.GetValue(new EditedOptions());
+    protected override object? GetDefaultPropertyValue(PropertyDescriptor property) => EditedOptions.DefaultOf(property.Name);
 
     // The grid finds these by their names. They tell it which lists are not the default, and put the default back.
 

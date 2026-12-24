@@ -44,6 +44,21 @@ public class EditedOptionsTests
     }
 
     [Fact]
+    public void Each_has_a_default_to_go_back_to()
+    {
+        (_options.RunMode, _options.MaxParallel, _options.NestedProjects) = (RunMode.Parallel, 3, NestedProjects.Outer);
+        (_options.WatchEnabled, _options.ShowMarks, _options.ShowBackgrounds) = (false, false, true);
+        (_options.DotnetCollector, _options.PythonInterpreter) = ("XPlat Code Coverage", "python3");
+        (_options.WatchGlobs, _options.Exclude, _options.Commands) = (["a"], ["b"], ["api = make coverage"]);
+        (_options.DotnetExtraArgs, _options.NodeExtraArgs, _options.PythonExtraArgs) = (["c"], ["d"], ["e"]);
+
+        foreach (var option in typeof(EditedOptions).GetProperties()) option.SetValue(_options, EditedOptions.DefaultOf(option.Name));
+
+        Assert.Equal(ExtensionOptions.Default, _options.ToOptions());
+        Assert.Null(EditedOptions.DefaultOf("Site"));
+    }
+
+    [Fact]
     public void A_value_that_a_run_could_not_use_is_refused_and_the_one_before_stays()
     {
         _options.MaxParallel = 2;

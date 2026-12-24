@@ -41,9 +41,21 @@ public sealed class CoverageToolsPackage : AsyncPackage
         var components = await GetServiceAsync(typeof(SComponentModel)) as IComponentModel
             ?? throw new InvalidOperationException($"Visual Studio did not give {nameof(IComponentModel)}.");
         var service = components.GetService<CoverageToolsService>();
+        service.Picked = _picked;
         _service = service;
-        await service.StartAsync(this, _picked, cancellationToken);
+        await service.StartAsync(this, cancellationToken);
+        try
+        {
+            await RegisterCommandsAsync(service, components, cancellationToken);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            service.Fail("Could not make the commands of Coverage Tools", error);
+        }
+    }
 
+    private async Task RegisterCommandsAsync(CoverageToolsService service, IComponentModel components, CancellationToken cancellationToken)
+    {
         IAsyncServiceProvider services = this;
         var menu = await services.GetAsync<IMenuCommandService, IMenuCommandService>(JoinableTaskFactory, cancellationToken);
         var selection = await services.GetAsync<SVsShellMonitorSelection, IVsMonitorSelection>(JoinableTaskFactory, cancellationToken);
