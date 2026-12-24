@@ -11,26 +11,348 @@ public static class DotnetSource
     /// <summary>The hint of a partial run whose files have no test class.</summary>
     public const string NoTestClassesHint = "No test classes were found in the selected files, so there is nothing to run.";
 
+    /// <summary>
+    /// The longest name that an assembly can hold. Longer ones are left out: those of classes nested thousands deep would fill the memory.
+    /// </summary>
+    private const int MaxNameLength = 1023;
+
+    private static readonly string[] AllSources = ["**/*.cs"];
+    private static readonly string[] BuildOutput = ["**/bin/**", "**/obj/**"];
+    private static readonly string[] TestAttributes =
+        ["Fact", "Theory", "Test", "TestCase", "TestCaseSource", "TestMethod", "DataTestMethod"];
+
     /// <summary>Whether it applies a test attribute of xUnit, NUnit, MSTest or TUnit outside comments and strings.</summary>
-    public static bool HasTestAttributes(string source) => throw new NotImplementedException();
+    public static bool HasTestAttributes(string source) => MayHaveTests(source) && TestAttributesIn(DotnetCode.Of(source)).Any();
 
     /// <summary>
     /// The test classes a source declares, in order, each once. Only those with a test attribute in their own body; when no
     /// attribute can be placed in a class, every class of a source that has one.
     /// </summary>
-    public static IReadOnlyList<DotnetTestType> TestTypesIn(string source) => throw new NotImplementedException();
+    public static IReadOnlyList<DotnetTestType> TestTypesIn(string source)
+    {
+        if (!MayHaveTests(source)) return [];
+        var code = DotnetCode.Of(source);
+        var attributes = new Queue<int>(TestAttributesIn(code));
+        if (attributes.Count == 0) return [];
+
+        var types = new List<DeclaredType>();
+        var scopes = new Stack<Scope>();
+        var scope = new Scope(null, null);
+        string? pending = null;
+        var pendingIsGeneric = false;
+        // The last character before the word that is read, blanks aside.
+        var before = '\0';
+        for (var i = 0; i < code.Length;)
+        {
+            var c = code[i];
+            if (c is '{' or '}' or ';')
+            {
+                PlaceAttributesBefore(i);
+                if (c == '{')
+                {
+                    scopes.Push(scope);
+                    if (pending is not null)
+                    {
+                        scope = scope with { Type = new DeclaredType(pending, pendingIsGeneric, scope) };
+                        types.Add(scope.Type);
+                    }
+                }
+                else if (c == '}' && scopes.Count > 0)
+                {
+                    scope = scopes.Pop();
+                }
+                if (c != '}') pending = null;
+                before = c;
+                i++;
+                continue;
+            }
+            if (!DotnetCode.IsNamePart(c))
+            {
+                if (!DotnetCode.IsBlank(c)) before = c;
+                i++;
+                continue;
+            }
+
+            var start = i;
+            var follows = before;
+            SkipWord(code, ref i);
+            before = c;
+            if (i == code.Length || !DotnetCode.IsBlank(code[i]) || (start > 0 && code[start - 1] == '@')) continue;
+            var next = i;
+            SkipBlanks(code, ref next);
+            if (IsWord(code, start, i, "namespace"))
+            {
+                if (ReadNamespace(code, ref next) is not { } name) continue;
+                PlaceAttributesBefore(start);
+                before = code[next];
+                i = next + 1;
+                // One without braces is that of the whole file.
+                var hasBody = before == '{';
+                if (hasBody) scopes.Push(scope);
+                scope = scope with { Namespace = new DeclaredNamespace(name, hasBody ? scope.Namespace : null) };
+                pending = null;
+            }
+            else if (IsTypeKeyword(code, start, i, follows))
+            {
+                var nameStart = next;
+                if (!SkipName(code, ref next)) continue;
+                PlaceAttributesBefore(start);
+                pending = code.Substring(nameStart, next - nameStart).TrimStart('@');
+                i = next;
+                SkipBlanks(code, ref next);
+                pendingIsGeneric = next < code.Length && code[next] == '<';
+            }
+        }
+        PlaceAttributesBefore(code.Length);
+
+        var tested = types.Where(type => type.IsTested).ToList();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        return (tested.Count > 0 ? tested : types)
+            .Where(type => type.Length <= MaxNameLength)
+            .Select(type => new DotnetTestType(type.ToString(), type.IsGeneric))
+            .Where(type => seen.Add(type.Name))
+            .ToArray();
+
+        void PlaceAttributesBefore(int offset)
+        {
+            while (attributes.Count > 0 && attributes.Peek() < offset)
+            {
+                attributes.Dequeue();
+                if (scope.Type is { } type) type.IsTested = true;
+            }
+        }
+    }
 
     /// <summary>Whether a path is a <c>.cs</c> file of the project, outside <c>bin</c> and <c>obj</c>, with test attributes.</summary>
-    public static bool IsTestFile(string projectDirectory, string path, IFileReader files) => throw new NotImplementedException();
+    public static bool IsTestFile(string projectDirectory, string path, IFileReader files) =>
+        IsSource(path)
+        && files.Rules.RelativeWithin(projectDirectory, path) is { } relative
+        && !relative.Split(files.Rules.Separator).Any(IsBuildOutput)
+        && files.ReadText(path) is { } text
+        && HasTestAttributes(text);
+
+    private static bool IsBuildOutput(string folder) =>
+        folder.Equals("bin", StringComparison.OrdinalIgnoreCase) || folder.Equals("obj", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The test classes of the files, and of the <c>.cs</c> files under the folders, of a partial run, each once.</summary>
     public static IReadOnlyList<DotnetTestType> TestTypesOf(
-        IReadOnlyList<string> paths, IReadOnlyList<string> exclude, IFileReader files, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        IReadOnlyList<string> paths, IReadOnlyList<string> exclude, IFileReader files, CancellationToken cancellationToken)
+    {
+        string[] excluded = [.. BuildOutput, .. exclude];
+        var types = new List<DotnetTestType>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var sources = paths
+            .SelectMany(path => IsSource(path) ? [path] : files.Find(path, AllSources, excluded, cancellationToken))
+            .Distinct(files.Rules.Comparer);
+        foreach (var source in sources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (files.ReadText(source) is { } text) types.AddRange(TestTypesIn(text).Where(type => names.Add(type.Name)));
+        }
+        return types;
+    }
 
     /// <summary>
     /// The VSTest filter that selects the tests of these classes: <c>FullyQualifiedName~Ns.Class.</c>, joined by <c>|</c>. A generic class
     /// goes without the last dot, as its test names read <c>Ns.Class&lt;Int32&gt;.Method</c>.
     /// </summary>
-    public static string FullyQualifiedNameFilter(IReadOnlyList<DotnetTestType> types) => throw new NotImplementedException();
+    public static string FullyQualifiedNameFilter(IReadOnlyList<DotnetTestType> types) =>
+        string.Join("|", types.Select(type => $"FullyQualifiedName~{type.Name}{(type.IsGeneric ? "" : ".")}"));
+
+    private static bool IsSource(string path) => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Spares most sources the work: every name of a test attribute has one of these in it.</summary>
+    private static bool MayHaveTests(string source) =>
+        source.IndexOf("Test", StringComparison.Ordinal) >= 0
+        || source.IndexOf("Fact", StringComparison.Ordinal) >= 0
+        || source.IndexOf("Theory", StringComparison.Ordinal) >= 0;
+
+    /// <summary>
+    /// Where the attribute sections with a test attribute begin. A bracket opens a section only where a declaration can start: at the start of the
+    /// code, after <c>;</c>, <c>{</c> or <c>}</c>, or after another section.
+    /// </summary>
+    private static IEnumerable<int> TestAttributesIn(string code)
+    {
+        var canDeclare = true;
+        for (var i = 0; i < code.Length; i++)
+        {
+            var c = code[i];
+            if (DotnetCode.IsBlank(c)) continue;
+            if (c == '[' && canDeclare)
+            {
+                var start = i;
+                i = EndOfSection(code, i);
+                if (IsTestSection(code, start + 1, i)) yield return start;
+                continue;
+            }
+            canDeclare = c is ';' or '{' or '}';
+        }
+    }
+
+    /// <summary>The bracket that closes the section whose bracket is here, or the end of the code.</summary>
+    private static int EndOfSection(string code, int i)
+    {
+        for (var open = 0; i < code.Length; i++)
+        {
+            if (code[i] == '[') open++;
+            else if (code[i] == ']' && --open == 0) break;
+        }
+        return i;
+    }
+
+    /// <summary>Whether one of the attributes from here to the end of the section is one of a test.</summary>
+    private static bool IsTestSection(string code, int i, int end)
+    {
+        SkipTarget(code, ref i);
+        if (IsTestAttribute(code, i, end)) return true;
+        for (var open = 0; i < end; i++)
+        {
+            var c = code[i];
+            if (c is '(' or '[' or '{') open++;
+            else if (c is ')' or ']' or '}') open--;
+            else if (c == ',' && open == 0 && IsTestAttribute(code, i + 1, end)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The target of a section, as in <c>[method: Test]</c>.</summary>
+    private static void SkipTarget(string code, ref int i)
+    {
+        var next = i;
+        SkipBlanks(code, ref next);
+        if (!SkipName(code, ref next)) return;
+        SkipBlanks(code, ref next);
+        if (IsAt(code, next, ':') && !IsAt(code, next + 1, ':')) i = next + 1;
+    }
+
+    /// <summary>Whether the attribute that begins here is one of a test, whatever qualifies its name.</summary>
+    private static bool IsTestAttribute(string code, int i, int end)
+    {
+        const string Suffix = "Attribute";
+        int name, nameEnd;
+        while (true)
+        {
+            SkipBlanks(code, ref i);
+            name = i;
+            if (!SkipName(code, ref i)) return false;
+            nameEnd = i;
+            SkipBlanks(code, ref i);
+            if (IsAt(code, i, '.')) i++;
+            else if (IsAt(code, i, ':') && IsAt(code, i + 1, ':')) i += 2;
+            else break;
+        }
+        if (nameEnd - name > Suffix.Length && IsWord(code, nameEnd - Suffix.Length, nameEnd, Suffix)) nameEnd -= Suffix.Length;
+        // Only one of them may have type arguments: [TestCase<int>(1)].
+        if (IsAt(code, i, '<')) return IsWord(code, name, nameEnd, "TestCase");
+        return (i == end || code[i] is '(' or ',') && TestAttributes.Any(attribute => IsWord(code, name, nameEnd, attribute));
+    }
+
+    /// <summary>
+    /// Whether a word declares the type that is named after it. In a constraint (<c>where T : class</c>), after a colon or a comma, it
+    /// does not.
+    /// </summary>
+    private static bool IsTypeKeyword(string code, int start, int end, char before)
+    {
+        if (IsWord(code, start, end, "class") || IsWord(code, start, end, "struct")) return before is not (':' or ',');
+        if (IsWord(code, start, end, "interface")) return true;
+        if (!IsWord(code, start, end, "record")) return false;
+        // In "record struct" the second word is the one that is followed by the name.
+        SkipBlanks(code, ref end);
+        start = end;
+        SkipWord(code, ref end);
+        return !IsWord(code, start, end, "class") && !IsWord(code, start, end, "struct");
+    }
+
+    /// <summary>The name of a namespace, up to the semicolon or the brace that follows it; null when neither does.</summary>
+    private static string? ReadNamespace(string code, ref int i)
+    {
+        var names = new List<string>();
+        while (true)
+        {
+            var start = i;
+            if (!SkipName(code, ref i)) return null;
+            names.Add(code.Substring(start, i - start).TrimStart('@'));
+            SkipBlanks(code, ref i);
+            if (i == code.Length || code[i] != '.') break;
+            i++;
+            SkipBlanks(code, ref i);
+        }
+        return i < code.Length && code[i] is ';' or '{' ? string.Join(".", names) : null;
+    }
+
+    /// <summary>Skips a name, which may begin with the <c>@</c> that lets a keyword be one.</summary>
+    private static bool SkipName(string code, ref int i)
+    {
+        var start = i;
+        if (i < code.Length && code[i] == '@') i++;
+        if (i < code.Length && DotnetCode.IsNameStart(code[i]))
+        {
+            SkipWord(code, ref i);
+            return true;
+        }
+        i = start;
+        return false;
+    }
+
+    private static void SkipWord(string code, ref int i)
+    {
+        while (i < code.Length && DotnetCode.IsNamePart(code[i])) i++;
+    }
+
+    private static void SkipBlanks(string code, ref int i)
+    {
+        while (i < code.Length && DotnetCode.IsBlank(code[i])) i++;
+    }
+
+    private static bool IsAt(string code, int i, char c) => i < code.Length && code[i] == c;
+
+    private static bool IsWord(string code, int start, int end, string word) =>
+        end - start == word.Length && string.CompareOrdinal(code, start, word, 0, word.Length) == 0;
+
+    /// <summary>What a place in the code is inside of.</summary>
+    private sealed record Scope(DeclaredType? Type, DeclaredNamespace? Namespace);
+
+    private sealed class DeclaredNamespace(string name, DeclaredNamespace? outer)
+    {
+        public string Name { get; } = name;
+
+        public DeclaredNamespace? Outer { get; } = outer;
+
+        public int Length { get; } = name.Length + (outer is null ? 0 : outer.Length + 1);
+    }
+
+    /// <summary>A type, whose name is only put together when it is asked for.</summary>
+    private sealed class DeclaredType(string name, bool isGeneric, Scope scope)
+    {
+        private readonly DeclaredType? _outer = scope.Type;
+
+        public bool IsGeneric { get; } = isGeneric || scope.Type is { IsGeneric: true };
+
+        /// <summary>Whether its own body has a test attribute.</summary>
+        public bool IsTested { get; set; }
+
+        public int Length { get; } = name.Length + (scope.Type?.Length + 1 ?? scope.Namespace?.Length + 1 ?? 0);
+
+        public override string ToString()
+        {
+            var parts = new Stack<string>();
+            var type = this;
+            for (; ; type = type._outer)
+            {
+                parts.Push(type.Name);
+                if (type._outer is null) break;
+                parts.Push("+");
+            }
+            for (var space = type.Namespace; space is not null; space = space.Outer)
+            {
+                parts.Push(".");
+                parts.Push(space.Name);
+            }
+            return string.Concat(parts);
+        }
+
+        private string Name { get; } = name;
+
+        private DeclaredNamespace? Namespace { get; } = scope.Namespace;
+    }
 }
