@@ -6,10 +6,18 @@ internal static class Waits
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
     /// <summary>A task that must end; a test that would hang fails instead.</summary>
-    public static Task Soon(this Task task) => task.WaitAsync(Limit);
+    public static async Task Soon(this Task task)
+    {
+        if (await Task.WhenAny(task, Task.Delay(Limit)) != task) throw new TimeoutException("What the test waits for did not end.");
+        await task;
+    }
 
     /// <inheritdoc cref="Soon(Task)"/>
-    public static Task<T> Soon<T>(this Task<T> task) => task.WaitAsync(Limit);
+    public static async Task<T> Soon<T>(this Task<T> task)
+    {
+        await Soon((Task)task);
+        return await task;
+    }
 
     /// <summary>Waits until something other threads bring about holds.</summary>
     public static async Task Until(Func<bool> condition)
