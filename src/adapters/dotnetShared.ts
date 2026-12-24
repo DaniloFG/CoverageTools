@@ -188,6 +188,11 @@ export interface TestType {
   generic: boolean;
 }
 
+/** Adds a test class to those found. Of two that have the same name, one can be generic: the filter has to select the tests of both. */
+function addTestType(found: Map<string, TestType>, { name, generic }: TestType): void {
+  found.set(name, { name, generic: generic || found.get(name)?.generic === true });
+}
+
 /** Whether the character ends a line of C#; the end of the source ('') does too. */
 const isLineEnd = (c: string): boolean => '\n\r\u0085\u2028\u2029'.includes(c);
 
@@ -309,9 +314,8 @@ class CSharpTokens {
     const verbatim = prefix.includes('@');
     const quotes = runLength(this.source, this.at);
     const raw = quotes >= 3 && !verbatim; // `@"""` opens a verbatim string that begins with a quote
-    const dollars = prefix.replace(/@/g, '').length;
     this.at += raw ? quotes : 1;
-    this.passText({ raw, verbatim, quotes, braces: raw ? dollars : Math.min(dollars, 1) });
+    this.passText({ raw, verbatim, quotes, braces: prefix.replace(/@/g, '').length });
   }
 
   /** Passes over the text of a string: up to its end or, when a hole comes first, up to the code in it. */
@@ -323,7 +327,7 @@ class CSharpTokens {
       if (oneLine && isLineEnd(c)) return; // not closed: it ends with its line
       const run = c === '"' || c === '{' ? runLength(this.source, this.at) : 1;
       this.at += oneLine && c === '\\' ? 2 : run;
-      if (c === '"' && (raw ? run >= quotes : oneLine || run % 2 === 1)) return;
+      if (c === '"' && (raw ? run >= quotes : run % 2 === 1)) return;
       if (c === '{' && braces > 0 && (raw ? run >= braces : run % 2 === 1)) {
         this.holes.push({ literal, brackets: 0 });
         return;
@@ -351,7 +355,8 @@ class CSharpTokens {
     if (c === '#') return this.directive();
     if (nameCharacterLength(this.source, this.at) > 0) return this.word();
     this.at++;
-    return c > ' ' && c <= '~' ? { kind: 'mark', text: c, plain: true } : undefined; // else a blank, of which there are more than in ASCII
+    // The punctuation of C# is all in ASCII, but not its blanks.
+    return c > ' ' && c <= '~' ? { kind: 'mark', text: c, plain: true } : undefined;
   }
 
   private directive(): Token {
@@ -477,7 +482,7 @@ class CSharpReader {
     for (const [fullName, type] of this.types) {
       if (type.abstract || !(type.tested || type.inherits || any)) continue;
       const name = fullName.replace(/`[0-9]+/g, '');
-      found.set(name, { name, generic: name !== fullName || found.get(name)?.generic === true });
+      addTestType(found, { name, generic: name !== fullName });
     }
     return [...found.values()];
   }
@@ -488,19 +493,17 @@ class CSharpReader {
     else if ((word === 'elif' || word === 'else') && this.conditions.length > 0) this.state = copyOf(this.conditions[this.conditions.length - 1]);
   }
 
-  /** Reads on in an attribute section: attributes with commas between them, each with its last name before its arguments. */
+  /** Reads on in an attribute section. The name of an attribute is the last one before its arguments. */
   private inAttributes({ kind, text }: Token, attribute: string): void {
     const { state } = this;
-    const outside = state.brackets === 0 && state.angles === 0;
     if (kind === 'word') {
-      if (outside) state.attribute = text;
-    } else if (text === ']' && state.brackets === 0) {
-      this.applied(attribute);
-      state.attribute = undefined;
-    } else if (text === ',' && outside) {
-      this.applied(attribute);
-      state.attribute = '';
-    } else this.bracket(text);
+      if (state.brackets === 0 && state.angles === 0) state.attribute = text;
+      return;
+    }
+    const ends = text === ']' && state.brackets === 0;
+    if (ends || text === ',') this.applied(attribute);
+    if (ends) state.attribute = undefined;
+    else this.bracket(text);
   }
 
   private applied(attribute: string): void {
@@ -572,7 +575,7 @@ class CSharpReader {
     const outside = state.brackets === 0 && state.angles === 0;
     if (head.part === 'parameters') {
       if (outside && mark === '<') head.arity = 1;
-      else if (state.brackets === 0 && state.angles === 1 && mark === ',') head.arity++;
+      else if (state.brackets === 0 && mark === ',') head.arity++;
       else if (outside && (mark === ':' || mark === '=')) head.part = 'base';
     } else if (head.part === 'base' && outside && mark === ',') head.part = 'rest';
     this.bracket(mark);
@@ -669,7 +672,7 @@ export async function testTypesOf(paths: readonly string[], exclude: readonly st
   for (const file of new Set(files)) {
     const text = await fs.readText(file);
     if (text === undefined) continue;
-    for (const t of testTypesIn(text)) if (!types.has(t.name)) types.set(t.name, t);
+    for (const type of testTypesIn(text)) addTestType(types, type);
   }
   return [...types.values()];
 }
