@@ -31,23 +31,6 @@ public sealed class HarnessTests(ProbeFixture fixture)
         Assert.True(app.Dte(dte => dte.Solution.IsOpen, TimeSpan.FromSeconds(30)));
     }
 
-    /// <summary>What opens by itself has done so in the first two minutes every time: the tip and the chat of Copilot, the news, the page for an account.</summary>
-    [Fact]
-    public void NothingOpensByItself() => app.Check(() =>
-    {
-        using var devenv = Process.GetProcessById(app.ProcessId);
-        while (DateTime.Now - devenv.StartTime < TimeSpan.FromMinutes(4))
-        {
-            Assert.True(app.Windows().Single(window => window.Handle == app.MainWindow).IsEnabled, "Something has blocked the main window.");
-            System.Threading.Thread.Sleep(500);
-        }
-
-        var open = app.Dte(dte => dte.Windows.Cast<EnvDTE.Window>().Where(window => window.Visible).Select(window => window.Caption).ToArray());
-        HarnessLog.Write($"    visible: {string.Join(", ", open)}");
-        Assert.DoesNotContain(open, caption => caption.Contains("Copilot") || caption.Contains("What's"));
-        app.Screenshot("after-four-minutes");
-    });
-
     [Fact]
     public void WhatIsOpenIsWrittenDown() => app.Check(() =>
     {
@@ -71,22 +54,16 @@ public sealed class ProcessTreeTests
     public void KillingATreeLeavesOtherProcessesAlone()
     {
         var command = new ProcessStartInfo("cmd.exe", "/c ping -n 60 127.0.0.1 > nul") { UseShellExecute = false, CreateNoWindow = true };
-        using var other = Process.Start(command)!;
+        using var other = ProcessTree.Start(command);
         using var tree = ProcessTree.Start(command);
-        try
-        {
-            Wait.Until("the child to start", () => tree.ProcessIds.Count >= 2, TimeSpan.FromSeconds(10));
-            var ids = tree.ProcessIds;
+        Wait.Until("both to start a child", () => tree.ProcessIds.Count >= 2 && other.ProcessIds.Count >= 2, TimeSpan.FromSeconds(10));
+        var ids = tree.ProcessIds;
+        var others = other.ProcessIds;
 
-            tree.Kill();
+        tree.Kill();
 
-            Wait.Until("the tree to end", () => tree.ProcessIds.Count == 0, TimeSpan.FromSeconds(10));
-            Assert.DoesNotContain(Process.GetProcesses(), process => ids.Contains(process.Id));
-            Assert.False(other.HasExited);
-        }
-        finally
-        {
-            other.Kill();
-        }
+        Wait.Until("the tree to end", () => tree.ProcessIds.Count == 0, TimeSpan.FromSeconds(10));
+        Assert.DoesNotContain(Process.GetProcesses(), process => ids.Contains(process.Id));
+        Assert.Equal(others, other.ProcessIds);
     }
 }

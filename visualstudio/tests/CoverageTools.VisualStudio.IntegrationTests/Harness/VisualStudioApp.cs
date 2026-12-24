@@ -20,6 +20,9 @@ public sealed class VisualStudioApp : IDisposable
     private static readonly TimeSpan CloseLimit = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ScreenLimit = TimeSpan.FromSeconds(30);
 
+    // For what fades in. The caret of the editor blinks for ever.
+    private static readonly TimeSpan PhotoPatience = TimeSpan.FromSeconds(2);
+
     private readonly ComThread com = new();
     private readonly ProcessTree tree;
     private readonly WindowWatch watch;
@@ -221,8 +224,8 @@ public sealed class VisualStudioApp : IDisposable
     public AutomationElement FindElement(ControlType type, string name, TimeSpan? limit = null) =>
         FindElement($"the {type.ProgrammaticName} \"{name}\"", window => window.Find(type, name), limit);
 
-    /// <summary>Photographs the window of Visual Studio as it is now; the photo goes to the results folder.</summary>
-    public Photo Screenshot(string name) => Photo.OfWindow(name, MainWindow);
+    /// <summary>Photographs the window of Visual Studio, once it is still; the photo goes to the results folder.</summary>
+    public Photo Screenshot(string name) => Photo.OfWindow(name, MainWindow, PhotoPatience);
 
     /// <summary>The visible windows of Visual Studio, the one in front first.</summary>
     public IReadOnlyList<TopLevelWindow> Windows() => TopLevelWindow.FindAll(ProcessId);
