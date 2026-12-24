@@ -4,6 +4,7 @@ import { createPythonAdapter, PROBE_SCRIPT, pytestConfigHasCov, pythonAdapter, r
 import type { CommandSpec, FsReader, PlanContext, Project, RunTarget } from '../../../src/adapters/types';
 import { matchesAny } from '../../../src/glob';
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/settings';
+import { processorSeconds } from './processorTime';
 
 const DIR = path.resolve('/work/proj');
 const TMP = path.resolve('/tmp/ct-1');
@@ -304,9 +305,26 @@ describe('pytestConfigHasCov', () => {
     ['setup.cfg', '[flake8]\nignore = --cov\n[tool:pytest]\naddopts = -q\n', false],
     ['tox.ini', '[testenv]\ncommands = pytest --cov\n[pytest]\naddopts = -q\n', false],
     ['tox.ini', '[testenv]\ncommands = pytest\n[pytest]\naddopts = --cov=pkg\n', true],
+    ['pytest.ini', '[pytest] ; ours\naddopts = --cov\n', true],
+    ['pytest.ini', '[pytest]\naddopts = -q\n[other] ; not ours\nx = --cov\n', false],
+    ['pytest.toml', '[pytest]\naddopts = ["--cov"]\n', true],
+    ['.pytest.toml', '[pytest]\naddopts = ["-q", "--cov=pkg"] # both\n', true],
+    ['pytest.toml', '[tool.pytest]\naddopts = ["--cov"]\n', false],
+    // a table of a list ends the one before
+    ['pyproject.toml', '[tool.pytest.ini_options]\naddopts = "-q"\n[[tool.poe.tasks.check.sequence]]\ncmd = "pytest --cov"\n', false],
+    ['pyproject.toml', '[[tool.pytest]]\naddopts = ["--cov"]\n', false],
   ])('%s %j → %s', async (file, text, expected) => {
     expect(await pytestConfigHasCov(DIR, memFs({ [path.join(DIR, file)]: text }))).toBe(expected);
   });
+
+  test.each([
+    ['a header of blanks', `[pytest]\n[${' '.repeat(400_000)}]`],
+    ['a header and blanks', `[pytest]${' '.repeat(400_000)}x`],
+    ['comments and a line end of the old Macs', `[pytest]\nx${' #'.repeat(200_000)}\ry`],
+  ])('%s: read in one pass', async (_name, text) => {
+    // Seconds at a tenth of this size when each blank is a new start.
+    expect(await processorSeconds(() => pytestConfigHasCov(DIR, memFs({ [path.join(DIR, 'tox.ini')]: text })))).toBeLessThan(10);
+  }, 300_000);
 
   test('no configuration file: false', async () => {
     expect(await pytestConfigHasCov(DIR, memFs({}))).toBe(false);
@@ -321,6 +339,10 @@ describe('pytestConfigHasCov', () => {
     ['pyproject.toml without a pytest table is skipped', { 'pyproject.toml': '[project]\nname = "x"\n', 'tox.ini': '[pytest]\naddopts = --cov=pkg\n' }, true],
     ['pyproject.toml with a pytest table wins over tox.ini', { 'pyproject.toml': '[tool.pytest.ini_options]\naddopts = "-q"\n', 'tox.ini': '[pytest]\naddopts = --cov=pkg\n' }, false],
     ['tox.ini with [pytest] wins over setup.cfg', { 'tox.ini': '[pytest]\naddopts = -q\n', 'setup.cfg': '[tool:pytest]\naddopts = --cov=pkg\n' }, false],
+    ['pytest.toml wins over pytest.ini', { 'pytest.toml': '[pytest]\naddopts = ["-q"]\n', 'pytest.ini': '[pytest]\naddopts = --cov\n' }, false],
+    ['pytest.toml wins even when it is empty', { 'pytest.toml': '', 'pytest.ini': '[pytest]\naddopts = --cov\n' }, false],
+    ['pytest.toml wins over .pytest.toml', { 'pytest.toml': '[pytest]\naddopts = ["--cov"]\n', '.pytest.toml': '' }, true],
+    ['.pytest.toml wins over pytest.ini', { '.pytest.toml': '[pytest]\naddopts = ["--cov"]\n', 'pytest.ini': '[pytest]\n' }, true],
     ['tox.ini without [pytest] is skipped', { 'tox.ini': '[tox]\nenvlist = py313\n', 'setup.cfg': '[tool:pytest]\naddopts = --cov=pkg\n' }, true],
   ])('precedence: %s', async (_name, files, expected) => {
     const fs = memFs(Object.fromEntries(Object.entries(files).map(([f, text]) => [at(f), text])));

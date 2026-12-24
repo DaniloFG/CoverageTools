@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import type { FsReader, PlanContext, Project } from '../../../src/adapters/types';
-import { vitestAdapter } from '../../../src/adapters/vitest';
+import { hasTopLevelTestKey, vitestAdapter } from '../../../src/adapters/vitest';
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/settings';
 import { memoryFs } from './memoryFs';
+import { processorSeconds } from './processorTime';
 
 const dir = path.resolve('/w/app');
 const pkgFile = path.join(dir, 'package.json');
@@ -177,6 +178,12 @@ test('only a top-level test key of a vite.config counts, outside comments', asyn
   expect(await viteOf('export default { define: { "process.env.X": JSON.stringify("test: 1") } };')).toBeUndefined();
 });
 
+test('a Vite configuration of any depth is read in one pass', async () => {
+  const text = `${'({'.repeat(100_000)}a:{${'test:1,'.repeat(100_000)}`;
+  // Much longer when every key looks through all the open brackets.
+  expect(await processorSeconds(() => expect(hasTopLevelTestKey(text)).toBe(false))).toBeLessThan(5);
+}, 300_000);
+
 test('a vitest bench script is not a test script', async () => {
   expect(await detected({ [pkgFile]: pkg({ scripts: { test: 'vitest bench' } }) })).toBeUndefined();
   const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'vitest bench --run' } }), [path.join(dir, 'vitest.config.ts')]: '' });
@@ -205,3 +212,36 @@ test('a selection too long for one command line is split; every run excludes the
     expect(s.args).toContain(`--coverage.reportsDirectory=${path.join(tmp, `part-${plan.steps.indexOf(s) + 1}`)}`);
   }
 });
+
+test('every run leaves out exactly the other files that its filters take in, whatever they are called', async () => {
+  const names = [
+    'a.test.ts', 'src/a.test.ts', 'src/a.test.tsx', 'lib/src/a.test.ts', 'src/aa.test.ts', 'src/a.test.ts.spec.js', 'lib/a.test.tsx/b.test.mts',
+    'src/a.spec.test.ts', 'src/b.test.mts', 'b.test.mts/a.test.ts', 'Lib/SRC/A.test.ts', 'src/\u0130.test.ts', 'x/src/\u0130.test.ts', 'src/i\u0307.test.ts',
+  ];
+  const abs = (rel: string): string => path.join(dir, ...rel.split('/'));
+  const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'vitest' } }), ...Object.fromEntries(names.map(n => [abs(n), ''])) });
+  for (const [selected, commandLineLimit] of [[names, 1], [names, 260], [names, 400], [names.slice(0, 1), 1000], [names.slice(3, 9), 300]] as Array<[string[], number]>) {
+    const { steps } = await vitestAdapter.plan(project, { kind: 'partial', paths: selected.map(abs) }, { ...ctx(fs), commandLineLimit });
+    const runs = steps.map(({ args }) => args.slice(args.indexOf('--coverage.reportOnFailure') + 1));
+    expect(runs.flatMap(run => run.filter(a => !a.startsWith('--'))).sort()).toEqual([...selected].sort());
+    for (const run of runs) {
+      const mine = run.filter(a => !a.startsWith('--'));
+      const others = names.filter(n => !mine.includes(n) && mine.some(f => n.toLowerCase().includes(f.toLowerCase())));
+      expect(run.filter(a => a.startsWith('--')).sort()).toEqual(others.map(n => `--exclude=${n}`).sort());
+    }
+  }
+});
+
+test('a folder with tens of thousands of test files is split in seconds', async () => {
+  const count = 40_000;
+  const files = Array.from({ length: count }, (_, i) => path.join(dir, 'packages', `part-${i % 97}`, 'src', 'components', `module-${i}`, `index-${i}.test.ts`));
+  const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test: 'vitest' } }), ...Object.fromEntries(files.map(f => [f, ''])) });
+  let selected = 0;
+  const seconds = await processorSeconds(async () => {
+    const { steps } = await vitestAdapter.plan(project, { kind: 'partial', paths: [path.join(dir, 'packages')] }, { ...ctx(fs), commandLineLimit: 6000 });
+    selected = steps.flatMap(s => s.args.filter(a => a.startsWith('packages/'))).length;
+  });
+  expect(selected).toBe(count);
+  // Minutes when every filter is compared with every path.
+  expect(seconds).toBeLessThan(10);
+}, 300_000);

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { pathKey } from '../paths';
 import {
   argCost, chunkDir, commandLineLimit, lineLength, localBin, NO_TEST_FILES_HINT, packageManagerOf, readPackageJson, relativePosix, scriptCommand, scriptTailCalls,
   selectedTestFiles, workspaceFolderOf,
@@ -9,6 +10,8 @@ import type { Adapter, FsReader, Project } from './types';
 const VITEST_TOOL = /^vitest(?!\s+bench(?:\s|$))(?:\s|$)/;
 /** Vitest 4's default include (any `*.test.*` or `*.spec.*` file); unlike Jest, no plain files under `__tests__`. */
 const VITEST_TEST_FILE = /(?:^|[\\/])[^\\/]+\.(?:test|spec)\.[mc]?[jt]sx?$/;
+/** Where the path of a test file ends, in lower case. */
+const TEST_FILE_END = /\.(?:test|spec)\.[mc]?[jt]sx?/g;
 /** Watch mode that `CI=true` does not override: the `watch`/`dev` subcommands and `--watch`/`-w`. */
 const VITEST_WATCH = /^vitest\s+(?:watch|dev)(?:\s|$)|\s(?:--watch|-w)(?:=true)?(?:\s|$)/;
 /** Characters with a meaning in the globs Vitest's `--exclude` takes. */
@@ -43,7 +46,7 @@ export const vitestAdapter: Adapter = {
       ecosystem: 'node',
       dir,
       definingFile: pkgFile,
-      name: typeof pkg.name === 'string' && pkg.name !== '' ? pkg.name : path.basename(dir),
+      name: typeof pkg.name === 'string' && pkg.name !== '' ? pkg.name : path.basename(dir) || dir,
       supportsPartial: true,
       meta: {},
     } satisfies Project;
@@ -93,6 +96,28 @@ export const vitestAdapter: Adapter = {
 const isTestRel = (rel: string): boolean => VITEST_TEST_FILE.test(rel);
 
 /**
+ * For each filter, the files (positions in `rels`) it takes in: Vitest runs every file whose path has the
+ * filter in it, whatever the letter case. A filter is the path of a test file itself, so it can only end
+ * where a path has the extension of one: what comes before is looked up there, once for each length a
+ * filter has. (To compare each filter with each path takes a minute for tens of thousands of files.)
+ */
+function filesTakenIn(filters: readonly string[], rels: readonly string[]): number[][] {
+  const taken = new Map(filters.map(f => [f.toLowerCase(), new Set<number>()]));
+  const lengths = new Set([...taken.keys()].map(f => f.length));
+  for (const [i, rel] of rels.entries()) {
+    const lower = rel.toLowerCase();
+    for (const { 0: extension, index } of lower.matchAll(TEST_FILE_END)) {
+      const end = index + extension.length;
+      // "a.test.tsx" has "a.test.ts" in it.
+      for (const to of extension.endsWith('x') ? [end, end - 1] : [end]) {
+        for (const length of lengths) if (length <= to) taken.get(lower.slice(to - length, to))?.add(i);
+      }
+    }
+  }
+  return filters.map(f => [...(taken.get(f.toLowerCase()) ?? [])]);
+}
+
+/**
  * The arguments that make Vitest run exactly the selected test files: the files as filters, preceded by
  * an `--exclude` for every other test file of the project that a filter would also match (Vitest's
  * filters are case-insensitive substrings of the path relative to the project). Empty when nothing
@@ -107,14 +132,10 @@ async function partialChunks(
   if (selected.length === 0) return [];
   const all = await selectedTestFiles(project.dir, [project.dir], fs, exclude, isTestRel);
   const rels = all.map(p => relativePosix(project.dir, p));
-  const lowered = rels.map(r => r.toLowerCase());
-  const index = new Map(all.map((p, i) => [p, i]));
+  const index = new Map(all.map((p, i) => [pathKey(p), i]));
   const filters = selected.map(p => relativePosix(project.dir, p));
   /** For each selected file, the files (positions in `all`) its filter matches, itself included. */
-  const matches = filters.map(f => {
-    const needle = f.toLowerCase();
-    return lowered.flatMap((r, i) => (r.includes(needle) ? [i] : []));
-  });
+  const matches = filesTakenIn(filters, rels);
   const excludeArg = (i: number): string => `--exclude=${rels[i].replace(GLOB_SPECIAL, '\\$&')}`;
 
   const chunks: string[][] = [];
@@ -126,7 +147,7 @@ async function partialChunks(
     chunks.push([...[...excluded].sort((a, b) => a - b).map(excludeArg), ...filterArgs]);
   };
   for (const [n, file] of selected.entries()) {
-    const at = index.get(file);
+    const at = index.get(pathKey(file));
     const fresh = matches[n].filter(i => i !== at && !own.has(i) && !excluded.has(i));
     // The new file joins the run: it is no longer excluded from it.
     const delta = argCost(filters[n]) + fresh.reduce((sum, i) => sum + argCost(excludeArg(i)), 0)
@@ -154,7 +175,8 @@ async function partialChunks(
   return chunks;
 }
 
-interface Container { kind: string; key: string | undefined }
+/** An open bracket, and whether what is in it is below the top level: in a list, or in the value of a key. */
+interface Container { kind: string; below: boolean }
 
 /**
  * Whether a Vite config has a `test` key at the top level of its config object, where Vitest reads its
@@ -165,7 +187,8 @@ interface Container { kind: string; key: string | undefined }
  */
 export function hasTopLevelTestKey(text: string): boolean {
   const stack: Container[] = [];
-  let pendingKey: string | undefined;
+  /** What comes next is the value of a key. */
+  let followsKey = false;
   const n = text.length;
   const nextSignificant = (from: number): number => {
     let j = from;
@@ -175,15 +198,10 @@ export function hasTopLevelTestKey(text: string): boolean {
   /** Handles a word or string that may be a key; returns where scanning resumes. */
   const maybeKey = (word: string, end: number): number => {
     const j = nextSignificant(end);
-    if (text[j] !== ':' || text[j + 1] === ':') {
-      pendingKey = undefined;
-      return end;
-    }
-    pendingKey = word;
-    if (word === 'test' && stack.length > 0 && stack[stack.length - 1].kind === '{'
-      && stack.every(c => c.key === undefined && c.kind !== '[')) {
-      found = true;
-    }
+    followsKey = text[j] === ':' && text[j + 1] !== ':';
+    if (!followsKey) return end;
+    const container = stack.at(-1);
+    if (word === 'test' && container?.kind === '{' && !container.below) found = true;
     return j + 1;
   };
   let found = false;
@@ -210,15 +228,15 @@ export function hasTopLevelTestKey(text: string): boolean {
       while (j < n && /[\w$]/.test(text[j])) j++;
       i = maybeKey(text.slice(i, j), j);
     } else if (c === '{' || c === '[' || c === '(') {
-      stack.push({ kind: c, key: pendingKey });
-      pendingKey = undefined;
+      stack.push({ kind: c, below: followsKey || c === '[' || (stack.at(-1)?.below ?? false) });
+      followsKey = false;
       i++;
     } else if (c === '}' || c === ']' || c === ')') {
       stack.pop();
-      pendingKey = undefined;
+      followsKey = false;
       i++;
     } else {
-      if (!/\s/.test(c)) pendingKey = undefined;
+      if (!/\s/.test(c)) followsKey = false;
       i++;
     }
   }
