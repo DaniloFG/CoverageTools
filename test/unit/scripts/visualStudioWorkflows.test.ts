@@ -26,6 +26,9 @@ interface Job {
 
 const read = (name: string) => readFileSync(path.join(WORKFLOWS, name), 'utf8');
 
+/** On Windows, and also when the step before it failed: a test of the engine that fails says nothing of the extension. */
+const ON_WINDOWS = "${{ !cancelled() && runner.os == 'Windows' }}";
+
 describe('the tests in C#, in ci.yml', () => {
   const { jobs } = parse(read('ci.yml')) as { jobs: Record<string, Job> };
   const job = jobs['visual-studio'];
@@ -49,14 +52,14 @@ describe('the tests in C#, in ci.yml', () => {
     expect(rest).toEqual([]);
     expect(engine).toEqual({ run: 'dotnet test visualstudio/tests/CoverageTools.Core.Tests -c Release' });
     expect(visualStudio).toEqual({
-      if: "runner.os == 'Windows'",
+      if: ON_WINDOWS,
       run: 'dotnet test visualstudio/tests/CoverageTools.VisualStudio.Tests -c Release',
     });
   });
 
   test('the package that they build is checked', () => {
     const [check] = withText('check-vsix.mjs');
-    expect(check.if).toBe("runner.os == 'Windows'");
+    expect(check.if).toBe(ON_WINDOWS);
     expect(commands.indexOf(check)).toBe(commands.length - 1);
     const [, project, name] = /check-vsix\.mjs (\S+)\/bin\/Release\/net472\/(\S+)\.vsix$/.exec(check.run ?? '') ?? [];
     expect(`${project}/source.extension.vsixmanifest`).toBe(MANIFEST_FILE);

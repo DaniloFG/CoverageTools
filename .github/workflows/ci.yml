@@ -130,10 +130,11 @@ jobs:
       - run: npm ci
       - run: node scripts/setup-samples.mjs
       - run: dotnet test visualstudio/tests/CoverageTools.Core.Tests -c Release
-      # What needs Visual Studio's assemblies only runs on Windows, where its build makes the .vsix too.
-      - if: runner.os == 'Windows'
+      # What needs Visual Studio's assemblies only runs on Windows, where its build makes the .vsix too. A test of the
+      # engine that fails says nothing of these.
+      - if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: dotnet test visualstudio/tests/CoverageTools.VisualStudio.Tests -c Release
-      - if: runner.os == 'Windows'
+      - if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: node scripts/check-vsix.mjs visualstudio/src/CoverageTools.VisualStudio/bin/Release/net472/CoverageTools.VisualStudio.vsix
 
   # The .vsix as a release builds it (release/coverage-tools-<version>.vsix), kept as an artifact.
