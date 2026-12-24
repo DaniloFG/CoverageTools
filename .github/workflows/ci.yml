@@ -109,9 +109,6 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
-    env:
-      # Every "dotnet test" below leaves out what waits for another part. This line goes away with Phase.cs.
-      VSTestTestCaseFilter: Phase!=Integration
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

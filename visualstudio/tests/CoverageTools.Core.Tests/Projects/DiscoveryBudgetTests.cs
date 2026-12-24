@@ -9,7 +9,6 @@ public class DiscoveryBudgetTests
 
     /// <summary>20,000 files and 30 projects, of every kind.</summary>
     [Fact]
-    [Trait(Phase.Name, Phase.Integration)]
     public void A_large_tree_is_searched_once_and_little_of_it_is_read()
     {
         var files = MakeTree();

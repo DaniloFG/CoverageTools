@@ -28,7 +28,6 @@ public sealed class CoverageEngineNothingToRunTests : IDisposable
     }
 
     [Fact]
-    [Trait(Phase.Name, Phase.Integration)]
     public async Task Paths_without_tests_and_projects_that_are_gone_are_told_too()
     {
         Assert.Empty(await Engine.RunPathsAsync(["/w/web"]).WaitAsync(Limits.Long));

@@ -12,7 +12,6 @@
     <!-- Its own copy: with those of two other assemblies in sight, the compiler takes neither. -->
     <Compile Include="../../src/CoverageTools.Core/Shared/Polyfills.cs" Link="Polyfills.cs" />
     <Compile Include="../CoverageTools.Core.Tests/Support/FakeCoverageToolsService.cs" Link="Support/FakeCoverageToolsService.cs" />
-    <Compile Include="../CoverageTools.Core.Tests/Support/Phase.cs" Link="Support/Phase.cs" />
     <Compile Include="../CoverageTools.Core.Tests/Support/PlatformFacts.cs" Link="Support/PlatformFacts.cs" />
     <!-- Pipes and waits are not the same in the runtime of Visual Studio, so the processes of the runs are tested in it too. -->
     <Compile Include="../CoverageTools.Core.Tests/Runner/ProcessRunnerTests.cs" Link="Runner/ProcessRunnerTests.cs" />

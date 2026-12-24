@@ -8,7 +8,6 @@ using CoverageTools.Core.Watcher;
 namespace CoverageTools.Core.Tests.Engine;
 
 /// <summary>The three ways to run, and what is told about it. The runs do what each test says; the queue and the batch are the real ones.</summary>
-[Trait(Phase.Name, Phase.Integration)]
 public sealed class CoverageEngineRunTests : IDisposable
 {
     private readonly EngineBench _bench = new();
