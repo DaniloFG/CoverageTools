@@ -70,17 +70,16 @@ public class PickedProjectsTests
     }
 
     [Fact]
-    public void A_stream_that_fails_is_nothing_to_remember()
+    public void A_stream_that_fails_is_for_the_package_to_tell()
     {
         var picked = new PickedProjects();
         picked.Remember(Solution, ["project:/w/a"]);
 
-        picked.Load(new BrokenStream());
-        Assert.Empty(picked.Of(Solution));
-
-        picked.Remember(Solution, ["project:/w/a"]);
-        picked.Save(new BrokenStream());
+        Assert.Throws<IOException>(() => picked.Save(new BrokenStream()));
         Assert.Single(picked.Of(Solution));
+
+        Assert.Throws<IOException>(() => picked.Load(new BrokenStream()));
+        Assert.Empty(picked.Of(Solution));
     }
 
     [Fact]

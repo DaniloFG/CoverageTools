@@ -22,36 +22,24 @@ internal sealed class PickedProjects
 
     public void Remember(string place, IReadOnlyList<string> projectKeys) => _last = new Choice(place, projectKeys);
 
-    /// <summary>Takes what <see cref="Save"/> wrote; whatever else it is, and a stream that fails, is nothing to remember.</summary>
+    /// <summary>Takes what <see cref="Save"/> wrote; whatever else it is, is nothing to remember.</summary>
+    /// <exception cref="IOException">The stream failed.</exception>
     public void Load(Stream stream)
     {
         _last = null;
-        try
-        {
-            using var reader = new StreamReader(stream, Utf8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
-            var lines = reader.ReadToEnd().Split(['\n'], StringSplitOptions.RemoveEmptyEntries);
-            if (lines.Length > 1) _last = new Choice(lines[0], lines.Skip(1).ToArray());
-        }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or NotSupportedException)
-        {
-            // The picker comes without ticks.
-        }
+        using var reader = new StreamReader(stream, Utf8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
+        var lines = reader.ReadToEnd().Split(['\n'], StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length > 1) _last = new Choice(lines[0], lines.Skip(1).ToArray());
     }
 
-    /// <summary>One line for the place and one for each key; a stream that fails is left as it is.</summary>
+    /// <summary>One line for the place and one for each key; nothing when there is nothing to remember.</summary>
+    /// <exception cref="IOException">The stream failed.</exception>
     public void Save(Stream stream)
     {
         if (_last is not { } last) return;
-        try
-        {
-            using var writer = new StreamWriter(stream, Utf8, bufferSize: 1024, leaveOpen: true) { NewLine = "\n" };
-            writer.WriteLine(last.Place);
-            foreach (var key in last.ProjectKeys) writer.WriteLine(key);
-        }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or NotSupportedException)
-        {
-            // It is remembered until Visual Studio closes.
-        }
+        using var writer = new StreamWriter(stream, Utf8, bufferSize: 1024, leaveOpen: true) { NewLine = "\n" };
+        writer.WriteLine(last.Place);
+        foreach (var key in last.ProjectKeys) writer.WriteLine(key);
     }
 
     private sealed record Choice(string Place, IReadOnlyList<string> ProjectKeys);
