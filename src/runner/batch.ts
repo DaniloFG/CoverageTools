@@ -129,6 +129,11 @@ export function lineLogger(log: (msg: string) => void): { write(chunk: string): 
   let rest = '';
   return {
     write(chunk) {
+      // Only the new text is searched: a line may come in thousands of pieces.
+      if (!chunk.includes('\n')) {
+        rest += chunk;
+        return;
+      }
       const lines = (rest + chunk).split(/\r?\n/);
       rest = lines.pop() ?? '';
       for (const line of lines) log(line);

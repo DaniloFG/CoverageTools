@@ -229,6 +229,26 @@ test('lineLogger keeps an unfinished line until flush', () => {
   expect(logs).toEqual(['a', 'b']);
 });
 
+test('lineLogger takes lines that end in CR LF, wherever the text is cut', () => {
+  const logs: string[] = [];
+  const l = lineLogger(m => logs.push(m));
+  for (const chunk of ['a\r', '\nb\r\n\r\nc\rd', '\r', '\r\n', 'e\r']) l.write(chunk);
+  expect(logs).toEqual(['a', 'b', '', 'c\rd\r']);
+  l.flush();
+  expect(logs.slice(4)).toEqual(['e\r']);
+});
+
+test('lineLogger: a line that comes in many pieces is not searched again for each of them', async () => {
+  const logs: string[] = [];
+  const l = lineLogger(m => logs.push(m));
+  const piece = 'x'.repeat(8_192);
+  expect(await processorSeconds(() => {
+    for (let i = 0; i < 4_000; i++) l.write(piece);
+    l.write('\n');
+  })).toBeLessThan(2);
+  expect(logs.map(m => m.length)).toEqual([4_000 * 8_192]);
+}, 120_000);
+
 test('an onStart that throws still releases the claim and settles the item as a spawn error', async () => {
   const inFlight = new InFlight();
   const items = inFlight.claim([item('a')]);
