@@ -421,9 +421,16 @@ test.each(READING.map(c => [c.name, c] as const))('testClassesIn: %s', (_name, {
   expect(testClassesIn(source)).toEqual(classes);
 });
 
-test('testTypesIn takes a name for generic when one of the test classes that have it is', () => {
-  expect(testTypesIn('class A { [Test] void T() {} }\nclass A<T> { [Test] void T() {} }')).toEqual([{ name: 'A', generic: true }]);
-  expect(testTypesIn('class A { [Test] void T() {} }\nclass A<T> { }')).toEqual([{ name: 'A', generic: false }]);
+test('a name is that of a generic class when one of the test classes that have it is generic', async () => {
+  const [plain, generic] = ['class A { [Test] void T() {} }\n', 'class A<T> { [Test] void T() {} }\n'];
+  expect(testTypesIn(plain + generic)).toEqual([{ name: 'A', generic: true }]);
+  expect(testTypesIn(generic + plain)).toEqual([{ name: 'A', generic: true }]);
+  expect(testTypesIn(`${plain}class A<T> { }`)).toEqual([{ name: 'A', generic: false }]);
+
+  // In two files too: the filter of the plain class does not select the tests of the generic one.
+  const [a, b, c] = ['A.cs', 'A`1.cs', 'B.cs'].map(name => path.join(dir, name));
+  const fs = memoryFs({ [a]: plain, [b]: generic, [c]: 'class B { [Test] void T() {} }' });
+  for (const files of [[a, b, c], [b, a, c]]) expect(await testTypesOf(files, [], fs)).toEqual([{ name: 'A', generic: true }, { name: 'B', generic: false }]);
 });
 
 test('a class that inherits its tests has a test file, and so does an abstract class that only its heirs run', async () => {
