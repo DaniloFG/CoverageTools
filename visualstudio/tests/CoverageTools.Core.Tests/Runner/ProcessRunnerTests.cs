@@ -168,8 +168,7 @@ public sealed class ProcessRunnerTests : IDisposable
         Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => run.Soon()));
 
         // Killed, it may not even have come as far as starting the other one.
-        var there = _companion.IsThereAsync();
-        if (await Task.WhenAny(there, Waits.AWhile()) == there) await _companion.EndsAsync();
+        await _companion.EndsIfItCameAsync();
     }
 
     [Fact]
