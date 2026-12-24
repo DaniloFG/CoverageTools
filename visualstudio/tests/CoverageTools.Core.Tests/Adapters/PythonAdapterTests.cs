@@ -440,7 +440,7 @@ public class PythonConfigurationTests
     [InlineData("{")]
     [InlineData("{\n")]
     [InlineData("{}\n")]
-    [InlineData("{\"pytest_cov\"\n")]
+    [InlineData("{\"pytest_cov\"")]
     [InlineData("\r")]
     public async Task Reads_whatever_an_interpreter_prints_in_one_pass(string repeated)
     {

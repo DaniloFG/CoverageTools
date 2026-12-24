@@ -267,7 +267,7 @@ public class VitestAdapterTests
         bench["app/src/calc.test.ts"] = "";
         var arguments = Assert.Single((await bench.Plan("app/SRC/Calc.test.ts")).Steps).Arguments;
         Assert.Equal("SRC/Calc.test.ts", arguments[arguments.Count - 1]);
-        Assert.DoesNotContain(arguments, argument => argument.StartsWith("--exclude"));
+        Assert.DoesNotContain(arguments, argument => argument.StartsWith("--exclude", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -283,14 +283,14 @@ public class VitestAdapterTests
 
         Assert.True(plan.Steps.Count > 1);
         Assert.True(plan.UnionReports);
-        Assert.Equal(selected, plan.Steps.SelectMany(step => step.Arguments.Where(argument => argument.StartsWith("src/"))));
+        Assert.Equal(selected, plan.Steps.SelectMany(step => step.Arguments.Where(argument => argument.StartsWith("src/", StringComparison.Ordinal))));
         for (var i = 0; i < plan.Steps.Count; i++)
         {
             var arguments = plan.Steps[i].Arguments;
-            var own = arguments.Where(argument => argument.StartsWith("src/")).ToArray();
+            var own = arguments.Where(argument => argument.StartsWith("src/", StringComparison.Ordinal)).ToArray();
             Assert.Equal(
                 names.Where(name => !own.Contains(name) && own.Any(name.Contains)).Order(StringComparer.Ordinal).Select(name => $"--exclude={name}"),
-                arguments.Where(argument => argument.StartsWith("--exclude=")));
+                arguments.Where(argument => argument.StartsWith("--exclude=", StringComparison.Ordinal)));
             Assert.Contains($"--coverage.reportsDirectory=/golden-tmp/part-{i + 1}", arguments);
         }
     }
@@ -330,7 +330,7 @@ public class VitestAdapterTests
             });
         }
 
-        static bool IsExclude(string argument) => argument.StartsWith("--exclude=");
+        static bool IsExclude(string argument) => argument.StartsWith("--exclude=", StringComparison.Ordinal);
         static IEnumerable<string> Filters(IEnumerable<string> run) => run.Where(argument => !IsExclude(argument));
     }
 

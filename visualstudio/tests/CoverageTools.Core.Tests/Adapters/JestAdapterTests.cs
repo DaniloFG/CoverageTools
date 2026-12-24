@@ -205,7 +205,7 @@ public class JestAdapterTests
         Assert.Equal(names, plan.Steps.SelectMany(step => step.Arguments.SkipWhile(argument => argument != "--runTestsByPath").Skip(1)));
         Assert.Equal(
             Enumerable.Range(1, plan.Steps.Count).Select(i => $"--coverageDirectory=/golden-tmp/part-{i}"),
-            plan.Steps.Select(step => step.Arguments.Single(argument => argument.StartsWith("--coverageDirectory="))));
+            plan.Steps.Select(step => step.Arguments.Single(argument => argument.StartsWith("--coverageDirectory=", StringComparison.Ordinal))));
         Assert.All(plan.Steps, step => Assert.True(NodeShared.LineLength(new CommandCall(step.Command, step.Arguments)) <= 250));
 
         bench.CommandLineLimit = 100_000;

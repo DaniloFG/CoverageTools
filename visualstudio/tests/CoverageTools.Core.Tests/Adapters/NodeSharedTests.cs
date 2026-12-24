@@ -157,6 +157,15 @@ public class ScriptLineTests
     public void Gives_the_words_of_every_command(string scripts, string expected) =>
         Assert.Equal(expected, string.Join("|", NodeShared.ScriptCommandWords(Package(scripts)).Select(words => string.Join(",", words))));
 
+    /// <summary>Linux takes no command line of more than 131,072 characters, and cmd.exe far fewer.</summary>
+    [Fact]
+    public void Gives_the_words_of_the_longest_script_that_can_be_run()
+    {
+        var line = string.Concat(Enumerable.Repeat("eslint src && ", 9_000)) + "mocha --watch";
+        var words = NodeShared.ScriptCommandWords(Package($$"""{"test":"yarn unit","unit":"{{line}}"}"""));
+        Assert.Equal(["mocha", "--watch"], words[words.Count - 1]);
+    }
+
     /// <summary>JavaScript counts U+FEFF as white space and not U+0085; <see cref="char.IsWhiteSpace(char)"/> has it the other way round.</summary>
     [Theory]
     [InlineData('\t', true)]
