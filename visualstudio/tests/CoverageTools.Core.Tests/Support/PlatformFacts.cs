@@ -5,7 +5,7 @@ public sealed class WindowsFactAttribute : FactAttribute
 {
     public WindowsFactAttribute()
     {
-        if (!OperatingSystem.IsWindows()) Skip = "Only on Windows.";
+        if (!PathRules.Current.IsWindows) Skip = "Only on Windows.";
     }
 }
 
@@ -14,6 +14,6 @@ public sealed class UnixFactAttribute : FactAttribute
 {
     public UnixFactAttribute()
     {
-        if (OperatingSystem.IsWindows()) Skip = "Not on Windows.";
+        if (PathRules.Current.IsWindows) Skip = "Not on Windows.";
     }
 }
