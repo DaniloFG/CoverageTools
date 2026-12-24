@@ -4,6 +4,7 @@ import { localBin, NODE_TEST_FILE, nodeTestLine, packageManagerOf, scriptCommand
 import type { Project } from '../../../src/adapters/types';
 import { DEFAULT_SETTINGS } from '../../../src/settings';
 import { memoryFs } from './memoryFs';
+import { processorSeconds } from './processorTime';
 
 const JEST = /^(?:jest|react-scripts test)(?:\s|$)/;
 const JEST_WATCH = /\s--watch(?:All)?(?:=true)?(?:\s|$)/;
@@ -220,4 +221,19 @@ test.each([
   [{}, []],
 ])('scriptCommandWords(%j) is %j', (scripts, expected) => {
   expect(scriptCommandWords({ scripts })).toEqual(expected);
+});
+
+test('a script that leads to another one many times over is read in one pass', async () => {
+  const scripts = { test: 'yarn x;'.repeat(6000), x: 'a;'.repeat(6000) };
+  // Minutes when the other script is read each time.
+  expect(await processorSeconds(() => expect(scriptInvokes({ scripts }, ['nyc', 'c8'])).toBe(false))).toBeLessThan(5);
+  expect(await processorSeconds(() => scriptCommandWords({ scripts }))).toBeLessThan(5);
+}, 300_000);
+
+test('scriptCommandWords reads all the commands of the longest script there can be, and stops far beyond', () => {
+  // One argument may be as long as 131,072 characters on Linux, and a shell gets the whole line in one.
+  const longest = `${'a'.repeat(131_000)};mocha --watch`;
+  expect(scriptCommandWords({ scripts: { test: 'yarn x', x: longest } }).at(-1)).toEqual(['mocha', '--watch']);
+  const words = scriptCommandWords({ scripts: { test: `${'yarn x;'.repeat(3)}mocha`, x: `${'a'.repeat(90_000)};b` } });
+  expect(words.map(w => w[0].length)).toEqual([4, 90_000, 1, 4, 90_000, 1, 4]);
 });

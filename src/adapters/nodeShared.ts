@@ -97,6 +97,13 @@ const textsOf = (command: Command): string[] => command.words.map(word => word.t
 /** The commands of a script, without the empty ones; none for a script that is not there. */
 const commandsOf = (pkg: PackageJson, name: string): Command[] => splitLine(scriptLine(pkg, name) ?? '').filter(c => c.words.length > 0);
 
+/**
+ * More characters than the commands of any script have (Linux takes 131,072 in one argument, cmd.exe 8,191 in
+ * a line). When `test` leads to another script many times over, what they run together is otherwise as
+ * long as the product of the two.
+ */
+const MAX_COMMANDS_LENGTH = 200_000;
+
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 /** Node options that take their value as the next word. */
 const NODE_OPTIONS_WITH_VALUE = new Set(['-r', '--require', '--import', '--loader', '--experimental-loader', '-C', '--conditions']);
@@ -229,7 +236,10 @@ export function scriptInvokes(pkg: PackageJson, tools: readonly string[]): boole
     const name = toolName(parsed.bin);
     return tools.includes(name) && (parsed.bin === name || parsed.bin.split(/[\\/]/).includes('node_modules'));
   };
-  return parsedOf('test').some(parsed => runsTool(parsed) || (parsed?.kind === 'script' && parsedOf(parsed.name).some(runsTool)));
+  const own = parsedOf('test');
+  // Each script once, however many times the line leads to it.
+  const others = new Set(own.flatMap(parsed => (parsed?.kind === 'script' ? [parsed.name] : [])));
+  return own.some(runsTool) || [...others].some(name => parsedOf(name).some(runsTool));
 }
 
 /**
@@ -239,11 +249,20 @@ export function scriptInvokes(pkg: PackageJson, tools: readonly string[]): boole
  */
 export function scriptCommandWords(pkg: PackageJson): string[][] {
   const out: string[][] = [];
+  const others = new Map<string, Command[]>();
+  let length = 0;
   for (const command of commandsOf(pkg, 'test')) {
     out.push(textsOf(command));
     const parsed = parseCommand(command, pkg);
     if (parsed?.kind !== 'script') continue;
-    for (const inner of commandsOf(pkg, parsed.name)) out.push([...textsOf(inner), ...parsed.args]);
+    const commands = others.get(parsed.name) ?? commandsOf(pkg, parsed.name);
+    others.set(parsed.name, commands);
+    const argsLength = parsed.args.reduce((sum, arg) => sum + arg.length + 1, 0);
+    for (const inner of commands) {
+      length += inner.end - inner.start + argsLength;
+      if (length > MAX_COMMANDS_LENGTH) return out;
+      out.push([...textsOf(inner), ...parsed.args]);
+    }
   }
   return out;
 }
