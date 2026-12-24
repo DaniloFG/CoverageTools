@@ -38,9 +38,9 @@ internal static class ReportSearch
             {
                 if (entry is DirectoryInfo inner)
                 {
-                    if (depth < DeepestFolder && !SkippedFolders.Contains(inner.Name) && !IsLink(inner)) Search(inner, depth + 1);
+                    if (depth < DeepestFolder && !SkippedFolders.Contains(inner.Name) && !DiskLinks.IsLink(inner)) Search(inner, depth + 1);
                 }
-                else if (IsReportName(entry.Name) && !IsLink(entry) && Read((FileInfo)entry) is { } report)
+                else if (IsReportName(entry.Name) && !DiskLinks.IsLink(entry) && Read((FileInfo)entry) is { } report)
                 {
                     found.Add(report);
                 }
@@ -83,9 +83,4 @@ internal static class ReportSearch
             return null;
         }
     }
-
-    /// <summary>Whether a file or folder stands for another one. Those of OneDrive do not, though they are marked like links.</summary>
-    private static bool IsLink(FileSystemInfo entry) =>
-        (entry.Attributes & FileAttributes.ReparsePoint) != 0
-        && (!PathRules.Current.IsWindows || WindowsNative.IsNameSurrogate(entry.FullName));
 }
