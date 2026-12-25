@@ -12,7 +12,7 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
     {
         EnsureCoverage();
 
-        var output = Runs.Run(() => ChooseOn("Run Coverage", "tests", Shop.Shipping), Shop.Shipping);
+        var output = Runs.Run(() => ChooseOn("Run Coverage", $"tests/{Shop.Shipping}"), Shop.Shipping);
 
         Assert.Contains($"Running coverage for {Shop.Shipping} (all tests).", output);
         Assert.Matches(@"(?m)^ +total: 3\r?$", output);
@@ -26,12 +26,48 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
     {
         Window.Clear();
 
-        var output = Runs.Run(() => ChooseOn("Run Coverage", path.Split('/')), Shop.Orders);
+        var output = Runs.Run(() => ChooseOn("Run Coverage", path), Shop.Orders);
 
         Assert.Contains($"Running coverage for {Shop.Orders} ({Shop.PathOf(path)}).", output);
         Assert.Matches($@"(?m)^Passed! .*Failed: +0, Passed: +{tests}, .*Shop\.Orders\.Tests\.dll", output);
         Eventually.True("the coverage of the project", () => Window.ReadRows().Any(row => row.Path == Shop.PathOf("src/Shop.Orders/Cart.cs")));
         Window.Clear();
+    });
+
+    /// <param name="file">What of the tests of the orders runs; null for all of them. Those of the shipping all do.</param>
+    /// <param name="selected">The items, selected together. A folder of the solution stands for the projects in it.</param>
+    [Theory]
+    [InlineData(null, "tests")]
+    [InlineData(null, "tests", "tests/Shop.Orders.Tests")]
+    [InlineData("tests/Shop.Orders.Tests/CartTests.cs", "tests/Shop.Shipping.Tests", "tests/Shop.Orders.Tests/CartTests.cs")]
+    public void The_right_button_on_a_folder_of_the_solution_or_on_several_items_runs_all_that_is_in_them(string? file, params string[] selected) =>
+        App.Check(() =>
+        {
+            string[] projects = [Shop.Orders, Shop.Shipping];
+
+            var output = Runs.Follow(() => ChooseOn("Run Coverage", selected));
+
+            output.WaitForEnd(projects);
+            Assert.Equal(projects.Select(project => $"{project}: ok"), output.Finished.OrderBy(end => end, StringComparer.Ordinal));
+            Assert.Contains($"Running coverage for {Shop.Orders} ({(file is null ? "all tests" : Shop.PathOf(file))}).", output.Text);
+            Assert.Contains($"Running coverage for {Shop.Shipping} (all tests).", output.Text);
+        });
+
+    /// <param name="other">What is selected together with the solution. Each has a menu of its own.</param>
+    [Theory]
+    [InlineData("tests/Shop.Orders.Tests")]
+    [InlineData("tests/Shop.Orders.Tests/CartTests.cs")]
+    public void The_menu_of_the_solution_and_something_in_it_has_the_command(string other) => App.Check(() =>
+    {
+        RightClick("", other);
+        try
+        {
+            App.FindElement(ControlType.MenuItem, "Run Coverage");
+        }
+        finally
+        {
+            foreach (var closed in App.CloseDialogs()) HarnessLog.Write($"closed {closed}");
+        }
     });
 
     [Theory]
@@ -40,7 +76,7 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
     [InlineData("web/cart.js")]
     public void Where_there_are_no_tests_the_menu_does_not_have_the_command(string path) => App.Check(() =>
     {
-        RightClick(path.Split('/'));
+        RightClick(path);
         try
         {
             // In every menu of what is in a project or in a folder of the solution.
@@ -81,7 +117,7 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
         App.SelectInSolutionExplorer("tests", Shop.Orders);
         Eventually.True("the project to be in the editor", () => !Editor.HasMargin);
         OpenFile();
-        RightClick("tests", Shop.Orders);
+        RightClick($"tests/{Shop.Orders}");
 
         // The menu opens with the mouse over some other command, which may open a menu of its own.
         App.FindElement(ControlType.MenuItem, "Run Coverage").Hover();
@@ -97,21 +133,23 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
         }
     }
 
-    private void ChooseOn(string command, params string[] names)
+    private void ChooseOn(string command, params string[] items)
     {
-        RightClick(names);
+        RightClick(items);
         App.FindElement(ControlType.MenuItem, command).Click();
     }
 
-    /// <summary>Clicks with the right button on an item of Solution Explorer, found by the names on the way to it.</summary>
-    private void RightClick(params string[] names)
+    /// <summary>Selects items of Solution Explorer, and clicks with the right button on the last one.</summary>
+    /// <param name="items">Each by the names on the way to it; empty for the solution, which cannot be the last.</param>
+    private void RightClick(params string[] items)
     {
-        App.SelectInSolutionExplorer(names);
+        App.SelectAllInSolutionExplorer(items.Select(item => item.Split(['/'], StringSplitOptions.RemoveEmptyEntries)).ToArray());
+        var name = items.Last().Split('/').Last();
         App.FindElement(
-            $"the item {names[names.Length - 1]} that is selected",
+            $"the item {name} that is selected",
             new AndCondition(
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TreeItem),
-                new PropertyCondition(AutomationElement.NameProperty, names[names.Length - 1]),
+                new PropertyCondition(AutomationElement.NameProperty, name),
                 new PropertyCondition(SelectionItemPattern.IsSelectedProperty, true))).RightClick();
     }
 }

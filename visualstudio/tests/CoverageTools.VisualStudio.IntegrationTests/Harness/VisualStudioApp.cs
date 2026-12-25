@@ -207,38 +207,57 @@ public sealed class VisualStudioApp : IDisposable
     /// Selects an item in Solution Explorer, by the names on the screen on the way to it from the solution: a project, a
     /// folder, a file. Without names, selects the solution itself.
     /// </summary>
-    public void SelectInSolutionExplorer(params string[] names)
+    public void SelectInSolutionExplorer(params string[] names) => SelectAllInSolutionExplorer([names]);
+
+    /// <summary>Selects several items together, as a click with the Ctrl key does.</summary>
+    /// <param name="items">The names on the way to each.</param>
+    public void SelectAllInSolutionExplorer(IReadOnlyList<string[]> items)
     {
-        HarnessLog.Write($"select {string.Join(" > ", names)} in Solution Explorer");
+        var all = string.Join(" and ", items.Select(names => names.Length == 0 ? "the solution" : string.Join(" > ", names)));
+        HarnessLog.Write($"select {all} in Solution Explorer");
         Dte(dte => dte.ToolWindows.SolutionExplorer.Parent.Activate());
 
         // Expanding a node starts to fill it, and it is only full some time later.
         var there = "";
         Wait.Until(
-            $"{string.Join(" > ", names)} in Solution Explorer",
+            $"{all} in Solution Explorer",
             () => Dte(dte =>
             {
-                var node = dte.ToolWindows.SolutionExplorer.UIHierarchyItems.Item(1);
-                foreach (var name in names)
+                var explorer = dte.ToolWindows.SolutionExplorer;
+                var nodes = new List<EnvDTE.UIHierarchyItem>();
+                foreach (var names in items)
                 {
-                    node.UIHierarchyItems.Expanded = true;
-
-                    // The name of "Dependencies" comes with an asterisk in front that the screen does not show.
-                    var children = node.UIHierarchyItems.Cast<EnvDTE.UIHierarchyItem>().ToLookup(child => child.Name.TrimStart('*'));
-                    there = string.Join(", ", children.Select(child => child.Key));
-                    if (children[name].FirstOrDefault() is not { } next)
+                    var node = explorer.UIHierarchyItems.Item(1);
+                    foreach (var name in names)
                     {
-                        return false;
+                        node.UIHierarchyItems.Expanded = true;
+
+                        // The name of "Dependencies" comes with an asterisk in front that the screen does not show.
+                        var children = node.UIHierarchyItems.Cast<EnvDTE.UIHierarchyItem>().ToLookup(child => child.Name.TrimStart('*'));
+                        there = $"The last level opened has: {string.Join(", ", children.Select(child => child.Key))}.";
+                        if (children[name].FirstOrDefault() is not { } next)
+                        {
+                            return false;
+                        }
+
+                        node = next;
                     }
 
-                    node = next;
+                    nodes.Add(node);
                 }
 
-                node.Select(EnvDTE.vsUISelectionType.vsUISelectionTypeSelect);
-                return true;
+                nodes[0].Select(EnvDTE.vsUISelectionType.vsUISelectionTypeSelect);
+                foreach (var node in nodes.Skip(1))
+                {
+                    node.Select(EnvDTE.vsUISelectionType.vsUISelectionTypeToggle);
+                }
+
+                var selected = ((Array)explorer.SelectedItems).Cast<EnvDTE.UIHierarchyItem>().Select(item => item.Name).ToArray();
+                there = $"Selected: {string.Join(", ", selected)}.";
+                return selected.Length == nodes.Count;
             }),
             ScreenLimit,
-            () => $"The last level opened has: {there}.");
+            () => there);
     }
 
     /// <summary>Waits for a control, by its AutomationId, in the main window or in any other one that Visual Studio has open.</summary>
