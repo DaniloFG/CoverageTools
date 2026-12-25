@@ -52,7 +52,7 @@ internal sealed class RunPreparation : IOpenDocuments, IBuildStatus
         // The names say more than the number does.
         if (left.Count == 0) ErrorHandler.ThrowOnFailure(result);
         // It is not documented that a save of all of them takes each one, nor that it goes on after one that fails.
-        foreach (var (document, _) in left) documents.SaveDocuments(Silently, null, VSConstants.VSITEMID_NIL, document);
+        foreach (var (document, _) in left) documents.SaveDocuments(Silently, null, 0, document);
         return Unsaved(documents).ConvertAll(document => document.Path);
     }
 
