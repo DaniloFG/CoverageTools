@@ -24,12 +24,13 @@ internal sealed class DiscoveryReader(IFileReader files) : IFileReader
     public DateTime? LastWriteTimeUtc(string path) => files.LastWriteTimeUtc(path);
 
     public IReadOnlyList<string> Find(
-        string directory, IReadOnlyList<string> include, IReadOnlyList<string> exclude, CancellationToken cancellationToken = default) =>
-        include.All(DiscoveryFiles.PythonTests.Contains)
-            ? PythonTests[directory]
-                .Where(test => Rules.RelativeWithin(directory, test) is { } relative
-                    && Glob.MatchesAny(relative, include)
-                    && !Glob.MatchesAny(relative, exclude))
-                .ToArray()
-            : files.Find(directory, include, exclude, cancellationToken);
+        string directory, IReadOnlyList<string> include, IReadOnlyList<string> exclude, CancellationToken cancellationToken = default)
+    {
+        if (!include.All(DiscoveryFiles.PythonTests.Contains)) return files.Find(directory, include, exclude, cancellationToken);
+        var wanted = Glob.Compile(include);
+        var unwanted = Glob.Compile(exclude);
+        return PythonTests[directory]
+            .Where(test => Rules.RelativeWithin(directory, test)?.Replace('\\', '/') is { } relative && wanted.IsMatch(relative) && !unwanted.IsMatch(relative))
+            .ToArray();
+    }
 }

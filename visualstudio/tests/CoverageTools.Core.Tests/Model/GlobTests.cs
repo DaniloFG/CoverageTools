@@ -12,6 +12,15 @@ public class GlobTests
 
     public static TheoryData<string> Lists => Golden.Names(File, "oneGlob");
 
+    /// <summary>10,000 characters of globs each, with as many ways as can be to be half matched.</summary>
+    public static TheoryData<string, string[]> MadeToHurt => new()
+    {
+        { "{,,,}", [$"*{{{new string(',', 9_970)}}}a{new string('?', 18)}"] },
+        { "{,a}{,a}", [$"*{string.Concat(Enumerable.Repeat("{,a}", 2_490))}a{new string('?', 18)}"] },
+        { "*a???", Enumerable.Range(0, 48).Select(i => $"*a{new string('?', 200)}{i}").ToArray() },
+        { "*a*b*a*b", Enumerable.Range(0, 48).Select(i => $"{string.Concat(Enumerable.Repeat("*a*b", 50))}{i}").ToArray() },
+    };
+
     [Theory]
     [InlineData("**/coverage/lcov.info", "coverage/lcov.info", true)]
     [InlineData("**/coverage/lcov.info", "a/b/coverage/lcov.info", true)]
@@ -249,6 +258,50 @@ public class GlobTests
     }
 
     [Fact]
+    public void Hundreds_of_globs_match_what_one_of_them_does_and_take_next_to_nothing_for_a_path()
+    {
+        var random = new Random(1);
+        string Name() => string.Concat(Enumerable.Range(0, 4 + random.Next(9)).Select(_ => (char)('a' + random.Next(26))));
+        var names = Enumerable.Range(0, 3_000).Select(_ => Name()).ToArray();
+        string Some() => names[random.Next(names.Length)];
+        var globs = Enumerable.Range(0, 400)
+            .Select(i => (i % 3) switch { 0 => $"**/{Some()}/**", 1 => $"packages/{Some()}/{Name()}/**", _ => $"**/*.{Name()}.ts" })
+            .ToArray();
+        var paths = Enumerable.Range(0, 3_000)
+            .Select(i =>
+            {
+                var folders = string.Join("/", Enumerable.Range(0, 2 + random.Next(6)).Select(_ => Some()));
+                if (i % 10 > 0) return $"packages/{folders}/{Name()}-{i}.test.ts";
+                return globs[random.Next(globs.Length)].Replace("**/", $"{folders}/").Replace("/**", $"/{i}").Replace("*", Name());
+            })
+            .ToArray();
+        var set = new GlobSet(globs);
+        var matched = new bool[paths.Length];
+
+        Assert.InRange(AllocatedBy(() => { for (var i = 0; i < paths.Length; i++) matched[i] = set.IsMatch(paths[i]); }), 0, 50_000_000);
+
+        var alone = globs.Select(glob => new GlobSet([glob])).ToArray();
+        Assert.Equal(paths.Select(path => alone.Any(glob => glob.IsMatch(path))), matched);
+        Assert.InRange(matched.Count(each => each), 300, paths.Length - 1);
+    }
+
+    [Theory]
+    [MemberData(nameof(MadeToHurt))]
+    public void Globs_that_are_made_to_hurt_take_next_to_nothing_for_a_path(string what, string[] globs)
+    {
+        Assert.InRange(globs.Sum(glob => glob.Length + 1), 9_000, 10_000);
+        var random = new Random(1);
+        var paths = Enumerable.Range(0, 100)
+            .Select(_ => string.Concat(Enumerable.Range(0, 200).Select(_ => "ab"[random.Next(2)])))
+            .ToArray();
+        var set = new GlobSet(globs);
+
+        var allocated = Bounded.Run(() => AllocatedBy(() => { foreach (var path in paths) set.IsMatch(path); }));
+
+        Assert.True(allocated < 20_000_000, $"{allocated:N0} bytes for {what}");
+    }
+
+    [Fact]
     public void What_a_set_keeps_is_limited_and_it_is_right_beyond_the_limit()
     {
         var set = new GlobSet(["*a???????????????????"]);
@@ -265,12 +318,26 @@ public class GlobTests
     public void Globs_are_prepared_once_and_not_kept_without_limit()
     {
         // The other tests use the same memo, which may start over between two calls.
-        string[] known = ["**/node_modules/**", "**/bin/**"];
-        Assert.Contains(Enumerable.Range(0, 20), _ => known.Select(Glob.Compile).ToArray().SequenceEqual(known.Select(Glob.Compile)));
+        string[][] known = [["**/node_modules/**"], ["**/node_modules/**", "**/bin/**"]];
+        GlobSet[] Prepared() => known.Select(globs => Glob.Compile([.. globs])).ToArray();
+        Assert.Contains(Enumerable.Range(0, 20), _ => Prepared().SequenceEqual(Prepared()));
 
         for (var i = 0; i < 2_000; i++) Glob.MatchesAny("a", [$"**/{i}"]);
 
         Assert.InRange(Glob.CompiledCount, 1, 600);
+
+        // However many globs there are in a list.
+        var many = Enumerable.Range(0, 1_000).Select(i => $"**/{i}/**").ToArray();
+        Assert.InRange(
+            AllocatedBy(() => { for (var i = 0; i < 1_000; i++) Assert.Equal(i < 500, Glob.MatchesAny($"{i * 2}/a.cs", many)); }), 0, 100_000_000);
+    }
+
+    /// <summary>Unlike a time, it is the same on a busy machine.</summary>
+    private static long AllocatedBy(Action work)
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        work();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     private static void Check(string glob, string path, bool expected)

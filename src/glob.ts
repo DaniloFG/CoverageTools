@@ -126,12 +126,8 @@ class Group {
   private readonly moves: Array<{ on: Bits; stay: Bits }> = [];
   private readonly folders: Bits;
   private readonly ends: Bits;
-  /** The steps that also go on without a character, and where to: `first` and, unless it is 0, `second`. */
-  private readonly passing: Bits;
-  private readonly first: Int32Array;
-  private readonly second: Int32Array;
-  /** Those of them that do nothing else. */
-  private readonly jumps: Bits;
+  /** Where the steps that go on without a character, too, lead: from one step to another, in order. */
+  private readonly passages: Int32Array;
   /** By the hash of their steps. */
   private readonly kept = new Map<number, Position[]>();
   private room = MAX_KEPT;
@@ -144,10 +140,12 @@ class Group {
     for (const step of steps) if (step.kind === 'character') this.classOf[step.code] ??= this.classes++;
     this.folders = bitsOf(steps, ({ kind }) => kind === 'folders');
     this.ends = bitsOf(steps, ({ kind }) => kind === 'end');
-    this.passing = bitsOf(steps, ({ kind }) => kind !== 'character' && kind !== 'any' && kind !== 'end');
-    this.first = Int32Array.from(steps, (step, at) => (step.kind === 'goTo' ? step.to : step.kind === 'below' ? at + 2 : at + 1));
-    this.second = Int32Array.from(steps, step => (step.kind === 'either' ? step.to : 0));
-    this.jumps = bitsOf(steps, ({ kind }) => kind === 'goTo' || kind === 'either');
+    this.passages = Int32Array.from(steps.flatMap((step, at) => {
+      if (step.kind === 'either') return [at, at + 1, at, step.to];
+      if (step.kind === 'goTo') return [at, step.to];
+      if (step.kind === 'below') return [at, at + 2];
+      return step.kind === 'character' || step.kind === 'any' || step.kind === 'end' ? [] : [at, at + 1];
+    }));
     this.loose = [bitsOf(steps, (_, at) => starts.has(at)), bitsOf(steps, () => false)].map(bits => ({ steps: bits, isEnd: false, isNowhere: false }));
     this.start = this.keep(this.pass(this.loose[0]));
   }
@@ -187,20 +185,13 @@ class Group {
     return next;
   }
 
-  /** Adds the steps reached from those of a position without a character. All of them come after the one that leads to them. */
+  /** Adds the steps that those of a position lead to without a character. They come after them, so once through is enough. */
   private pass(position: Position): Position {
     const { steps } = position;
-    for (let i = 0; i < steps.length; i++) {
-      for (let left = steps[i] & this.passing[i]; left !== 0; ) {
-        const bit = left & -left;
-        const at = i * 32 + 31 - Math.clz32(bit);
-        const first = this.first[at];
-        const second = this.second[at];
-        steps[first >> 5] |= 1 << first;
-        if (second !== 0) steps[second >> 5] |= 1 << second;
-        left = steps[i] & this.passing[i] & -(bit << 1);
-      }
-      steps[i] &= ~this.jumps[i];
+    for (let i = 0; i < this.passages.length; i += 2) {
+      const from = this.passages[i];
+      const to = this.passages[i + 1];
+      if ((steps[from >> 5] & (1 << from)) !== 0) steps[to >> 5] |= 1 << to;
     }
     return position;
   }
