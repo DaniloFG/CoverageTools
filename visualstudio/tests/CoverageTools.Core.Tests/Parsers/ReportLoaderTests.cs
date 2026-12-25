@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Text;
 using CoverageTools.Core.Parsers;
+using CoverageTools.Core.Tests.Runner;
 using CoverageTools.Core.Tests.Support;
 
 namespace CoverageTools.Core.Tests.Parsers;
@@ -158,6 +159,11 @@ public sealed class ReportLoaderTests : IDisposable
     [InlineData(@"\\?\UNC\elsewhere\dev\a.cs", false)]
     [InlineData(@"\\.\UNC\elsewhere\dev\a.cs", false)]
     [InlineData(@"\\.\pipe\a.cs", false)]
+    [InlineData(@"\\.\C:\w\src\a.cs", false)]
+    [InlineData(@"\\?\C:w\src\a.cs", false)]
+    [InlineData(@"\\?\Volume{5b1b1c5e-0000-0000-0000-100000000000}\w\src\a.cs", false)]
+    [InlineData(@"\\?\UNC\.\pipe\a.cs", false)]
+    [InlineData(@"\\?\UNC\?\UNC\elsewhere\dev\a.cs", false)]
     [InlineData("/w/src/a.cs", true)]
     public void A_server_is_asked_for_files_only_if_the_report_or_a_root_is_there(string path, bool expected)
     {
@@ -170,8 +176,72 @@ public sealed class ReportLoaderTests : IDisposable
     [InlineData(@"\\?\C:\w", @"\\?\UNC\elsewhere\share\a.cs", false)]
     [InlineData(@"\\?\UNC\nas\dev\w", @"\\?\UNC\nas\dev\w\src\a.cs", true)]
     [InlineData(@"\\?\UNC\nas\dev\w", @"\\?\UNC\elsewhere\dev\w\src\a.cs", false)]
+    [InlineData(@"C:\w", @"\\?\C:\w\src\a.cs", true)]
+    [InlineData(@"\\nas\dev\w", @"\\?\UNC\NAS\dev\w\src\a.cs", true)]
+    [InlineData(@"\\?\UNC\nas\dev\w", @"\\nas\dev\w\src\a.cs", true)]
     public void So_it_is_with_the_long_form_of_a_path(string root, string path, bool expected) =>
         Assert.Equal(expected, ReportLoader.IsWithinReach(path, root + @"\TestResults", [root], PathRules.Windows));
+
+    [Theory]
+    [InlineData(@"\\server\share\lib\a.cs", true)]
+    [InlineData(@"\\?\UNC\server\share\lib\a.cs", true)]
+    [InlineData(@"\\elsewhere\share\repo\a.cs", false)]
+    public void And_with_a_root_that_was_opened_by_the_letter_of_a_network_drive(string path, bool expected)
+    {
+        var real = new Lazy<IReadOnlyList<string>>(() => [@"C:\w", @"\\server\share\repo"]);
+        Assert.Equal(expected, ReportLoader.IsWithinReach(path, @"C:\tmp\run", [@"C:\w", @"Z:\repo"], PathRules.Windows, real));
+    }
+
+    [Fact]
+    public void Where_the_roots_really_are_is_asked_once_and_only_for_a_server_that_none_of_them_was_opened_on()
+    {
+        var asked = 0;
+        var real = new Lazy<IReadOnlyList<string>>(() => { asked++; return []; });
+        foreach (var path in new[] { @"D:\a.cs", @"\\?\C:\a.cs", @"\\nas\a\a.cs" }) Assert.True(ReportLoader.IsWithinReach(path, @"C:\tmp", [@"\\nas\dev"], PathRules.Windows, real));
+        Assert.Equal(0, asked);
+        foreach (var path in new[] { @"\\x\a\a.cs", @"\\y\a\a.cs" }) Assert.False(ReportLoader.IsWithinReach(path, @"C:\tmp", [@"\\nas\dev"], PathRules.Windows, real));
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public void A_folder_that_was_opened_through_a_link_has_the_files_that_the_report_names_by_where_they_really_are()
+    {
+        var link = _folder.At("link");
+        Links.Make(link, _folder.At("src"));
+        var asked = new List<string>();
+        var loader = new ReportLoader(folder => { asked.Add(folder); return folder == link ? _folder.At("src") : folder; });
+        var gone = _folder.At("src/gone.js");
+
+        var report = loader.Load(_folder.Write("lcov.info", $"SF:{_source}\nDA:1,1\nend_of_record\nSF:{gone}\nDA:1,1\nend_of_record\n"), [_folder.At("other"), link]);
+
+        Assert.Equal([_folder.At("link/a.js"), _folder.At("link/gone.js")], ParserCases.Paths(report));
+        Assert.Equal(1, report.Dropped);
+        Assert.Equal([_folder.At("other"), link], asked);
+    }
+
+    [Fact]
+    public void Where_the_folders_really_are_is_not_asked_for_files_in_them()
+    {
+        var loader = new ReportLoader(_ => throw new InvalidOperationException("asked"));
+        var path = _folder.Write("lcov.info", Tracefile + $"SF:{_source}\nDA:1,1\nend_of_record\n");
+        Assert.Equal([_source], ParserCases.Paths(loader.Load(path, [_folder.Path])));
+    }
+
+    [WindowsFact]
+    public void Windows_tells_where_a_folder_really_is()
+    {
+        var link = _folder.At("link");
+        Links.Make(link, _folder.At("src"));
+        var real = RealPath.Of(link);
+
+        Assert.Equal(RealPath.Of(_folder.At("src")), real);
+        Assert.EndsWith(@"\src", real, StringComparison.Ordinal);
+        Assert.Matches(@"^[A-Z]:\\", real);
+        Assert.Equal(_folder.At("gone"), RealPath.Of(_folder.At("gone")));
+
+        var report = new ReportLoader().Load(_folder.Write("lcov.info", $"SF:{real}\\a.js\nDA:1,1\nend_of_record\n"), [link]);
+        Assert.Equal([_folder.At("link/a.js")], ParserCases.Paths(report));
+    }
 
     private ParsedReport Load(string file, string text) => new ReportLoader().Load(_folder.Write(file, text), [_folder.Path]);
 

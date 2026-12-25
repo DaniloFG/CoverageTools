@@ -176,6 +176,32 @@ public class DotnetAdapterTests
     }
 
     [Fact]
+    public async Task A_class_of_TUnit_without_tests_of_its_own_is_a_test_class_only_with_its_attribute()
+    {
+        foreach (var rules in new[] { PathRules.Posix, PathRules.Windows })
+        {
+            var files = FilesWith(
+                rules,
+                (File, MtpProject("TUnit")),
+                ("Calc.Tests/Contracts/StorageContract.cs", "namespace N; public abstract class StorageContract { [Test] public void Reads() { } }"),
+                ("Calc.Tests/Contracts/PlainStorageTests.cs", "namespace N; public class PlainStorageTests : StorageContract { }"),
+                ("Calc.Tests/Contracts/Sqlite.cs", "namespace N; [InheritsTests] public class Sqlite : StorageContract { }"));
+            var project = Mtp.Detect(files.At(File), files)!;
+
+            bool IsTest(string name) => Mtp.IsTestFile(project, files.At($"Calc.Tests/Contracts/{name}.cs"), files);
+            Assert.False(IsTest("PlainStorageTests"));
+            Assert.True(IsTest("Sqlite"));
+            Assert.True(IsTest("StorageContract"));
+
+            var folder = await PlanAsync(Mtp, files, RunTarget.Partial([files.At("Calc.Tests/Contracts")]));
+            Assert.Equal(["--treenode-filter", "/*/N/Sqlite/*"], folder.Steps.Single().Arguments.TakeLast(2));
+            var plain = await PlanAsync(Mtp, files, RunTarget.Partial([files.At("Calc.Tests/Contracts/PlainStorageTests.cs")]));
+            Assert.Empty(plain.Steps);
+            Assert.StartsWith("The selected files have no test class to run.", plain.Hint);
+        }
+    }
+
+    [Fact]
     public async Task A_framework_without_a_filter_runs_only_as_a_whole()
     {
         var files = FilesWith(PathRules.Windows, (File, MtpProject("Microsoft.NET.Test.Sdk", "xunit")), ("Calc.Tests/CalcTests.cs", Tests));

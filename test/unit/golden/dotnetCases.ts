@@ -1,3 +1,4 @@
+import type { DotnetTestFramework } from '../../../src/adapters/dotnetShared';
 import type { Files } from './fs';
 
 /** The project whose facts are asked for. */
@@ -145,7 +146,7 @@ const TESTED = '[Fact] public void T() { }';
 const inTest = (code: string): string => `class A { [Fact] public void T() { ${code} } }\nclass B { ${TESTED} }`;
 
 /** One rule of the reading of C# each, with the test classes that are there: the unit tests hold the reader to them. */
-export const READING: ReadonlyArray<{ name: string; source: string; classes: readonly string[] }> = [
+export const READING: ReadonlyArray<{ name: string; framework?: DotnetTestFramework; source: string; classes: readonly string[] }> = [
   { name: 'a text in a hole', source: inTest('var s = $"{(on ? "{" : "a")}";'), classes: ['A', 'B'] },
   { name: 'a verbatim text in the hole of a verbatim one', source: inTest('var s = $@"{F(@"{""")}";'), classes: ['A', 'B'] },
   { name: 'a raw text in the hole of a raw one', source: inTest('var s = $"""{F("""{""")}""";'), classes: ['A', 'B'] },
@@ -219,9 +220,50 @@ class BTests : X { }`,
   { name: 'only one part of a class has what makes it a test class', source: `partial class A { ${TESTED} }\npartial class A { }\npartial class BTests : X { }\npartial class BTests { }\nabstract partial class C { ${TESTED} }\npartial class C { }`, classes: ['A', 'BTests'] },
   { name: 'an attribute in a method is one of its class', source: 'class A { void M() { [LongTest] void F() { } } }\nclass B { }', classes: ['A'] },
   { name: 'an attribute in no class, and a variable that is disposed of', source: '[assembly: LongTest]\nclass A { void M() { using var x = new X { }; } }', classes: ['A'] },
+  {
+    name: 'a class without tests that names one in brackets, and a class with a test after such brackets',
+    source: `class A { object x = new() { [Kind.Test] = 1 }; int M(int[] x) => x switch { [Test] => 1, _ => 2 }; }\nclass B { int[][] x = { [Test] }; int N => new[] { 1 }[Test]; ${TESTED} }`,
+    classes: ['B'],
+  },
+  {
+    name: 'TUnit: a class inherits tests only when it says so, whatever its name',
+    framework: 'tunit',
+    source: `abstract class XTests { ${TESTED} }\nclass ATests : XTests { }\n[InheritsTests] class BTests : XTests { }\n[InheritsTests] class C : X { }\nclass D : XTests { ${TESTED} }\nclass ETests : BTests { }`,
+    classes: ['BTests', 'C', 'D'],
+  },
+  {
+    name: 'TUnit: the ways to say so',
+    framework: 'tunit',
+    source: `[InheritsTestsAttribute] class A : X { }
+[global::TUnit.Core.InheritsTests()] public sealed class B : X { }
+[Category("x"), InheritsTests] class C : X { }
+[InheritsTests]
+[Category("x")] class D<T> : X<T> { }
+[InheritsTests] partial class E;
+partial class E : X { }
+class F { [InheritsTests] class G : X { } class HTests : X { } }
+[InheritsTests] record I : X;
+#if X
+[InheritsTests]
+#endif
+class J : X { }`,
+    classes: ['A', 'B', 'C', 'D', 'E', 'F+G', 'I', 'J'],
+  },
+  {
+    name: 'TUnit: what does not say so',
+    framework: 'tunit',
+    source: `[InheritsTests] abstract class ATests : X { }
+[InheritsTests] class B : X { }
+class CTests : X { }
+[NeverInheritsTests, InheritsTestsLater] class DTests : X { }
+[Other(typeof(InheritsTests))] class ETests : X { }
+class FTests : X { object x = new() { [Kind.InheritsTests] = 1 }; }`,
+    classes: ['B'],
+  },
+  { name: 'an attribute that only TUnit has', framework: 'nunit', source: '[InheritsTests] class A : X { } class BTests : X { }', classes: ['BTests'] },
 ];
 
-export const SOURCES: ReadonlyArray<{ name: string; source: string }> = [
+export const SOURCES: ReadonlyArray<{ name: string; framework?: DotnetTestFramework; source: string }> = [
   { name: 'a file-scoped namespace', source: 'namespace A.B;\npublic class CalcTests { [Fact] public void T() {} }' },
   {
     name: 'namespaces in blocks, braces in texts and characters, a class outside them',
@@ -405,6 +447,18 @@ public class Plain { [Test] public void T5() {} class Open<T> { [Test] public vo
 
 const inClass = (attribute: string): string => `public class C { ${attribute} public void T() {} }`;
 
+/** Sources that only name a test attribute in brackets: those of an index, of a list or of a pattern. */
+export const NAMED_IN_BRACKETS: readonly string[] = [
+  ...[
+    'object x = new() { [Kind.Test] = 1 };', 'object x = new X(1) { [Kind.Test, 1] = { 1 } };', 'object x = new X { Y = { [Kind.Test] = 1 } };', 'object x = new X { { [Test], 1 } };',
+    'object x = new() { [Kind.Test] /* c */\n#pragma warning disable X\n= 1 };', 'int[][] x = { [Test], [Test] };', 'int[][] x = { [Test] };', 'int[][] x = new int[][] { [Test] };',
+    'int N => new[] { 1, 2 }[Test];', 'int N => new[] { "a", "b" }[Test].Length;', 'void M() { N(new[] { 1, 2 }[Test]); }',
+  ].map(member => `class A { ${member} }`),
+  ...['[Test]', '[Test, Fact]', '[Test] when x.Length > 1', '[Test] or [2]', '[Test] and [_]', '[Test] y', '[Test, ..] y when y.Length > 1'].map(
+    pattern => `class A { int M(int[] x) => x switch { ${pattern} => 1, _ => 2 }; }`),
+  'class A { int M(int[] x) => x switch // {\n#nullable disable\n{ [Test] => 1, _ => 2 }; }',
+];
+
 /** Sources that apply a test attribute, and sources that only look like it. */
 export const ATTRIBUTES: readonly string[] = [
   ...[
@@ -419,6 +473,9 @@ export const ATTRIBUTES: readonly string[] = [
   'class C { void T() { var a = new[] { x, Test, y }; } }', 'class C { void T() { M(a, Test); } }', 'class C { void T() { var v = grid[x, Test]; } }', 'class C { void T() { grid[Test] = 1; } }',
   'class C { object o = new Dictionary<Kind, string> { [Kind.Other] = "a", [Kind.UnitTest] = "b" }; }', 'class C { void T() { var t = (x, Test); } }',
   'class C { int[] a = [Test]; }', 'class C { void M([Test] int x) { } }', 'class C { void T() { var f = [Fact] () => 1; } }', 'class C { void T() { M([Fact]); } }', '',
+  ...NAMED_IN_BRACKETS,
+  'class C { [Test] (int, int) T() => (1, 2); }', 'class C { [Test][Other] void T() { } }', 'class C { [Test]\n#region X\nvoid T() { } }', 'class C { int @switch { [Test] get; } }',
+  'class C { void M(int x) { switch (x) { case 1: { [LongTest] void F() { } break; } } } }', 'class C { void M() { N(() => { [LongTest] void F() { } }); } }',
 ];
 
 const TEST = (name: string): string => `namespace N;\npublic class ${name} { [Fact] public void T() { } }\n`;

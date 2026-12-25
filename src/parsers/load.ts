@@ -1,8 +1,9 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import nodePath from 'node:path';
 import { parseCobertura } from './cobertura';
 import { parseIstanbul } from './istanbul';
 import { parseLcov } from './lcov';
+import { shortForm } from './paths';
 import { NotCoverageReportError, ReportParseError, type ParseContext, type ParsedReport, type ReportFormat } from './types';
 import { endOfDeclaration } from './xml';
 
@@ -111,10 +112,20 @@ function isFile(p: string): boolean {
 
 /** The server of a normalized `\\server\share\…`; undefined for a path on a drive, and for every POSIX path. */
 function serverOf(p: string): string | undefined {
-  if (!p.startsWith('\\\\')) return undefined;
-  const parts = p.toLowerCase().split('\\');
-  // It comes later in the long form, `\\?\UNC\server\share`, which also has the drives and the devices: `\\?\C:\w`, `\\.\pipe\name`.
+  const short = shortForm(p);
+  if (!short.startsWith('\\\\')) return undefined;
+  const parts = short.toLowerCase().split('\\');
+  // What is left of `\\?\` and `\\.\` are the devices, `\\.\pipe\name`, and one of them has the servers: `\\.\UNC\server\share`.
   return parts[2] === '?' || parts[2] === '.' ? parts.slice(2, 5).join('\\') : parts[2];
+}
+
+/** Where a folder really is, or the folder as it was given when that cannot be told. */
+function realPathOf(folder: string): string {
+  try {
+    return realpathSync.native(folder);
+  } catch {
+    return folder;
+  }
 }
 
 /**
@@ -137,12 +148,15 @@ export function loadReport(reportPath: string, roots: readonly string[]): Parsed
   // On Windows, to ask a server for a file is to tell it who is asking, and a report can name any server (or device):
   // only one where the report itself or a root is will do.
   const servers = new Set([reportDir, ...roots].map(p => serverOf(nodePath.normalize(p))));
+  let real: readonly string[] | undefined;
+  const realRoots = (): readonly string[] => (real ??= roots.map(realPathOf));
   const ctx: ParseContext = {
     reportDir,
     roots,
+    realRoots,
     fileExists: p => {
       const server = serverOf(p);
-      return (server === undefined || servers.has(server)) && isFile(p);
+      return (server === undefined || servers.has(server) || realRoots().some(root => serverOf(root) === server)) && isFile(p);
     },
   };
   switch (format) {

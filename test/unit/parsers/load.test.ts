@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -47,6 +47,14 @@ test('loadReport reads a real file from disk and resolves against roots', () => 
   expect(report.files.map(f => f.path)).toEqual([path.join(root, 'src/a.js')]);
   expect(lines(report.files[0])).toEqual([[1, 3], [2, 0]]);
   expect(report.dropped).toBe(0);
+});
+
+test('a folder that was opened through a link has the files that the report names by where they really are', () => {
+  const link = path.join(root, 'link');
+  symlinkSync(path.join(root, 'src'), link, 'junction');
+  const report = loadReport(write('coverage/lcov.info', ['a.js', 'gone.js'].map(name => `SF:${path.join(root, 'src', name)}\nDA:1,1\nend_of_record\n`).join('')), [link]);
+  expect(report.files.map(f => f.path)).toEqual([path.join(link, 'a.js'), path.join(link, 'gone.js')]);
+  expect(report.dropped).toBe(1);
 });
 
 test('loadReport strips a UTF-8 BOM', () => {

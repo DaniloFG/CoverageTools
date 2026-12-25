@@ -246,8 +246,40 @@ test('lineLogger: a line that comes in many pieces is not searched again for eac
     for (let i = 0; i < 4_000; i++) l.write(piece);
     l.write('\n');
   })).toBeLessThan(2);
-  expect(logs.map(m => m.length)).toEqual([4_000 * 8_192]);
+  expect(logs.map(m => m.length)).toEqual(Array<number>(500).fill(65_536));
 }, 120_000);
+
+test.each([
+  ['x'.repeat(65_536) + '\n', [65_536]],
+  ['x'.repeat(65_537) + '\nend\n', [65_536, 1, 3]],
+  ['x'.repeat(65_536) + '\r\n', [65_536]],
+  ['x'.repeat(65_536) + '\r\r\n', [65_536, 1]],
+  ['x'.repeat(131_072) + '\n\nend', [65_536, 65_536, 0, 3]],
+  ['x'.repeat(200_000), [65_536, 65_536, 65_536, 3_392]],
+  ['x'.repeat(70_000) + '\n' + 'x'.repeat(65_536) + '\n', [65_536, 4_464, 65_536]],
+])('lineLogger logs a line of more than 65,536 characters in pieces, which are the same however it comes (%#)', (text, expected) => {
+  for (const size of [text.length, 65_536, 1_000, 7]) {
+    const logs: string[] = [];
+    const l = lineLogger(m => logs.push(m));
+    for (let i = 0; i < text.length; i += size) l.write(text.slice(i, i + size));
+    l.flush();
+    expect(logs.map(m => m.length)).toEqual(expected);
+    expect(logs.join('')).toBe(text.replace(/\r?\n/g, ''));
+  }
+});
+
+test('lineLogger does not wait for the end of a line that may never end', () => {
+  const logs: string[] = [];
+  const l = lineLogger(m => logs.push(m));
+  for (let i = 0; i < 10; i++) {
+    l.write('x'.repeat(65_536));
+    expect(logs).toHaveLength(i);
+  }
+  l.flush();
+  expect(logs).toHaveLength(10);
+  l.write('\n');
+  expect(logs.slice(10)).toEqual(['']);
+});
 
 test('an onStart that throws still releases the claim and settles the item as a spawn error', async () => {
   const inFlight = new InFlight();

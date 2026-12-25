@@ -36,6 +36,7 @@ internal static class DotnetProjects
     /// <param name="arguments">Those of <c>dotnet</c>, from the classes to run, none for all, and the directory for the report.</param>
     public static RunPlan Plan(
         Project project,
+        ProjectFacts facts,
         RunTarget target,
         PlanContext context,
         Func<IReadOnlyList<DotnetTestType>, string, IReadOnlyList<string>> arguments,
@@ -45,7 +46,7 @@ internal static class DotnetProjects
         IReadOnlyList<IReadOnlyList<DotnetTestType>> parts = [[]];
         if (!target.IsFull)
         {
-            var types = DotnetSource.TestTypesOf(target.Paths, context.Settings.Exclude, context.Files, cancellationToken);
+            var types = DotnetSource.TestTypesOf(target.Paths, context.Settings.Exclude, facts.Framework, context.Files, cancellationToken);
             if (types.Count == 0) return NothingToRun(context, DotnetSource.NoTestClassesHint);
             parts = Split(types, context.CommandLineLimit ?? (context.Files.Rules.IsWindows ? MaxFilterLength : int.MaxValue));
         }

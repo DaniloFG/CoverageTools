@@ -1,6 +1,7 @@
 using System.Text;
 using CoverageTools.Core.Adapters;
 using CoverageTools.Core.Parsers;
+using CoverageTools.Core.Watcher;
 using Newtonsoft.Json;
 
 namespace CoverageTools.Core.Runner;
@@ -15,7 +16,7 @@ public sealed record ProjectRunnerServices
 
     public required IReportLoader Reports { get; init; }
 
-    /// <summary>Where the coverage goes: replaced after a full run, added after a partial one.</summary>
+    /// <summary>Where the coverage goes: replaced after a full run, added after a partial one, and left alone when none of the files of the report is there.</summary>
     public required ICoverageSink Coverage { get; init; }
 
     /// <summary>A new reader for each run, as adapters remember what they read through one.</summary>
@@ -33,6 +34,9 @@ public sealed record ProjectRunnerServices
 /// </summary>
 public sealed class ProjectRunner : IProjectRunner
 {
+    /// <summary>The exit code of an application of Microsoft.Testing.Platform that ran no test. It writes its report all the same.</summary>
+    private const int ZeroTests = 8;
+
     private const int RemovalAttempts = 5;
 
     private static readonly TimeSpan RemovalPause = TimeSpan.FromMilliseconds(100);
@@ -100,6 +104,8 @@ public sealed class ProjectRunner : IProjectRunner
             ? ReportSearch.In(plan.ReportSearchDirectory, cancellationToken)
             : [];
 
+        var canBeEmpty = item.Project.Adapter == AdapterId.DotnetMtp && !item.Target.IsFull;
+        var empty = 0;
         var hasFailed = false;
         int? failure = null;
         var printed = new OutputEnd();
@@ -120,11 +126,17 @@ public sealed class ProjectRunner : IProjectRunner
                 return new RunOutcome(RunStatus.SpawnError, $"Could not start {step.Command}: {e.Message}", plan.Hint);
             }
             cancellationToken.ThrowIfCancellationRequested();
+            if (canBeEmpty && code == ZeroTests)
+            {
+                empty++;
+                continue;
+            }
             // The other steps still run: one of them may turn what this one left into a report.
             if (code == 0 || step.IgnoreFailure || hasFailed) continue;
             hasFailed = true;
             failure = code;
         }
+        if (empty == plan.Steps.Count) return new RunOutcome(RunStatus.NoReport, Hint: "No test matched the selection.");
 
         var reports = ReportSearch.In(plan.ReportSearchDirectory, cancellationToken).Except(earlier).ToArray();
         if (reports.Length == 0) return new RunOutcome(RunStatus.NoReport, Hint: plan.Hint);
@@ -132,16 +144,18 @@ public sealed class ProjectRunner : IProjectRunner
         if (plan.UnionReports) reports = reports.Where(report => report.Format == best).ToArray();
 
         IReadOnlyList<FileCoverage>? files = null;
-        var loaded = 0;
+        var dropped = 0;
+        var loaded = new List<string>();
         var errors = new List<string>();
         var roots = RootsOf(item.Project, context.Roots);
         foreach (var report in reports)
         {
             try
             {
-                var more = _services.Reports.Load(report.Path, roots, cancellationToken).Files;
-                files = files is null ? more : Merge.UnionFileLists(files, more);
-                loaded++;
+                var more = _services.Reports.Load(report.Path, roots, cancellationToken);
+                files = files is null ? more.Files : Merge.UnionFileLists(files, more.Files);
+                dropped += more.Dropped;
+                loaded.Add(report.Path);
             }
             catch (Exception e)
             {
@@ -149,15 +163,19 @@ public sealed class ProjectRunner : IProjectRunner
                 errors.Add($"{report.Path}: {e.Message}");
             }
             cancellationToken.ThrowIfCancellationRequested();
-            if (loaded > 0 && !plan.UnionReports) break;
+            if (loaded.Count > 0 && !plan.UnionReports) break;
         }
         if (files is null) return new RunOutcome(RunStatus.BadReport, string.Join("\n", errors));
 
-        if (item.Target.IsFull) _services.Coverage.Replace(item.Project.Key, files);
+        // Stores nothing, whatever the target, and says why.
+        if (files.Count == 0 && dropped > 0)
+            ReportIngestion.Apply(
+                _services.Coverage, item.Project.Key, new ParsedReport(files, "", dropped), string.Join(", ", loaded), line => context.Output(line + "\n"));
+        else if (item.Target.IsFull) _services.Coverage.Replace(item.Project.Key, files);
         else _services.Coverage.Union(item.Project.Key, files);
-        var expected = Math.Max(plan.Steps.Count, reports.Length);
-        if (plan.UnionReports && loaded < expected)
-            context.Output($"Warning: {loaded} of {expected} coverage reports were loaded; coverage of some selected tests is missing.\n");
+        var expected = Math.Max(plan.Steps.Count - empty, reports.Length);
+        if (plan.UnionReports && loaded.Count < expected)
+            context.Output($"Warning: {loaded.Count} of {expected} coverage reports were loaded; coverage of some selected tests is missing.\n");
 
         if (!hasFailed) return new RunOutcome(RunStatus.Ok);
         return CoverageThreshold.IsAllThatFailed(printed.ToString())

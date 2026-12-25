@@ -28,11 +28,15 @@ public sealed class InFlight
         item.Target.IsFull ? $"{item.Project.Key}\0full" : $"{item.Project.Key}\0partial\0{string.Join("\0", item.Target.Paths)}";
 }
 
-/// <summary>Logs what a process prints line by line. One call at a time.</summary>
+/// <summary>Logs what a process prints line by line, and a long line in pieces. One call at a time.</summary>
 public sealed class LineLogger
 {
+    /// <summary>The longest text that is logged at once, and so the most that is kept of a line that may never end, such as a progress of dots.</summary>
+    private const int MaxLogged = 65_536;
+
     private readonly Action<string> _log;
     private readonly StringBuilder _rest = new();
+    private bool _isBegun;
 
     public LineLogger(Action<string> log) => _log = log;
 
@@ -41,18 +45,37 @@ public sealed class LineLogger
         var start = 0;
         for (var end = chunk.IndexOf('\n'); end >= 0; end = chunk.IndexOf('\n', start))
         {
-            _rest.Append(chunk, start, end - start);
+            Keep(chunk, start, end);
             if (_rest.Length > 0 && _rest[_rest.Length - 1] == '\r') _rest.Length--;
             start = end + 1;
-            LogRest();
+            // Nothing may be left of a line whose pieces are logged.
+            if (_rest.Length > 0 || !_isBegun) LogRest();
+            _isBegun = false;
         }
-        _rest.Append(chunk, start, chunk.Length - start);
+        Keep(chunk, start, chunk.Length);
     }
 
     /// <summary>Logs a last line that has no end.</summary>
     public void Flush()
     {
         if (_rest.Length > 0) LogRest();
+        _isBegun = false;
+    }
+
+    /// <summary>Keeps a part of a line, and logs what comes before it when that is a piece already.</summary>
+    private void Keep(string chunk, int start, int end)
+    {
+        while (start < end)
+        {
+            if (_rest.Length == MaxLogged)
+            {
+                LogRest();
+                _isBegun = true;
+            }
+            var length = Math.Min(end - start, MaxLogged - _rest.Length);
+            _rest.Append(chunk, start, length);
+            start += length;
+        }
     }
 
     private void LogRest()

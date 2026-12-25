@@ -10,7 +10,7 @@ import { textJson } from './text';
 
 const REPOSITORY = nodePath.join(__dirname, '../../..');
 
-type Context = Pick<ParseContext, 'reportDir' | 'roots'> & { rules?: 'windows'; exists: readonly string[] };
+type Context = Pick<ParseContext, 'reportDir' | 'roots'> & { rules?: 'windows'; exists: readonly string[]; realRoots?: readonly string[] };
 
 const POSIX_CODE = ['/w/src/Calc.cs', '/w/py/pkg/mod.py', '/w/src/math.js', '/w/Lib/Greeter.cs', '/w/Lib.Tests/GreeterTests.cs', '/elsewhere/Shared.cs'];
 
@@ -30,7 +30,8 @@ const CONTEXTS: Readonly<Record<string, Context>> = {
   'native node': { reportDir: '/w/out', roots: ['/w'], exists: ['/w/src/m.js', '/w/src/m.test.js', '/w/src/unused.js'] },
 };
 
-const contextOf = ({ reportDir, roots, exists }: Context): ParseContext => ({ reportDir, roots, fileExists: p => exists.includes(p) });
+const contextOf = ({ reportDir, roots, realRoots, exists }: Context): ParseContext =>
+  ({ reportDir, roots, realRoots: realRoots && (() => realRoots), fileExists: p => exists.includes(p) });
 
 type Parse = (engine: Engine) => (text: string, ctx: ParseContext) => ReturnType<Engine['lcov']['parseLcov']>;
 
@@ -90,11 +91,11 @@ export async function parsersSuite(engines: Engines): Promise<object> {
     load: loaded(engines, loadCases()),
     formatOf: REPORT_NAMES.map(name => ({ name, expected: posix.load.formatOf(name) ?? null })),
     formatPriority: posix.parserTypes.FORMAT_PRIORITY,
-    resolve: resolveCases().map(({ name, rules, raw, sources, reportDir, roots, exists }) => {
+    resolve: resolveCases().map(({ name, rules, raw, sources, reportDir, roots, realRoots, exists }) => {
       const engine = rules === 'windows' ? windows : posix;
-      const ctx = contextOf({ reportDir, roots, exists });
+      const ctx = contextOf({ reportDir, roots, realRoots, exists });
       return {
-        name, rules, raw, sources, reportDir, roots, exists,
+        name, rules, raw, sources, reportDir, roots, realRoots, exists,
         expected: engine.paths.resolveReportPath(raw, sources, ctx) ?? null,
         expectedPath: engine.paths.expectedPath(raw, sources, ctx),
       };

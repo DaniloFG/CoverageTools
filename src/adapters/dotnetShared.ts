@@ -229,6 +229,8 @@ function nameCharacterLength(source: string, at: number): number {
 /** The word of the directive that a line has, as `if` or `region`; '' when it has none. */
 const directiveIn = (line: string): string => /^[ \t]*#[ \t]*([a-z]+)/.exec(line)?.[1] ?? '';
 
+const CONDITIONS = new Set(['if', 'elif', 'else', 'endif']);
+
 /** An `#if` or `#elif` that is never met, whatever symbols are defined. */
 const NEVER_MET = /^#[ \t]*(?:if|elif)[ \t(]+false[ \t)]*(?:\/\/.*)?$/;
 
@@ -244,7 +246,7 @@ function leftOutEnd(source: string, from: number): number {
   return source.length;
 }
 
-/** A piece of C# code: a name, a keyword or a number (`word`), a character of punctuation (`mark`), or the word of a directive. */
+/** A piece of C# code: a name, a keyword or a number (`word`), a character of punctuation (`mark`), or the word of a condition (`directive`). */
 interface Token {
   kind: 'word' | 'mark' | 'directive';
   text: string;
@@ -266,8 +268,8 @@ const OPENING = '([{';
 const CLOSING = ')]}';
 
 /**
- * The tokens of a C# source, one at a time. Comments, strings with the code in their holes, characters
- * and the text that an `#if false` leaves out are passed over.
+ * The tokens of a C# source, one at a time. Comments, strings with the code in their holes, characters,
+ * the text that an `#if false` leaves out and the directives that are no conditions are passed over.
  */
 class CSharpTokens {
   private at = 0;
@@ -359,11 +361,12 @@ class CSharpTokens {
     return c > ' ' && c <= '~' ? { kind: 'mark', text: c, plain: true } : undefined;
   }
 
-  private directive(): Token {
+  private directive(): Token | undefined {
     const end = lineEnd(this.source, this.at);
     const line = this.source.slice(this.at, end);
+    const text = directiveIn(line);
     this.at = NEVER_MET.test(line) ? leftOutEnd(this.source, end) : end;
-    return { kind: 'directive', text: directiveIn(line), plain: true };
+    return CONDITIONS.has(text) ? { kind: 'directive', text, plain: true } : undefined;
   }
 
   /** Reads a word, without the invisible characters that can be in one; nothing when it has no others. */
@@ -382,13 +385,14 @@ class CSharpTokens {
 
 /** A test attribute of xUnit, NUnit, MSTest or TUnit, or one made after them, as `SkippableFact`: they are named alike. */
 const TEST_ATTRIBUTE = /(?:Fact|Theory|Test|TestCase|TestCaseSource|TestMethod)(?:Attribute)?$/;
+const INHERITS_TESTS = /^InheritsTests(?:Attribute)?$/;
 
 /** A type declared in a C# source, by all of its parts. */
 interface DeclaredType {
   abstract: boolean;
   /** Its own body has a test attribute. */
   tested: boolean;
-  /** It seems to inherit tests. */
+  /** It inherits tests, or seems to. */
   inherits: boolean;
 }
 
@@ -414,14 +418,18 @@ interface Head {
   base: string;
   abstract: boolean;
   static: boolean;
+  /** It has the attribute with which TUnit runs the tests of the base class too. */
+  inheritsTests: boolean;
 }
 
 /** Where the reading is. */
 interface State {
   scope: Scope;
   head: Head;
-  /** A declaration can start here, and so a `[` opens an attribute section. */
+  /** A declaration can start here, and so a `[` can open an attribute section. */
   fresh: boolean;
+  /** The last token is the word `switch`: a `{` opens the arms of an expression, which begin with patterns. */
+  afterSwitch: boolean;
   /** The name of the attribute being read; undefined outside an attribute section. */
   attribute: string | undefined;
   /** How many brackets are open in the attribute section or in the head, and how many `<` outside them. */
@@ -430,7 +438,8 @@ interface State {
 }
 
 const DECLARATIONS = new Set(['namespace', 'using', 'class', 'struct', 'interface', 'record']);
-const newHead = (): Head => ({ keyword: '', part: 'start', name: '', arity: 0, base: '', abstract: false, static: false });
+const newHead = (): Head =>
+  ({ keyword: '', part: 'start', name: '', arity: 0, base: '', abstract: false, static: false, inheritsTests: false });
 const copyOf = (state: State): State => ({ ...state, head: { ...state.head } });
 
 /** No real name is longer. Without a limit the names of nested types would add up to the square of the size of a file. */
@@ -459,19 +468,23 @@ class CSharpReader {
   /** Where each `#if` that is open was: its branches all start there, and what follows them goes on from the last one. */
   private readonly conditions: State[] = [];
   private state: State = {
-    scope: { outer: undefined, name: '', type: undefined }, head: newHead(), fresh: true, attribute: undefined, brackets: 0, angles: 0,
+    scope: { outer: undefined, name: '', type: undefined }, head: newHead(), fresh: true, afterSwitch: false, attribute: undefined, brackets: 0, angles: 0,
   };
-  /** A test attribute was read, in a type or not. */
+  /** A test attribute was read, and not yet what tells that it is one. */
+  private maybeTest = false;
+  /** A test attribute is applied, in a type or not. */
   hasTestAttribute = false;
 
-  constructor(source: string) {
+  constructor(source: string, private readonly framework?: DotnetTestFramework) {
     const tokens = new CSharpTokens(source);
     for (let token = tokens.next(); token !== undefined; token = tokens.next()) {
+      if (this.maybeTest && this.state.attribute === undefined) this.placeTestAttribute(token);
       if (token.kind === 'directive') this.directive(token.text);
       else if (this.state.attribute !== undefined) this.inAttributes(token, this.state.attribute);
       else if (token.kind === 'word') this.word(token);
       else this.mark(token.text);
     }
+    if (this.maybeTest) this.placeTestAttribute(undefined);
   }
 
   /** The classes whose tests run, in order of appearance, each name once. */
@@ -501,13 +514,21 @@ class CSharpReader {
       return;
     }
     const ends = text === ']' && state.brackets === 0;
-    if (ends || text === ',') this.applied(attribute);
+    if (ends || text === ',') {
+      this.maybeTest ||= this.isTestAttribute(attribute);
+      state.head.inheritsTests ||= INHERITS_TESTS.test(attribute);
+    }
     if (ends) state.attribute = undefined;
     else this.bracket(text);
   }
 
-  private applied(attribute: string): void {
-    if (!this.isTestAttribute(attribute)) return;
+  /**
+   * Applies a test attribute to where the reading is. What follows an attribute section is a word, another
+   * section or the `(` of a tuple. Before any other mark there was none, but an index or a list: `{ [Kind.Test] = 1 }`.
+   */
+  private placeTestAttribute(next: Token | undefined): void {
+    this.maybeTest = false;
+    if (next?.kind === 'mark' && next.text !== '[' && next.text !== '(') return;
     this.hasTestAttribute = true;
     if (this.state.scope.type !== undefined) this.state.scope.type.tested = true;
   }
@@ -530,6 +551,7 @@ class CSharpReader {
     const { head } = state;
     const keyword = plain ? text : '';
     state.fresh = false;
+    state.afterSwitch = keyword === 'switch';
     if (state.brackets > 0 || state.angles > 0) return;
     if (head.part === 'start') {
       if (keyword === 'abstract') head.abstract = true;
@@ -561,8 +583,9 @@ class CSharpReader {
       state.attribute = '';
       return;
     }
-    state.fresh = false;
-    if (state.brackets === 0 && (mark === '{' || mark === '}' || mark === ';')) this.boundary(mark);
+    const opensArms = mark === '{' && state.afterSwitch;
+    state.fresh = state.afterSwitch = false;
+    if (state.brackets === 0 && (mark === '{' || mark === '}' || mark === ';')) this.boundary(mark, !opensArms);
     else if (head.part === 'name') {
       if (mark !== '.' || head.keyword !== 'namespace') state.head = newHead(); // the word was no keyword, or a constraint
     } else if (head.part !== 'start') this.inHead(mark);
@@ -581,14 +604,14 @@ class CSharpReader {
     this.bracket(mark);
   }
 
-  /** A `{`, a `}` or a `;`: what was read ends, and another declaration can start. */
-  private boundary(mark: string): void {
+  /** A `{`, a `}` or a `;`: what was read ends, and another declaration can start if it is `fresh`. */
+  private boundary(mark: string, fresh: boolean): void {
     const { state } = this;
     if (mark === '{') state.scope = this.opened();
     else if (mark === '}') state.scope = state.scope.outer ?? state.scope;
     else this.ended();
     state.head = newHead();
-    state.fresh = true;
+    state.fresh = fresh;
     state.angles = 0;
   }
 
@@ -616,7 +639,7 @@ class CSharpReader {
     const name = joined(outer.name, outer.type === undefined ? '.' : '+', head.arity > 0 ? `${head.name}\`${head.arity}` : head.name);
     const type = this.types.get(name) ?? { abstract: false, tested: false, inherits: false };
     type.abstract ||= head.abstract;
-    type.inherits ||= seemsToInheritTests(head);
+    type.inherits ||= this.framework === 'tunit' ? head.inheritsTests : seemsToInheritTests(head);
     this.types.set(name, type);
     return { outer, name, type };
   }
@@ -633,14 +656,16 @@ export function hasTestAttributes(source: string): boolean {
  * parameters. A test class has a test attribute in its own body, or seems to inherit its tests from its
  * base class; an abstract one is left out, as its tests run with the classes that derive from it. When no
  * attribute could be placed in a class, every class of a file that has one is returned.
+ *
+ * With TUnit as the `framework`, a class inherits tests only when it has the attribute `[InheritsTests]`.
  */
-export function testTypesIn(source: string): TestType[] {
-  return new CSharpReader(source).testTypes();
+export function testTypesIn(source: string, framework?: DotnetTestFramework): TestType[] {
+  return new CSharpReader(source, framework).testTypes();
 }
 
 /** The qualified names of the test classes declared in a C# source; see `testTypesIn`. */
-export function testClassesIn(source: string): string[] {
-  return testTypesIn(source).map(t => t.name);
+export function testClassesIn(source: string, framework?: DotnetTestFramework): string[] {
+  return testTypesIn(source, framework).map(t => t.name);
 }
 
 /** The hint of a partial run whose files declare no test class, or only abstract ones. */
@@ -650,19 +675,21 @@ export const NO_TEST_CLASSES_HINT =
 const BUILD_OUTPUT = new Set(['bin', 'obj']);
 
 /** Whether `file` is a `.cs` file inside `projectDir`, outside `bin/` and `obj/`, that applies test attributes or has a class that inherits tests. */
-export async function isTestSourceFile(projectDir: string, file: string, fs: FsReader): Promise<boolean> {
+export async function isTestSourceFile(projectDir: string, file: string, fs: FsReader, framework?: DotnetTestFramework): Promise<boolean> {
   if (!file.toLowerCase().endsWith('.cs')) return false;
   const rel = relativeWithin(projectDir, file);
   if (!rel) return false;
   if (rel.split(/[\\/]/).slice(0, -1).some(s => BUILD_OUTPUT.has(s.toLowerCase()))) return false;
   const text = await fs.readText(file);
   if (text === undefined) return false;
-  const reader = new CSharpReader(text);
+  const reader = new CSharpReader(text, framework);
   return reader.hasTestAttribute || reader.testTypes().length > 0;
 }
 
 /** The test classes of the `.cs` files and of the `.cs` files under the folders of a partial target, each once. */
-export async function testTypesOf(paths: readonly string[], exclude: readonly string[], fs: FsReader): Promise<TestType[]> {
+export async function testTypesOf(
+  paths: readonly string[], exclude: readonly string[], fs: FsReader, framework?: DotnetTestFramework,
+): Promise<TestType[]> {
   const files: string[] = [];
   for (const p of paths) {
     if (p.toLowerCase().endsWith('.cs')) files.push(p);
@@ -672,7 +699,7 @@ export async function testTypesOf(paths: readonly string[], exclude: readonly st
   for (const file of new Set(files)) {
     const text = await fs.readText(file);
     if (text === undefined) continue;
-    for (const type of testTypesIn(text)) addTestType(types, type);
+    for (const type of testTypesIn(text, framework)) addTestType(types, type);
   }
   return [...types.values()];
 }

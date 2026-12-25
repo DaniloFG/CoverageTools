@@ -8,7 +8,8 @@ namespace CoverageTools.Core.Tests.Runner;
 
 /// <summary>
 /// With an adapter, processes, reports and coverage made up here; only the folders are real. A report has a line for each source file: its name
-/// and how often each of its lines ran. One that begins with an exclamation mark cannot be read.
+/// and how often each of its lines ran. One that begins with an exclamation mark cannot be read, and one that is a question mark and a number is
+/// about so many files, none of which was found.
 /// </summary>
 public sealed class ProjectRunnerTests : IDisposable
 {
@@ -33,7 +34,7 @@ public sealed class ProjectRunnerTests : IDisposable
         _plan = (context, _) => Task.FromResult(PlanOf(context.TempDirectory, Writes(context, "lcov.info", "a.js 1 0")));
         _services = new ProjectRunnerServices
         {
-            Adapters = new Dictionary<AdapterId, IAdapter> { [AdapterId.NodeGeneric] = new Adapter(this) },
+            Adapters = new[] { AdapterId.NodeGeneric, AdapterId.DotnetMtp }.ToDictionary(id => id, IAdapter (_) => new Adapter(this)),
             Processes = new Processes(this),
             Reports = new Reports(this),
             Coverage = new Coverage(this),
@@ -136,6 +137,47 @@ public sealed class ProjectRunnerTests : IDisposable
         Assert.Equal(new RunOutcome(RunStatus.BadReport, $"{Path.Combine(_temporaryFolders.Single(), "lcov.info")}: Truncated LCOV"), outcome);
         Assert.Equal(["suppress project:web", "plan", "step1", "release"], _events);
         AssertNothingIsLeft();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_report_about_files_that_are_not_there_changes_nothing_and_the_output_says_so(bool isFull)
+    {
+        PlanSteps(context => [Writes(context, "lcov.info", "?2")]);
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync(isFull ? RunTarget.Full : RunTarget.Partial(["/w"])));
+        Assert.Equal(["suppress project:web", "plan", "step1", "release"], _events);
+        Assert.Equal(
+            $"Kept the earlier coverage: none of the 2 file(s) in {Path.Combine(_temporaryFolders.Single(), "lcov.info")} could be found in the workspace "
+            + "(paths outside the workspace, or files that no longer exist).\n",
+            _output.Last());
+    }
+
+    [Fact]
+    public async Task Of_several_reports_all_are_named_when_none_of_their_files_is_there_and_nothing_is_said_when_one_is()
+    {
+        var second = "?2";
+        _plan = (context, _) => Task.FromResult(PlanOf(
+            context.TempDirectory, Writes(context, "1/lcov.info", "?2"), Writes(context, "2/lcov.info", second)) with { UnionReports = true });
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync());
+        Assert.Matches(
+            @"^Kept the earlier coverage: none of the 4 file\(s\) in .+lcov\.info, .+lcov\.info could be found in the workspace ", _output.Last());
+        Assert.DoesNotContain(_events, text => text.StartsWith("replace"));
+
+        _output.Clear();
+        second = "a.js 1";
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync());
+        Assert.DoesNotContain(_output, text => text.Contains("Kept"));
+        Assert.Contains("replace project:web: a.js 1", _events);
+    }
+
+    [Fact]
+    public async Task A_report_without_files_leaves_the_project_without_coverage()
+    {
+        PlanSteps(context => [Writes(context, "lcov.info", "?0")]);
+        Assert.Equal(new RunOutcome(RunStatus.Ok), await RunAsync());
+        Assert.Contains("replace project:web: ", _events);
+        Assert.DoesNotContain(_output, text => text.Contains("Kept"));
     }
 
     [Fact]
@@ -488,6 +530,37 @@ public sealed class ProjectRunnerTests : IDisposable
         Assert.Equal(["suppress project:web", "plan", "step1", "step2", "release"], _events);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_selection_in_which_the_testing_platform_finds_no_test_says_so_and_changes_nothing(bool isReported)
+    {
+        PlanSteps(context => [isReported ? Writes(context, "lcov.info", "a.js 0", code: 8) : Program(code: 8)]);
+        Assert.Equal(new RunOutcome(RunStatus.NoReport, Hint: "No test matched the selection."), await RunOnTestingPlatformAsync(RunTarget.Partial(["/w"])));
+        Assert.Equal(["suppress project:web", "plan", "step1", "release"], _events);
+    }
+
+    [Theory]
+    [InlineData(0, RunStatus.Ok, null)]
+    [InlineData(2, RunStatus.TestsFailed, "A step exited with code 2")]
+    public async Task A_run_without_a_test_among_those_of_a_split_selection_is_no_failure_and_lacks_no_report(int code, RunStatus status, string? message)
+    {
+        _plan = (context, _) => Task.FromResult(PlanOf(
+            context.TempDirectory, Program(code: 8), Writes(context, "lcov.info", "a.js 3", code), Program(code: 8)) with { UnionReports = true });
+        Assert.Equal(new RunOutcome(status, message), await RunOnTestingPlatformAsync(RunTarget.Partial(["/w"])));
+        Assert.Contains("union project:web: a.js 3", _events);
+        Assert.DoesNotContain(_output, text => text.Contains("Warning"));
+    }
+
+    [Fact]
+    public async Task Its_exit_code_is_a_failure_like_any_other_in_a_full_run_and_from_another_tool()
+    {
+        PlanSteps(context => [Writes(context, "lcov.info", "a.js 1", code: 8)]);
+        var failure = new RunOutcome(RunStatus.TestsFailed, "A step exited with code 8");
+        Assert.Equal(failure, await RunOnTestingPlatformAsync(RunTarget.Full));
+        Assert.Equal(failure, await RunAsync(RunTarget.Partial(["/w"])));
+    }
+
     [Fact]
     public async Task What_is_read_only_is_removed_too_and_what_a_link_leads_to_stays()
     {
@@ -520,8 +593,15 @@ public sealed class ProjectRunnerTests : IDisposable
         AssertNothingIsLeft();
     }
 
-    private Task<RunOutcome> RunAsync(RunTarget? target = null, Settings? settings = null) => new ProjectRunner(_services)
-        .RunAsync(new RunItem(_project, target ?? RunTarget.Full), new RunContext(settings ?? Settings.Default, [_folder.Path], _output.Enqueue), _stop.Token)
+    private Task<RunOutcome> RunAsync(RunTarget? target = null, Settings? settings = null) =>
+        RunAsync(_project, target ?? RunTarget.Full, settings ?? Settings.Default);
+
+    /// <summary>With a project whose tests run on Microsoft.Testing.Platform.</summary>
+    private Task<RunOutcome> RunOnTestingPlatformAsync(RunTarget target) =>
+        RunAsync(_project with { Adapter = AdapterId.DotnetMtp }, target, Settings.Default);
+
+    private Task<RunOutcome> RunAsync(Project project, RunTarget target, Settings settings) => new ProjectRunner(_services)
+        .RunAsync(new RunItem(project, target), new RunContext(settings, [_folder.Path], _output.Enqueue), _stop.Token)
         .Soon();
 
     private static RunPlan PlanOf(string search, params CommandSpec[] steps) => new() { Steps = steps, ReportSearchDirectory = search, Hint = Hint };
@@ -607,6 +687,7 @@ public sealed class ProjectRunnerTests : IDisposable
             before?.Invoke();
             var text = File.ReadAllText(reportPath);
             if (text.StartsWith('!')) throw new ReportParseException(text[1..]);
+            if (text.StartsWith('?')) return new ParsedReport([], "", int.Parse(text[1..]));
             return new ParsedReport(text.Split('\n').Select(FileOf).ToArray(), "", 0);
         }
 

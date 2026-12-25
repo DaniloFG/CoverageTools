@@ -269,10 +269,14 @@ export function loadCases(): LoadCase[] {
   ];
 }
 
-export interface ResolveCase { name: string; rules: 'posix' | 'windows'; raw: string; sources: readonly string[]; reportDir: string; roots: readonly string[]; exists: readonly string[] }
+export interface ResolveCase {
+  name: string; rules: 'posix' | 'windows'; raw: string; sources: readonly string[]; reportDir: string; roots: readonly string[]; exists: readonly string[];
+  /** Where each of `roots` really is, when a case tells. */
+  realRoots?: readonly string[];
+}
 
 export function resolveCases(): ResolveCase[] {
-  type Where = Pick<ResolveCase, 'reportDir' | 'roots' | 'exists'>;
+  type Where = Pick<ResolveCase, 'reportDir' | 'roots' | 'exists' | 'realRoots'>;
   const posix = (name: string, raw: string, sources: readonly string[], where: Where): ResolveCase => ({ name, rules: 'posix', raw, sources, ...where });
   const windows = (name: string, raw: string, sources: readonly string[], where: Where): ResolveCase => ({ name: `Windows: ${name}`, rules: 'windows', raw, sources, ...where });
   const plain: Where = { reportDir: '/w/TestResults/x', roots: ['/w'], exists: ['/w/src/a.cs', '/w/TestResults/x/a.cs', '/w/meu c\u00f3digo/a.cs'] };
@@ -282,6 +286,8 @@ export function resolveCases(): ResolveCase[] {
   const deep: Where = { reportDir: '/1/2/3/4/5/6/7/8/9/10', roots: ['/a'], exists: ['/1/x.js', '/1/2/y.js', '/z.js'] };
   const drives: Where = { reportDir: 'd:\\b\\coverage', roots: ['C:\\a', 'D:\\b'], exists: ['C:\\a\\src\\calc.js', 'D:\\b\\src\\calc.js', 'D:\\b\\pkg\\src\\calc.js'] };
   const drive: Where = { reportDir: 'C:\\w\\TestResults', roots: ['C:\\w'], exists: ['C:\\w\\src\\a.cs', 'C:\\w\\lib\\b.cs'] };
+  const linked: Where = { reportDir: '/tmp/run-1', roots: ['/home/w'], realRoots: ['/data/w'], exists: ['/home/w/src/a.js', '/data/w/src/a.js', '/data/w2/src/a.js'] };
+  const mapped: Where = { reportDir: 'C:\\tmp\\run-1', roots: ['Z:\\repo'], realRoots: ['\\\\server\\share\\repo'], exists: ['Z:\\repo\\pkg\\a.py', '\\\\server\\share\\repo\\pkg\\a.py', '\\\\server\\share\\repo2\\a.py'] };
   return [
     posix('an absolute path', '/w/src/a.cs', [], plain),
     posix('an absolute path that is not clean', '/w/src/../src//./a.cs', [], plain),
@@ -337,5 +343,27 @@ export function resolveCases(): ResolveCase[] {
     windows('nowhere, absolute', 'd:/x/../missing.cs', [], drive),
     windows('an absolute path without a drive is on the drive of the report', '/src/a.cs', ['C:\\w'], { reportDir: 'D:\\w\\TestResults', roots: ['D:\\w'], exists: ['C:\\src\\a.cs', 'D:\\src\\a.cs', 'D:\\w\\src\\a.cs'] }),
     windows('a share', '\\\\server\\share\\src\\a.cs', [], { ...drive, exists: ['\\\\server\\share\\src\\a.cs'] }),
+    posix('where a root that was opened through a link really is', '/data/w/src/a.js', [], linked),
+    posix('where a root really is, by a source', 'a.js', ['/data/w/src'], linked),
+    posix('where a root really is, the file is nowhere', '/data/w/src/gone.js', [], linked),
+    posix('where a root really is, by a source, the file is nowhere', 'gone.js', ['/data/w/src'], linked),
+    posix('next to where a root really is', '/data/w2/src/a.js', [], linked),
+    posix('a root as it was opened comes before where another one really is', '/data/w/src/a.js', [], { ...linked, roots: ['/home/w', '/data/w'], realRoots: ['/data/w', '/data/w'] }),
+    posix('two roots that really are in one place', '/data/w/src/a.js', [], { ...linked, roots: ['/x', '/home/w', '/y'], realRoots: ['/x', '/data/w', '/data/w'] }),
+    windows('the share of a mapped drive', '//SERVER/share/repo/pkg/a.py', [], mapped),
+    windows('the share of a mapped drive, by a source', 'a.py', ['\\\\server\\share\\repo\\pkg'], mapped),
+    windows('the share of a mapped drive, the file is nowhere', '\\\\server\\share\\repo\\gone.py', [], mapped),
+    windows('the share of a mapped drive that was opened whole', '\\\\server\\share\\repo\\pkg\\a.py', [], { ...mapped, roots: ['z:\\'], realRoots: ['\\\\server\\share\\'] }),
+    windows('next to the folder on the share of a mapped drive', '\\\\server\\share\\repo2\\a.py', [], mapped),
+    windows('a path on the mapped drive', 'z:\\repo\\pkg\\a.py', [], mapped),
+    windows('the long form of a path on a drive', '\\\\?\\c:\\w\\src\\..\\src\\a.cs', [], drive),
+    windows('the long form of a path on a drive, by a source', 'a.cs', ['\\\\?\\C:\\w\\src'], drive),
+    windows('the long form of a path on a share', '\\\\?\\UNC\\server\\share\\src\\a.cs', [], { ...drive, exists: ['\\\\server\\share\\src\\a.cs'] }),
+    windows('the long form of the share of a mapped drive', '\\\\?\\unc\\server\\share\\repo\\pkg\\a.py', [], mapped),
+    windows('the long form of a path, the file is nowhere', '\\\\?\\c:\\w\\gone.cs', [], drive),
+    windows('a root in the long form: a relative path', 'src/a.cs', [], { reportDir: '\\\\?\\C:\\w\\TestResults', roots: ['\\\\?\\C:\\w'], realRoots: ['C:\\w'], exists: ['\\\\?\\C:\\w\\src\\a.cs'] }),
+    windows('a root in the long form: an absolute path', 'C:\\w\\src\\a.cs', [], { reportDir: '\\\\?\\C:\\w\\TestResults', roots: ['\\\\?\\C:\\w'], realRoots: ['C:\\w'], exists: ['\\\\?\\C:\\w\\src\\a.cs'] }),
+    windows('a device, which has no short form', '\\\\.\\C:\\w\\src\\a.cs', [], drive),
+    windows('a volume, which has no short form', '\\\\?\\Volume{1}\\w\\src\\a.cs', [], drive),
   ];
 }

@@ -7,7 +7,7 @@ import { dotnetMtpAdapter } from '../../../src/adapters/dotnetMtp';
 import { dotnetVstestAdapter } from '../../../src/adapters/dotnetVstest';
 import type { FsReader } from '../../../src/adapters/types';
 import { DEFAULT_SETTINGS } from '../../../src/settings';
-import { READING } from '../golden/dotnetCases';
+import { NAMED_IN_BRACKETS, READING } from '../golden/dotnetCases';
 import { memoryFs } from './memoryFs';
 
 const root = path.resolve('/repo');
@@ -417,8 +417,12 @@ test('a test attribute after a comma counts only inside an attribute section', (
   expect(testClassesIn('namespace N; public class Helper { void T() { M(a, Test); } }')).toEqual([]);
 });
 
-test.each(READING.map(c => [c.name, c] as const))('testClassesIn: %s', (_name, { source, classes }) => {
-  expect(testClassesIn(source)).toEqual(classes);
+test.each(NAMED_IN_BRACKETS)('hasTestAttributes sees no attribute in %s', source => {
+  expect(hasTestAttributes(source)).toBe(false);
+});
+
+test.each(READING.map(c => [c.name, c] as const))('testClassesIn: %s', (_name, { framework, source, classes }) => {
+  expect(testClassesIn(source, framework)).toEqual(classes);
 });
 
 test('a name is that of a generic class when one of the test classes that have it is generic', async () => {

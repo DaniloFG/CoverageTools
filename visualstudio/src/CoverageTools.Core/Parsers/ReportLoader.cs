@@ -10,6 +10,15 @@ public sealed class ReportLoader : IReportLoader
 {
     private const int BufferSize = 64 * 1024;
 
+    private readonly Func<string, string> _realPathOf;
+
+    public ReportLoader() : this(RealPath.Of)
+    {
+    }
+
+    /// <param name="realPathOf">Where a folder really is.</param>
+    internal ReportLoader(Func<string, string> realPathOf) => _realPathOf = realPathOf;
+
     /// <inheritdoc />
     public ParsedReport Load(string reportPath, IReadOnlyList<string> roots, CancellationToken cancellationToken = default)
     {
@@ -20,7 +29,11 @@ public sealed class ReportLoader : IReportLoader
 
         var rules = PathRules.Current;
         var directory = rules.DirName(reportPath);
-        var context = new ParseContext(directory, roots, path => IsWithinReach(path, directory, roots, rules) && File.Exists(path), rules);
+        var realRoots = new Lazy<IReadOnlyList<string>>(() => roots.Select(_realPathOf).ToList());
+        var context = new ParseContext(directory, roots, path => IsWithinReach(path, directory, roots, rules, realRoots) && File.Exists(path), rules)
+        {
+            RealRoots = realRoots,
+        };
 
         using var reader = new StreamReader(Open(reportPath), Encoding.UTF8, detectEncodingFromByteOrderMarks: true, BufferSize);
         var text = new ReportText(reader, cancellationToken);
@@ -38,9 +51,11 @@ public sealed class ReportLoader : IReportLoader
     /// server: only one where the report itself or a root is will do. The same goes for a device.
     /// </summary>
     /// <param name="path">Absolute and normalized.</param>
-    internal static bool IsWithinReach(string path, string directory, IReadOnlyList<string> roots, PathRules rules)
+    /// <param name="realRoots">Where the roots really are: asked for only when no root was opened on that server.</param>
+    internal static bool IsWithinReach(
+        string path, string directory, IReadOnlyList<string> roots, PathRules rules, Lazy<IReadOnlyList<string>>? realRoots = null)
     {
-        return ServerOf(path) is not { } server || IsAt(directory) || roots.Any(IsAt);
+        return ServerOf(path) is not { } server || IsAt(directory) || roots.Any(IsAt) || (realRoots?.Value.Any(IsAt) ?? false);
 
         bool IsAt(string place) => string.Equals(ServerOf(rules.Canonical(place)), server, StringComparison.OrdinalIgnoreCase);
     }
@@ -48,9 +63,10 @@ public sealed class ReportLoader : IReportLoader
     /// <summary>The server of <c>\\server\share\…</c>; null for a path on a drive.</summary>
     private static string? ServerOf(string path)
     {
+        path = ReportPaths.ShortForm(path);
         if (!path.StartsWith(@"\\", StringComparison.Ordinal)) return null;
         var parts = path.Split('\\');
-        // The server comes later in the long form, "\\?\UNC\server\share", which also has the drives and the devices: "\\?\C:\w", "\\.\pipe\name".
+        // What is left of "\\?\" and "\\.\" are the devices, "\\.\pipe\name", and one of them has the servers: "\\.\UNC\server\share".
         return parts[2] is "?" or "." ? string.Join(@"\", parts.Skip(2).Take(3)) : parts[2];
     }
 
