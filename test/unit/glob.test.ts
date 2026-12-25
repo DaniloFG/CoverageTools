@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { processorSeconds } from './adapters/processorTime';
-import { compileGlob, expandBraces, globCacheSize, GlobSet, matchesAny, oneGlob } from '../../src/glob';
+import { compileGlob, compileGlobs, expandBraces, globCacheSize, GlobSet, matchesAny, oneGlob } from '../../src/glob';
 
 const m = (glob: string, path: string): boolean => compileGlob(glob).test(path);
 
@@ -93,6 +93,43 @@ test.each([
   expect(await processorSeconds(() => oneGlob([glob]))).toBeLessThan(5);
 }, 60_000);
 
+/** Numbers below `max` that are the same in each run. */
+function numbers(): (max: number) => number {
+  let state = 1;
+  return max => (state = (state * 48_271) % 2_147_483_647) % max;
+}
+
+test('hundreds of globs match what one of them does, and cost each path next to nothing', async () => {
+  const number = numbers();
+  const name = (): string => Array.from({ length: 4 + number(9) }, () => String.fromCharCode(97 + number(26))).join('');
+  const names = Array.from({ length: 3_000 }, name);
+  const some = (): string => names[number(names.length)];
+  const globs = Array.from({ length: 400 }, (_, i) => [`**/${some()}/**`, `packages/${some()}/${name()}/**`, `**/*.${name()}.ts`][i % 3]);
+  const paths = Array.from({ length: 3_000 }, (_, i) => {
+    const folders = Array.from({ length: 2 + number(6) }, some).join('/');
+    // One in ten is made of a glob.
+    return i % 10 > 0 ? `packages/${folders}/${name()}-${i}.test.ts` : globs[number(globs.length)].replace('**/', `${folders}/`).replace('*', name()).replace('/**', `/${i}`);
+  });
+  const set = new GlobSet(globs);
+  let matched: boolean[] = [];
+  expect(await processorSeconds(() => (matched = paths.map(p => set.test(p))))).toBeLessThan(2);
+  const alone = globs.map(compileGlob);
+  expect(matched).toEqual(paths.map(p => alone.some(g => g.test(p))));
+  expect(matched.filter(Boolean).length).toBeGreaterThanOrEqual(300);
+}, 60_000);
+
+test.each<[string, readonly string[]]>([
+  ['{,,,}', [`*{${','.repeat(9_970)}}a${'?'.repeat(18)}`]],
+  ['{,a}{,a}', [`*${'{,a}'.repeat(2_490)}a${'?'.repeat(18)}`]],
+  ['*a???', Array.from({ length: 48 }, (_, i) => `*a${'?'.repeat(200)}${i}`)],
+  ['*a*b*a*b', Array.from({ length: 48 }, (_, i) => `${'*a*b'.repeat(50)}${i}`)],
+])('10,000 characters of globs made to hurt, as in %s, cost a path some milliseconds', async (_, globs) => {
+  const number = numbers();
+  const paths = Array.from({ length: 50 }, () => Array.from({ length: 200 }, () => 'ab'[number(2)]).join(''));
+  const set = new GlobSet(globs);
+  expect(await processorSeconds(() => paths.forEach(p => set.test(p)))).toBeLessThan(5);
+}, 60_000);
+
 test('what is kept of a glob is limited, and it is right beyond the limit', () => {
   const glob = compileGlob(`*a${'?'.repeat(19)}`);
   // As many positions as there are ways to have an "a" in the last twenty characters.
@@ -144,6 +181,9 @@ test('oneGlob leaves out what stands for more globs than anybody lists: they dou
 test('a glob is compiled once: later calls get the same one', () => {
   expect(compileGlob('**/node_modules/**')).toBe(compileGlob('**/node_modules/**'));
   expect(compileGlob('**/a\\b')).toBe(compileGlob('**/a/b'));
+  expect(compileGlobs(['**/a\\b', 'c'])).toBe(compileGlobs(['**/a/b', 'c']));
+  expect(compileGlobs(['a', 'b']).test('a')).toBe(true);
+  expect(compileGlobs(['a,b']).test('a')).toBe(false);
 });
 
 test('a set of globs matches what one of them does', () => {
@@ -157,8 +197,11 @@ test('a set of globs matches what one of them does', () => {
   expect(['', 'a'].map(p => new GlobSet([]).test(p))).toEqual([false, false]);
 });
 
-test('matchesAny compiles each glob once, however many paths it is asked about', () => {
+test('matchesAny compiles a list of globs once, however many globs and paths there are', async () => {
   const before = globCacheSize();
-  for (let i = 0; i < 100; i++) matchesAny(`src/f${i}.ts`, ['**/memo-probe-a/**', '**/memo-probe-b/**']);
-  expect(globCacheSize() - before).toBe(2);
-});
+  const globs = Array.from({ length: 1_000 }, (_, i) => `**/memo-probe-${i}/**`);
+  expect(await processorSeconds(() => {
+    for (let i = 0; i < 1_000; i++) expect(matchesAny(`memo-probe-${i * 2}/f.ts`, globs)).toBe(i < 500);
+  })).toBeLessThan(5);
+  expect(globCacheSize() - before).toBe(1);
+}, 60_000);

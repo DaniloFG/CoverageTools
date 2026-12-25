@@ -1,7 +1,7 @@
 import nodePath from 'node:path';
 import * as vscode from 'vscode';
 import type { FsReader } from '../adapters/types';
-import { compileGlob, oneGlob } from '../glob';
+import { compileGlobs, oneGlob } from '../glob';
 import { relativeWithin } from '../paths';
 import { statKind } from './fileEvents';
 
@@ -49,7 +49,7 @@ export function vscodeFsReader(): VSCodeFsReader {
       } catch {
         return [];
       }
-      const excluded = exclude.map(compileGlob);
+      const excluded = compileGlobs(exclude);
       const out: string[] = [];
       for (const uri of uris) {
         if (uri.scheme !== 'file') continue;
@@ -58,7 +58,7 @@ export function vscodeFsReader(): VSCodeFsReader {
         // Excludes are relative to `dir`, as for every FsReader; VS Code may match them from the workspace folder.
         if (!rel) continue;
         const posix = rel.split(nodePath.sep).join('/');
-        if (excluded.some(g => g.test(posix))) continue;
+        if (excluded.test(posix)) continue;
         out.push(p);
       }
       return out.sort();

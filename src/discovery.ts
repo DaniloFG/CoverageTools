@@ -2,7 +2,7 @@ import path from 'node:path';
 import { customProject } from './adapters/custom';
 import { projectsInSolution } from './adapters/dotnetShared';
 import type { Adapter, Ecosystem, FsReader, Project, RunTarget } from './adapters/types';
-import { matchesAny } from './glob';
+import { compileGlobs, matchesAny } from './glob';
 import { relativeWithin } from './paths';
 import type { Settings } from './settings';
 
@@ -157,9 +157,11 @@ function passReader(fs: FsReader): FsReader & { scans: Array<{ folder: string; f
         ? scans.filter(s => atOrUnder(dir, s.folder)).sort((a, b) => b.folder.length - a.folder.length)[0]
         : undefined;
       if (scan === undefined) return fs.find(dir, include, exclude);
+      const wanted = compileGlobs(include);
+      const unwanted = compileGlobs(exclude);
       return (scan.files.get(cmp(dir)) ?? []).filter(f => {
         const rel = posixRel(dir, f);
-        return matchesAny(rel, include) && !matchesAny(rel, exclude);
+        return wanted.test(rel) && !unwanted.test(rel);
       });
     },
   };
@@ -251,7 +253,8 @@ async function findInFolder(
 ): Promise<string[]> {
   const prune = exclude.filter(g => g.startsWith('**/'));
   const found = await fs.find(dir, include, prune);
-  return found.filter(f => !matchesAny(posixRel(folder, f), exclude));
+  const unwanted = compileGlobs(exclude);
+  return found.filter(f => !unwanted.test(posixRel(folder, f)));
 }
 
 function excludesFor(project: Project, settings: Settings): string[] {
