@@ -17,6 +17,7 @@ internal sealed class RunPreparation : IOpenDocuments, IBuildStatus
     /// <summary>Visual Studio itself only holds it weakly.</summary>
     private readonly UIContext _build;
     private volatile bool _isBuilding;
+    private volatile int _builds;
 
     /// <summary>On the UI thread.</summary>
     public RunPreparation(IAsyncServiceProvider services, JoinableTaskFactory mainThread)
@@ -27,12 +28,15 @@ internal sealed class RunPreparation : IOpenDocuments, IBuildStatus
         _build.UIContextChanged += (_, change) =>
         {
             _isBuilding = change.Activated;
+            if (change.Activated) _builds++;
             Changed?.Invoke(this, EventArgs.Empty);
         };
         _isBuilding = _build.IsActive;
     }
 
     public bool IsBuilding => _isBuilding;
+
+    public int Builds => _builds;
 
     public event EventHandler? Changed;
 
@@ -44,18 +48,20 @@ internal sealed class RunPreparation : IOpenDocuments, IBuildStatus
         const uint Silently = (uint)__VSRDTSAVEOPTIONS.RDTSAVEOPT_SaveIfDirty | (uint)__VSRDTSAVEOPTIONS2.RDTSAVEOPT_SkipNewUnsaved
             | (uint)__VSRDTSAVEOPTIONS3.RDTSAVEOPT_SilentSave;
         var result = documents.SaveDocuments(Silently, null, VSConstants.VSITEMID_NIL, 0);
-        var unsaved = Unsaved(documents);
+        var left = Unsaved(documents);
         // The names say more than the number does.
-        if (unsaved.Count == 0) ErrorHandler.ThrowOnFailure(result);
-        return unsaved;
+        if (left.Count == 0) ErrorHandler.ThrowOnFailure(result);
+        // It is not documented that a save of all of them takes each one, nor that it goes on after one that fails.
+        foreach (var (document, _) in left) documents.SaveDocuments(Silently, null, 0, document);
+        return Unsaved(documents).ConvertAll(document => document.Path);
     }
 
-    /// <summary>The files with changes that are only in memory.</summary>
-    private static List<string> Unsaved(IVsRunningDocumentTable documents)
+    /// <summary>The files with changes that are only in memory, and what the table knows each by.</summary>
+    private static List<(uint Document, string Path)> Unsaved(IVsRunningDocumentTable documents)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         const uint NotToSave = (uint)(_VSRDTFLAGS.RDT_CantSave | _VSRDTFLAGS.RDT_DontSave);
-        var unsaved = new List<string>();
+        var unsaved = new List<(uint, string)>();
         var details = (IVsRunningDocumentTable4)documents;
         ErrorHandler.ThrowOnFailure(documents.GetRunningDocumentsEnum(out var enumerator));
         var next = new uint[1];
@@ -64,7 +70,7 @@ internal sealed class RunPreparation : IOpenDocuments, IBuildStatus
             if (!details.IsDocumentDirty(next[0]) || (details.GetDocumentFlags(next[0]) & NotToSave) != 0) continue;
             var path = details.GetDocumentMoniker(next[0]);
             // One that was never saved has a name and no path, and is in no project.
-            if (PathRules.Current.IsAbsolute(path)) unsaved.Add(path);
+            if (PathRules.Current.IsAbsolute(path)) unsaved.Add((next[0], path));
         }
         return unsaved;
     }

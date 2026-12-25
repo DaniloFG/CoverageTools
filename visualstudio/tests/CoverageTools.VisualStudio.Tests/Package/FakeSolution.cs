@@ -66,11 +66,12 @@ internal sealed class FakeSolution : SolutionStub
         return VSConstants.S_OK;
     }
 
+    /// <summary>Only a solution has projects: without one, asking for them fails.</summary>
     public override int GetProjectEnum(uint grfEnumFlags, ref Guid rguidEnumOnlyThisType, out IEnumHierarchies ppenum)
     {
         NoteThread();
         ppenum = new FakeProjectEnumerator(grfEnumFlags == (uint)__VSENUMPROJFLAGS.EPF_LOADEDINSOLUTION ? Loaded : NotLoaded);
-        return VSConstants.S_OK;
+        return IsOpen && !IsFolder ? VSConstants.S_OK : VSConstants.VS_E_SOLUTIONNOTOPEN;
     }
 
     public override int GetUniqueNameOfProject(IVsHierarchy pHierarchy, out string? pbstrUniqueName)

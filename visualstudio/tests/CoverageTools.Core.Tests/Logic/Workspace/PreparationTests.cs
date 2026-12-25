@@ -58,6 +58,14 @@ public class PreparationTests
     }
 
     [Fact]
+    public void Counts_the_builds_of_Visual_Studio()
+    {
+        _build.Builds = 3;
+
+        Assert.Equal(3, _preparation.Builds);
+    }
+
+    [Fact]
     public async Task Can_be_cancelled_while_it_waits()
     {
         using var cancelled = new CancellationTokenSource();
@@ -124,6 +132,8 @@ public class PreparationTests
         private EventHandler? _changed;
 
         public bool IsBuilding { get; set; }
+
+        public int Builds { get; set; }
 
         public Action OnListening { get; set; } = () => { };
 

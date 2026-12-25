@@ -11,7 +11,10 @@ namespace CoverageTools.VisualStudio.Services;
 /// <summary>Where the user is taken: the coverage window, the output pane and the files. Any thread.</summary>
 internal sealed class PackageWindows(AsyncPackage package, JoinableTaskFactory mainThread, OutputPane output)
 {
-    /// <summary>Cancelled when Visual Studio closes.</summary>
+    /// <summary>
+    /// Cancelled when Visual Studio closes. The window is made with no other: the package keeps what comes of the first request for it, a cancellation
+    /// included, and gives that to all the later ones.
+    /// </summary>
     public CancellationToken Closing { get; } = package.DisposalToken;
 
     /// <summary>Opens the coverage window and gives it the focus.</summary>
@@ -22,10 +25,10 @@ internal sealed class PackageWindows(AsyncPackage package, JoinableTaskFactory m
     }
 
     /// <summary>Brings the coverage window in sight, and leaves the focus where it is.</summary>
-    public async Task RevealCoverageAsync(CancellationToken cancellationToken)
+    public async Task RevealCoverageAsync()
     {
-        var window = await package.FindToolWindowAsync(typeof(CoverageToolWindow), 0, create: true, cancellationToken);
-        await mainThread.SwitchToMainThreadAsync(cancellationToken);
+        var window = await package.FindToolWindowAsync(typeof(CoverageToolWindow), 0, create: true, Closing);
+        await mainThread.SwitchToMainThreadAsync(Closing);
         if (window?.Frame is not IVsWindowFrame frame) throw new InvalidOperationException("Visual Studio did not make the window.");
         ErrorHandler.ThrowOnFailure(frame.ShowNoActivate());
     }
