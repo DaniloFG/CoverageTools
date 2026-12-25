@@ -28,9 +28,11 @@ The tests use the mouse and the keyboard, so the machine is theirs while they ru
 
 ## When one fails
 
-Look for `FAILED` and its name in the log. After it come the windows that were open, the text of the dialogs, the end of each output pane, the parts of the extension that the editor could not compose, and the errors of the activity log. The photographs are `failed-<test>.png`, of Visual Studio, and `failed-<test>-screen.png`.
+Look for `FAILED` and its name in the log. After it come the windows that were open, the text of the dialogs, the end of each output pane, the parts of the extension that the editor could not compose, and the errors of the activity log. If Visual Studio is gone, its exit code and what Windows wrote about the crash are there too. The photographs are `failed-<test>.png`, of Visual Studio, and `failed-<test>-screen.png`.
 
-In CI they are in the artifact of the version (`results-2022`, `results-2026`) and also in the log of the job, in base64:
+A Visual Studio that ends on its own fails the test that was using it, or the next one if none was, and is opened again for the others. There is one exception, once in a run: when it ends while it opens, before it begins to load the extension, no test fails. The log says so in capitals, with the cause, and the page of the run has a warning.
+
+In CI they are in the artifact of the version (`results-2022`, `results-2026`), with a `devenv.exe.<process>.dmp` if Visual Studio crashed, and also in the log of the job, in base64:
 
 ```sh
 gh api repos/DaniloFG/CoverageTools/actions/jobs/<job>/logs > job.log
@@ -55,7 +57,7 @@ public sealed class WindowTests(ExtensionFixture fixture) : ExtensionTest(fixtur
 ```
 
 - **`App.Check` around the body of every test.** It writes the report when the test fails, and closes the dialog or the menu that was left open, so that the tests after it do not fail for the same reason.
-- **All of them share one Visual Studio**, which takes minutes to prepare, and run in no particular order: each opens what it needs and counts on nothing being closed. The solution is a copy, and tests may write to it.
+- **All of them share one Visual Studio**, which takes minutes to prepare, and run in no particular order: each opens what it needs and counts on nothing being closed. The solution is a copy, and tests may write to it. The classes, though, run by the name of their files: the first is one that needs a Visual Studio in which nothing has opened the window yet, and the last is the one that closes it.
 - **Nothing is ready when a call returns.** `FindElement`, `WaitForOutput` and `SelectInSolutionExplorer` wait on their own, and say what there was instead when the time runs out. For anything else there are `Eventually` and `Wait.Until`. Never a fixed pause.
 - **Values come out of `App.Dte(dte => …)`, never objects of Visual Studio.** It refuses calls while it is busy, and only the thread of `Dte` repeats them.
 - **Not the middle of an element.** An item of a tree is as wide as the tree and as tall as all that is below it: the harness aims at its text.
