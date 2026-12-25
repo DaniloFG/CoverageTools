@@ -64,6 +64,8 @@ public sealed class DiskReader : IFileReader
             {
                 foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos())
                 {
+                    // For each one: a folder may have any number of them, and the globs may take their time.
+                    cancellationToken.ThrowIfCancellationRequested();
                     var path = relative + entry.Name;
                     if (entry is DirectoryInfo)
                     {
