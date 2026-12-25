@@ -23,13 +23,13 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### In progress
 
-- Coverage Tools for Visual Studio 2022 and 2026, as an extension of its own.
+- Nothing yet.
 
 ### Done
 
 - Nothing yet.
 
-## [0.1.3] - 2026-12-24
+## [0.1.3] - 2026-12-25
 
 ### Fixed
 
