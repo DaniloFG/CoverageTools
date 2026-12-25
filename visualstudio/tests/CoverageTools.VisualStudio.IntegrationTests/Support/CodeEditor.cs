@@ -36,6 +36,10 @@ public sealed class CodeEditor(VisualStudioApp app)
         return (document.FullName, caret.Line, caret.LineCharOffset);
     });
 
+    /// <summary>The files with changes that are only in memory.</summary>
+    public IReadOnlyList<string> Unsaved => app.Dte(dte =>
+        dte.Documents.Cast<EnvDTE.Document>().Where(document => !document.Saved).Select(document => document.FullName).ToArray());
+
     private AutomationElement Margin => app.FindElement(AutomationIds.Margin);
 
     // The Output window is an editor too: this one is beside the stripe.
@@ -103,14 +107,17 @@ public sealed class CodeEditor(VisualStudioApp app)
         return app.FindElement("the tip of the stripe", new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ToolTip)).Text();
     }
 
-    /// <summary>Writes a line before the first one, without saving.</summary>
-    public void InsertLineAtTheTop(string text) => app.Dte(dte =>
-        ((EnvDTE.TextDocument)dte.ActiveDocument.Object("TextDocument")).StartPoint.CreateEditPoint().Insert(text + "\n"));
+    /// <summary>Writes something at the very beginning, without saving.</summary>
+    public void InsertAtTheTop(string text) => app.Dte(dte =>
+        ((EnvDTE.TextDocument)dte.ActiveDocument.Object("TextDocument")).StartPoint.CreateEditPoint().Insert(text));
 
     public void Undo() => app.Dte(dte => dte.ActiveDocument.Undo());
 
     /// <summary>Closes the document without saving it.</summary>
     public void Close() => app.Dte(dte => dte.ActiveDocument.Close(EnvDTE.vsSaveChanges.vsSaveChangesNo));
+
+    /// <summary>Closes all that is open without saving it.</summary>
+    public void CloseAll() => app.Dte(dte => dte.Documents.CloseAll(EnvDTE.vsSaveChanges.vsSaveChangesNo));
 
     private IReadOnlyList<(int Line, Mark Mark)> Read(Func<Rectangle, int> column, IReadOnlyDictionary<Mark, Color> colors, int tolerance)
     {

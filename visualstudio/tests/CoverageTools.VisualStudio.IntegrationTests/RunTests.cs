@@ -65,4 +65,37 @@ public sealed class RunTests(ExtensionFixture fixture) : ExtensionTest(fixture)
         Window.Dismiss();
         Eventually.True("the notice to go away", () => Window.Notice is null);
     });
+
+    [Fact]
+    public void What_was_written_and_not_saved_is_saved_before_a_run() => App.Check(() =>
+    {
+        // In a file of a project, and in one that only the solution has, whose tests run. The line that is there already gets longer: no other moves.
+        (string Path, string Text)[] edits =
+        [
+            (Shop.PathOf($"tests/{Shop.Orders}/CartTests.cs"), "/* Written by hand. */ "),
+            (Shop.PathOf("web/test/cart.test.js"), "console.log('Written by hand.'); "),
+        ];
+        var before = edits.Select(edit => File.ReadAllBytes(edit.Path)).ToArray();
+        try
+        {
+            foreach (var (path, text) in edits)
+            {
+                App.OpenDocument(path);
+                Editor.InsertAtTheTop(text);
+            }
+
+            Assert.Equal(edits.Select(edit => edit.Path), Editor.Unsaved.OrderBy(path => path, StringComparer.Ordinal));
+
+            var output = Runs.Run(() => Pick(Shop.Web), Shop.Web);
+
+            Assert.Matches(@"(?m)^Written by hand\.\r?$", output);
+            Assert.Equal([], Editor.Unsaved);
+            Assert.All(edits, edit => Assert.StartsWith(edit.Text, File.ReadAllText(edit.Path)));
+        }
+        finally
+        {
+            Editor.CloseAll();
+            for (var i = 0; i < edits.Length; i++) File.WriteAllBytes(edits[i].Path, before[i]);
+        }
+    });
 }
