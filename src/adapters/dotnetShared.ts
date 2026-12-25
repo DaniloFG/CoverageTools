@@ -385,13 +385,14 @@ class CSharpTokens {
 
 /** A test attribute of xUnit, NUnit, MSTest or TUnit, or one made after them, as `SkippableFact`: they are named alike. */
 const TEST_ATTRIBUTE = /(?:Fact|Theory|Test|TestCase|TestCaseSource|TestMethod)(?:Attribute)?$/;
+const INHERITS_TESTS = /^InheritsTests(?:Attribute)?$/;
 
 /** A type declared in a C# source, by all of its parts. */
 interface DeclaredType {
   abstract: boolean;
   /** Its own body has a test attribute. */
   tested: boolean;
-  /** It seems to inherit tests. */
+  /** It inherits tests, or seems to. */
   inherits: boolean;
 }
 
@@ -417,6 +418,8 @@ interface Head {
   base: string;
   abstract: boolean;
   static: boolean;
+  /** It has the attribute with which TUnit runs the tests of the base class too. */
+  inheritsTests: boolean;
 }
 
 /** Where the reading is. */
@@ -435,7 +438,8 @@ interface State {
 }
 
 const DECLARATIONS = new Set(['namespace', 'using', 'class', 'struct', 'interface', 'record']);
-const newHead = (): Head => ({ keyword: '', part: 'start', name: '', arity: 0, base: '', abstract: false, static: false });
+const newHead = (): Head =>
+  ({ keyword: '', part: 'start', name: '', arity: 0, base: '', abstract: false, static: false, inheritsTests: false });
 const copyOf = (state: State): State => ({ ...state, head: { ...state.head } });
 
 /** No real name is longer. Without a limit the names of nested types would add up to the square of the size of a file. */
@@ -471,7 +475,7 @@ class CSharpReader {
   /** A test attribute is applied, in a type or not. */
   hasTestAttribute = false;
 
-  constructor(source: string) {
+  constructor(source: string, private readonly framework?: DotnetTestFramework) {
     const tokens = new CSharpTokens(source);
     for (let token = tokens.next(); token !== undefined; token = tokens.next()) {
       if (this.maybeTest && this.state.attribute === undefined) this.placeTestAttribute(token);
@@ -510,7 +514,10 @@ class CSharpReader {
       return;
     }
     const ends = text === ']' && state.brackets === 0;
-    if (ends || text === ',') this.maybeTest ||= this.isTestAttribute(attribute);
+    if (ends || text === ',') {
+      this.maybeTest ||= this.isTestAttribute(attribute);
+      state.head.inheritsTests ||= INHERITS_TESTS.test(attribute);
+    }
     if (ends) state.attribute = undefined;
     else this.bracket(text);
   }
@@ -632,7 +639,7 @@ class CSharpReader {
     const name = joined(outer.name, outer.type === undefined ? '.' : '+', head.arity > 0 ? `${head.name}\`${head.arity}` : head.name);
     const type = this.types.get(name) ?? { abstract: false, tested: false, inherits: false };
     type.abstract ||= head.abstract;
-    type.inherits ||= seemsToInheritTests(head);
+    type.inherits ||= this.framework === 'tunit' ? head.inheritsTests : seemsToInheritTests(head);
     this.types.set(name, type);
     return { outer, name, type };
   }
@@ -649,14 +656,16 @@ export function hasTestAttributes(source: string): boolean {
  * parameters. A test class has a test attribute in its own body, or seems to inherit its tests from its
  * base class; an abstract one is left out, as its tests run with the classes that derive from it. When no
  * attribute could be placed in a class, every class of a file that has one is returned.
+ *
+ * With TUnit as the `framework`, a class inherits tests only when it has the attribute `[InheritsTests]`.
  */
-export function testTypesIn(source: string): TestType[] {
-  return new CSharpReader(source).testTypes();
+export function testTypesIn(source: string, framework?: DotnetTestFramework): TestType[] {
+  return new CSharpReader(source, framework).testTypes();
 }
 
 /** The qualified names of the test classes declared in a C# source; see `testTypesIn`. */
-export function testClassesIn(source: string): string[] {
-  return testTypesIn(source).map(t => t.name);
+export function testClassesIn(source: string, framework?: DotnetTestFramework): string[] {
+  return testTypesIn(source, framework).map(t => t.name);
 }
 
 /** The hint of a partial run whose files declare no test class, or only abstract ones. */
@@ -666,19 +675,21 @@ export const NO_TEST_CLASSES_HINT =
 const BUILD_OUTPUT = new Set(['bin', 'obj']);
 
 /** Whether `file` is a `.cs` file inside `projectDir`, outside `bin/` and `obj/`, that applies test attributes or has a class that inherits tests. */
-export async function isTestSourceFile(projectDir: string, file: string, fs: FsReader): Promise<boolean> {
+export async function isTestSourceFile(projectDir: string, file: string, fs: FsReader, framework?: DotnetTestFramework): Promise<boolean> {
   if (!file.toLowerCase().endsWith('.cs')) return false;
   const rel = relativeWithin(projectDir, file);
   if (!rel) return false;
   if (rel.split(/[\\/]/).slice(0, -1).some(s => BUILD_OUTPUT.has(s.toLowerCase()))) return false;
   const text = await fs.readText(file);
   if (text === undefined) return false;
-  const reader = new CSharpReader(text);
+  const reader = new CSharpReader(text, framework);
   return reader.hasTestAttribute || reader.testTypes().length > 0;
 }
 
 /** The test classes of the `.cs` files and of the `.cs` files under the folders of a partial target, each once. */
-export async function testTypesOf(paths: readonly string[], exclude: readonly string[], fs: FsReader): Promise<TestType[]> {
+export async function testTypesOf(
+  paths: readonly string[], exclude: readonly string[], fs: FsReader, framework?: DotnetTestFramework,
+): Promise<TestType[]> {
   const files: string[] = [];
   for (const p of paths) {
     if (p.toLowerCase().endsWith('.cs')) files.push(p);
@@ -688,7 +699,7 @@ export async function testTypesOf(paths: readonly string[], exclude: readonly st
   for (const file of new Set(files)) {
     const text = await fs.readText(file);
     if (text === undefined) continue;
-    for (const type of testTypesIn(text)) addTestType(types, type);
+    for (const type of testTypesIn(text, framework)) addTestType(types, type);
   }
   return [...types.values()];
 }

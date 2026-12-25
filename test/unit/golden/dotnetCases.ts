@@ -1,3 +1,4 @@
+import type { DotnetTestFramework } from '../../../src/adapters/dotnetShared';
 import type { Files } from './fs';
 
 /** The project whose facts are asked for. */
@@ -145,7 +146,7 @@ const TESTED = '[Fact] public void T() { }';
 const inTest = (code: string): string => `class A { [Fact] public void T() { ${code} } }\nclass B { ${TESTED} }`;
 
 /** One rule of the reading of C# each, with the test classes that are there: the unit tests hold the reader to them. */
-export const READING: ReadonlyArray<{ name: string; source: string; classes: readonly string[] }> = [
+export const READING: ReadonlyArray<{ name: string; framework?: DotnetTestFramework; source: string; classes: readonly string[] }> = [
   { name: 'a text in a hole', source: inTest('var s = $"{(on ? "{" : "a")}";'), classes: ['A', 'B'] },
   { name: 'a verbatim text in the hole of a verbatim one', source: inTest('var s = $@"{F(@"{""")}";'), classes: ['A', 'B'] },
   { name: 'a raw text in the hole of a raw one', source: inTest('var s = $"""{F("""{""")}""";'), classes: ['A', 'B'] },
@@ -224,9 +225,45 @@ class BTests : X { }`,
     source: `class A { object x = new() { [Kind.Test] = 1 }; int M(int[] x) => x switch { [Test] => 1, _ => 2 }; }\nclass B { int[][] x = { [Test] }; int N => new[] { 1 }[Test]; ${TESTED} }`,
     classes: ['B'],
   },
+  {
+    name: 'TUnit: a class inherits tests only when it says so, whatever its name',
+    framework: 'tunit',
+    source: `abstract class XTests { ${TESTED} }\nclass ATests : XTests { }\n[InheritsTests] class BTests : XTests { }\n[InheritsTests] class C : X { }\nclass D : XTests { ${TESTED} }\nclass ETests : BTests { }`,
+    classes: ['BTests', 'C', 'D'],
+  },
+  {
+    name: 'TUnit: the ways to say so',
+    framework: 'tunit',
+    source: `[InheritsTestsAttribute] class A : X { }
+[global::TUnit.Core.InheritsTests()] public sealed class B : X { }
+[Category("x"), InheritsTests] class C : X { }
+[InheritsTests]
+[Category("x")] class D<T> : X<T> { }
+[InheritsTests] partial class E;
+partial class E : X { }
+class F { [InheritsTests] class G : X { } class HTests : X { } }
+[InheritsTests] record I : X;
+#if X
+[InheritsTests]
+#endif
+class J : X { }`,
+    classes: ['A', 'B', 'C', 'D', 'E', 'F+G', 'I', 'J'],
+  },
+  {
+    name: 'TUnit: what does not say so',
+    framework: 'tunit',
+    source: `[InheritsTests] abstract class ATests : X { }
+[InheritsTests] class B : X { }
+class CTests : X { }
+[NeverInheritsTests, InheritsTestsLater] class DTests : X { }
+[Other(typeof(InheritsTests))] class ETests : X { }
+class FTests : X { object x = new() { [Kind.InheritsTests] = 1 }; }`,
+    classes: ['B'],
+  },
+  { name: 'an attribute that only TUnit has', framework: 'nunit', source: '[InheritsTests] class A : X { } class BTests : X { }', classes: ['BTests'] },
 ];
 
-export const SOURCES: ReadonlyArray<{ name: string; source: string }> = [
+export const SOURCES: ReadonlyArray<{ name: string; framework?: DotnetTestFramework; source: string }> = [
   { name: 'a file-scoped namespace', source: 'namespace A.B;\npublic class CalcTests { [Fact] public void T() {} }' },
   {
     name: 'namespaces in blocks, braces in texts and characters, a class outside them',

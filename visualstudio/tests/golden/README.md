@@ -98,7 +98,7 @@ Read the diff before you commit it: it is what changes for the users of both ext
 ### `dotnet.json`
 
 - `facts`: what is read of the project `project`, given the files: the project itself, `Directory.Build.*`, `Directory.Packages.props`, imported files, `global.json`.
-- `testTypes`: a C# source and the test classes in it. `hasTestAttributes`: a source and whether it has a test attribute.
+- `testTypes`: a C# source and the test classes in it, in a project of the test `framework` when that matters. `hasTestAttributes`: a source and whether it has a test attribute.
 - `tree`: a project and its files, for the next two. `testFiles`: a path and whether it is a test file of the project. `selections`: `paths` that are selected, the globs to `exclude`, and the test classes in them.
 - `filters`: classes, the filter of `dotnet test` (`vstest`) and the arguments of Microsoft.Testing.Platform for each framework (`mtp`); `null` where there is no filter, and all the tests are run.
 - `solutions`: the `path` and the `text` of a `.sln` or `.slnx`, and the projects in it.

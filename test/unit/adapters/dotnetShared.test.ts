@@ -421,8 +421,8 @@ test.each(NAMED_IN_BRACKETS)('hasTestAttributes sees no attribute in %s', source
   expect(hasTestAttributes(source)).toBe(false);
 });
 
-test.each(READING.map(c => [c.name, c] as const))('testClassesIn: %s', (_name, { source, classes }) => {
-  expect(testClassesIn(source)).toEqual(classes);
+test.each(READING.map(c => [c.name, c] as const))('testClassesIn: %s', (_name, { framework, source, classes }) => {
+  expect(testClassesIn(source, framework)).toEqual(classes);
 });
 
 test('a name is that of a generic class when one of the test classes that have it is generic', async () => {

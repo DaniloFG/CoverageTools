@@ -2130,6 +2130,67 @@
         "class B { int[][] x = { [Test] }; int N => new[] { 1 }[Test]; [Fact] public void T() { } }"
       ],
       "expected": [{ "name": "B", "generic": false }]
+    },
+    {
+      "name": "TUnit: a class inherits tests only when it says so, whatever its name",
+      "framework": "tunit",
+      "source": [
+        "abstract class XTests { [Fact] public void T() { } }",
+        "class ATests : XTests { }",
+        "[InheritsTests] class BTests : XTests { }",
+        "[InheritsTests] class C : X { }",
+        "class D : XTests { [Fact] public void T() { } }",
+        "class ETests : BTests { }"
+      ],
+      "expected": [{ "name": "BTests", "generic": false }, { "name": "C", "generic": false }, { "name": "D", "generic": false }]
+    },
+    {
+      "name": "TUnit: the ways to say so",
+      "framework": "tunit",
+      "source": [
+        "[InheritsTestsAttribute] class A : X { }",
+        "[global::TUnit.Core.InheritsTests()] public sealed class B : X { }",
+        "[Category(\"x\"), InheritsTests] class C : X { }",
+        "[InheritsTests]",
+        "[Category(\"x\")] class D<T> : X<T> { }",
+        "[InheritsTests] partial class E;",
+        "partial class E : X { }",
+        "class F { [InheritsTests] class G : X { } class HTests : X { } }",
+        "[InheritsTests] record I : X;",
+        "#if X",
+        "[InheritsTests]",
+        "#endif",
+        "class J : X { }"
+      ],
+      "expected": [
+        { "name": "A", "generic": false },
+        { "name": "B", "generic": false },
+        { "name": "C", "generic": false },
+        { "name": "D", "generic": true },
+        { "name": "E", "generic": false },
+        { "name": "F+G", "generic": false },
+        { "name": "I", "generic": false },
+        { "name": "J", "generic": false }
+      ]
+    },
+    {
+      "name": "TUnit: what does not say so",
+      "framework": "tunit",
+      "source": [
+        "[InheritsTests] abstract class ATests : X { }",
+        "[InheritsTests] class B : X { }",
+        "class CTests : X { }",
+        "[NeverInheritsTests, InheritsTestsLater] class DTests : X { }",
+        "[Other(typeof(InheritsTests))] class ETests : X { }",
+        "class FTests : X { object x = new() { [Kind.InheritsTests] = 1 }; }"
+      ],
+      "expected": [{ "name": "B", "generic": false }]
+    },
+    {
+      "name": "an attribute that only TUnit has",
+      "framework": "nunit",
+      "source": "[InheritsTests] class A : X { } class BTests : X { }",
+      "expected": [{ "name": "BTests", "generic": false }]
     }
   ],
   "hasTestAttributes": [

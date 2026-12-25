@@ -22,6 +22,8 @@ internal sealed class DotnetTypeReader
 
     private readonly DotnetTokens _tokens;
 
+    private readonly DotnetTestFramework? _framework;
+
     /// <summary>In the order in which they are first declared.</summary>
     private readonly List<Declared> _types = [];
 
@@ -41,9 +43,10 @@ internal sealed class DotnetTypeReader
 
     private bool _hasTestAttribute;
 
-    public DotnetTypeReader(string source)
+    public DotnetTypeReader(string source, DotnetTestFramework? framework = null)
     {
         _tokens = new DotnetTokens(source);
+        _framework = framework;
         _file = new Declared(null, "", isType: false, isGeneric: false);
         _state = new State { Scope = new Scope(null, _file), CanDeclare = true };
     }
@@ -110,6 +113,7 @@ internal sealed class DotnetTypeReader
         if (ends || _tokens.Mark == ',')
         {
             _maybeTest |= IsTestAttribute(name);
+            _state.Head.InheritsTests |= WithoutEnd(name, "Attribute") == "InheritsTests";
             _state.Attribute = ends ? null : "";
         }
         if (!ends) CountBracket(_tokens.Mark);
@@ -262,7 +266,7 @@ internal sealed class DotnetTypeReader
         if (head.Name is null || head.Keyword == "using") return null;
         var type = Find(_state.Scope.Declared, head.Name, head.Arity);
         type.IsAbstract |= head.IsAbstract;
-        type.InheritsTests |= SeemsToInheritTests(head);
+        type.InheritsTests |= _framework == DotnetTestFramework.TUnit ? head.InheritsTests : SeemsToInheritTests(head);
         return type;
     }
 
@@ -358,6 +362,9 @@ internal sealed class DotnetTypeReader
         public bool IsAbstract;
 
         public bool IsStatic;
+
+        /// <summary>Whether it has the attribute with which TUnit runs the tests of the base class too.</summary>
+        public bool InheritsTests;
     }
 
     /// <summary>What a <c>{</c> opened: a namespace, a type, or a block in one.</summary>

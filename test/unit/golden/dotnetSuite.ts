@@ -69,7 +69,8 @@ export async function dotnetSuite(engines: Engines): Promise<object> {
     about: 'What is read from .NET projects, C# sources and solutions, as text. facts: the project is `project`, `files` are all the files there are. testFiles and selections are about the files of `tree`.',
     project: PROJECT,
     facts,
-    testTypes: SOURCES.map(({ name, source }) => ({ name, source: textJson(source), expected: posix.dotnetShared.testTypesIn(source) })),
+    testTypes: SOURCES.map(({ name, framework, source }) =>
+      ({ name, framework, source: textJson(source), expected: posix.dotnetShared.testTypesIn(source, framework) })),
     hasTestAttributes: ATTRIBUTES.map(source => ({ name: source, expected: posix.dotnetShared.hasTestAttributes(source) })),
     tree: { projectDir: TREE.projectDir, files: filesJson(TREE.files) },
     testFiles,

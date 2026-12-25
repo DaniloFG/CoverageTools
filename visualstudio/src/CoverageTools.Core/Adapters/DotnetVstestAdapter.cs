@@ -17,7 +17,7 @@ public sealed class DotnetVstestAdapter : IAdapter
     public Task<RunPlan> PlanAsync(Project project, RunTarget target, PlanContext context, CancellationToken cancellationToken)
     {
         var facts = DotnetProjects.FactsOf(project, context.Files);
-        var plan = DotnetProjects.Plan(project, target, context, Arguments, Hint, cancellationToken);
+        var plan = DotnetProjects.Plan(project, facts, target, context, Arguments, Hint, cancellationToken);
         // One report for each target framework: together they are the coverage of the project.
         return Task.FromResult(plan.Steps.Count > 0 ? plan with { UnionReports = true } : plan);
 

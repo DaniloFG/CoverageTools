@@ -633,7 +633,7 @@ public class DotnetSourceTests
         files.Write("T/sub/generated/C.cs", "class C { [Fact] void T() {} }");
 
         var types = DotnetSource.TestTypesOf(
-            [files.At("T/sub"), files.At("T/A.cs"), files.At("T")], ["**/generated/**"], files, CancellationToken.None);
+            [files.At("T/sub"), files.At("T/A.cs"), files.At("T")], ["**/generated/**"], null, files, CancellationToken.None);
 
         Assert.Equal(["B", "A"], types.Select(type => type.Name));
         Assert.Equal([files.At("T/sub/B.cs"), files.At("T/A.cs")], files.Read);
@@ -648,7 +648,7 @@ public class DotnetSourceTests
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
 
-        Assert.Throws<OperationCanceledException>(() => DotnetSource.TestTypesOf([files.At("T/A.cs")], [], files, cancelled.Token));
+        Assert.Throws<OperationCanceledException>(() => DotnetSource.TestTypesOf([files.At("T/A.cs")], [], null, files, cancelled.Token));
         Assert.Empty(files.Read);
     }
 

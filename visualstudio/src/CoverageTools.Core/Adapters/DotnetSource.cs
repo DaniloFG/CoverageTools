@@ -24,25 +24,31 @@ public static class DotnetSource
     /// tests; an abstract one is left out, as its tests run with the classes that derive from it. When no attribute can be placed in a class,
     /// every class of a source that has one.
     /// </summary>
-    public static IReadOnlyList<DotnetTestType> TestTypesIn(string source) => ByName(new DotnetTypeReader(source).TestTypes());
+    /// <param name="framework">With TUnit, a class inherits tests only when it has the attribute <c>[InheritsTests]</c>.</param>
+    public static IReadOnlyList<DotnetTestType> TestTypesIn(string source, DotnetTestFramework? framework = null) =>
+        ByName(new DotnetTypeReader(source, framework).TestTypes());
 
     /// <summary>
     /// Whether a path is a <c>.cs</c> file of the project, outside <c>bin</c> and <c>obj</c>, that applies test attributes or has a class that
     /// inherits tests.
     /// </summary>
-    public static bool IsTestFile(string projectDirectory, string path, IFileReader files) =>
+    public static bool IsTestFile(string projectDirectory, string path, IFileReader files, DotnetTestFramework? framework = null) =>
         IsSource(path)
         && files.Rules.RelativeWithin(projectDirectory, path) is { } relative
         && !relative.Split(files.Rules.Separator).Any(IsBuildOutput)
         && files.ReadText(path) is { } text
-        && new DotnetTypeReader(text).HasTests();
+        && new DotnetTypeReader(text, framework).HasTests();
 
     private static bool IsBuildOutput(string folder) =>
         folder.Equals("bin", StringComparison.OrdinalIgnoreCase) || folder.Equals("obj", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The test classes of the files, and of the <c>.cs</c> files under the folders, of a partial run, each name once.</summary>
     public static IReadOnlyList<DotnetTestType> TestTypesOf(
-        IReadOnlyList<string> paths, IReadOnlyList<string> exclude, IFileReader files, CancellationToken cancellationToken)
+        IReadOnlyList<string> paths,
+        IReadOnlyList<string> exclude,
+        DotnetTestFramework? framework,
+        IFileReader files,
+        CancellationToken cancellationToken)
     {
         string[] excluded = [.. BuildOutput, .. exclude];
         var types = new List<DotnetTestType>();
@@ -52,7 +58,7 @@ public static class DotnetSource
         foreach (var source in sources)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (files.ReadText(source) is { } text) types.AddRange(TestTypesIn(text));
+            if (files.ReadText(source) is { } text) types.AddRange(TestTypesIn(text, framework));
         }
         return ByName(types);
     }
