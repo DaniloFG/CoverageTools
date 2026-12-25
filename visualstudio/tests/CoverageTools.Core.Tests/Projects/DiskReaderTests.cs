@@ -111,6 +111,16 @@ public sealed class DiskReaderTests : IDisposable
     }
 
     [Fact]
+    public void A_search_that_is_cancelled_does_not_go_through_the_rest_of_the_folder_it_is_in()
+    {
+        for (var i = 0; i < 3; i++) Write($"{i}.cs");
+        using var cancellation = new CancellationTokenSource();
+        var reader = new DiskReader { FolderRead = _ => cancellation.Cancel() };
+
+        Assert.Throws<OperationCanceledException>(() => reader.Find(_root, ["*.cs"], [], cancellation.Token));
+    }
+
+    [Fact]
     public void A_text_is_read_without_its_byte_order_mark()
     {
         const string Text = "namespace Ação;\r\n";

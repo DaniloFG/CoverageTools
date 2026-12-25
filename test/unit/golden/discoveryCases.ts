@@ -279,6 +279,47 @@ export const SCENARIOS: readonly Scenario[] = [
     refresh: [{ path: 'web/tools/gen.py' }, { path: 'T/wwwroot/site.js' }, { path: 'cli/a.test.js' }, { write: { 'legacy/a.test.js': '' }, path: 'legacy/a.test.js' }, { write: { 'legacy/package.json': JEST() }, path: 'legacy/package.json' }],
   },
   {
+    name: 'refresh: the first test of a Python project inside another one',
+    files: { 'pyproject.toml': '', 'tests/test_a.py': PY_TEST, 'api/pyproject.toml': '', 'api/app.py': '' },
+    ask: [],
+    refresh: [
+      { write: { 'tests/unit/test_b.py': PY_TEST }, path: 'tests/unit/test_b.py' },
+      { write: { 'api/tests/test_c.py': PY_TEST }, path: 'api/tests/test_c.py' },
+      { path: 'api/tests' },
+      { remove: ['api/tests'], path: 'api/tests' },
+    ],
+  },
+  {
+    name: 'refresh: the last test of a Python project that is not inside another one',
+    files: { 'test_a.py': PY_TEST, 'test_b.py': PY_TEST, 'api/setup.cfg': '', 'api/tests/test_c.py': PY_TEST },
+    folders: root({ nestedProjects: 'outer' }),
+    ask: [],
+    refresh: [{ path: 'api/tests/test_c.py' }, { path: 'api/tests' }, { remove: ['test_a.py'], path: 'test_a.py' }, { remove: ['test_b.py'], path: 'test_b.py' }],
+  },
+  {
+    name: 'refresh: the directory of a command that was not there',
+    files: { 'web/package.json': JEST('web'), 'web/a.test.js': '' },
+    folders: root({ commands: { 'tools/legacy': 'make' } }),
+    ask: [],
+    refresh: [
+      { write: { 'tools/readme.md': '' }, path: 'tools' },
+      { write: { 'tools/legacy/readme.md': '' }, path: 'tools/legacy/readme.md' },
+      { path: 'tools/legacy' },
+      { path: 'tools' },
+    ],
+  },
+  {
+    name: 'refresh: the first Python test of a workspace folder in another one',
+    files: { 'test_a.py': PY_TEST, 'inner/readme.md': '' },
+    folders: [{ path: '.' }, { path: 'inner' }, { path: 'sub/deep' }],
+    ask: [],
+    refresh: [
+      { write: { 'inner/test_b.py': PY_TEST }, path: 'inner/test_b.py' },
+      { write: { 'inner/more/test_c.py': PY_TEST }, path: 'inner/more' },
+      { write: { 'sub/deep/test_d.py': PY_TEST }, path: 'sub' },
+    ],
+  },
+  {
     name: 'refresh: a path that is spelled in another way',
     files: { 'web/package.json': JEST('web'), 'web/a.test.js': '' },
     ask: [],

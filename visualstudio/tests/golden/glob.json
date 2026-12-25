@@ -583,5 +583,34 @@
     { "name": "{a,b} {b,a}", "globs": ["{a,b}", "{b,a}"], "expected": "{a,b}" },
     { "name": "a {a}", "globs": ["a", "{a}"], "expected": "a" },
     { "name": "**/x{ y", "globs": ["**/x{", "y"], "expected": "{**/x{,y}" }
+  ],
+  "settings": [
+    { "name": "nothing", "globs": [], "used": [], "told": null },
+    { "name": "all there is room for", "globs": [["a", 9990], ["b", 10], ["", 1]], "used": [0, 1, 2], "told": null },
+    {
+      "name": "one character more",
+      "globs": [["a", 9990], ["b", 11]],
+      "used": [0],
+      "told": "Ignored \"bbbbbbbbbbb\" in coverageTools.exclude: the globs of a setting can have 10,000 characters in all."
+    },
+    {
+      "name": "a glob there would be no room for alone",
+      "globs": [["**/{a,b}/", 1112], ["**/bin/**", 1]],
+      "used": [1],
+      "told": "Ignored \"**/{a,b}/**/{a,b}/**/{a,b}/**/{a,b}/**/{…\" in coverageTools.exclude: the globs of a setting can have 10,000 characters in all."
+    },
+    {
+      "name": "shorter ones after those there is no room for",
+      "globs": [["a", 9000], ["**/b/", 400], ["c", 900], ["**/b/", 400], ["d", 101], ["e", 100], ["f", 1]],
+      "used": [0, 2, 5],
+      "told": "Ignored \"**/b/**/b/**/b/**/b/**/b/**/b/**/b/**/b/…\" and 2 more in coverageTools.exclude: the globs of a setting can have 10,000 characters in all."
+    },
+    { "name": "the same one again", "globs": [["a", 6000], ["a", 6000], ["b", 4000]], "used": [0, 0, 2], "told": null },
+    {
+      "name": "one with line breaks",
+      "globs": [["\"a\"\r\n", 2001], ["b", 1]],
+      "used": [1],
+      "told": "Ignored \"\"a\"  \"a\"  \"a\"  \"a\"  \"a\"  \"a\"  \"a\"  \"a\"  …\" in coverageTools.exclude: the globs of a setting can have 10,000 characters in all."
+    }
   ]
 }

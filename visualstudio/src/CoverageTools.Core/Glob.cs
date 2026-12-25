@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 
 namespace CoverageTools.Core;
 
@@ -8,30 +9,84 @@ namespace CoverageTools.Core;
 /// </summary>
 public static class Glob
 {
-    /// <summary>More globs than this are never in use at once; the memo starts over instead of growing.</summary>
+    /// <summary>More lists than this are never in use at once; the memo starts over instead of growing.</summary>
     private const int MaxCompiled = 512;
 
-    private static readonly ConcurrentDictionary<string, GlobSet> Compiled = new(StringComparer.Ordinal);
+    /// <summary>
+    /// The most characters the globs of a setting can have in all: hundreds of globs. The settings come with the repository, and what a path can
+    /// be made to cost grows with the length of the globs.
+    /// </summary>
+    private const int MaxCharacters = 10_000;
+
+    private static readonly ConcurrentDictionary<IReadOnlyList<string>, GlobSet> Compiled = new(new SameGlobs());
 
     internal static int CompiledCount => Compiled.Count;
 
     /// <summary>
     /// Whether a path, with either separator, matches one of the globs. For many paths and the same globs, use <see cref="GlobSet"/>.
     /// </summary>
-    public static bool MatchesAny(string path, IReadOnlyList<string> globs)
+    public static bool MatchesAny(string path, IReadOnlyList<string> globs) =>
+        globs.Count > 0 && Compile(globs).IsMatch(path.Replace('\\', '/'));
+
+    /// <summary>What matches one of the globs, prepared once per list.</summary>
+    internal static GlobSet Compile(IReadOnlyList<string> globs)
     {
-        if (globs.Count == 0) return false;
-        var normalized = path.Replace('\\', '/');
-        foreach (var glob in globs)
-            if (Compile(glob).IsMatch(normalized)) return true;
-        return false;
+        if (Compiled.TryGetValue(globs, out var known)) return known;
+        if (Compiled.Count >= MaxCompiled) Compiled.Clear();
+        return Compiled.GetOrAdd(globs.ToArray(), static copy => new GlobSet(copy));
     }
 
-    internal static GlobSet Compile(string glob)
+    /// <summary>The globs of a setting without those there is no room for.</summary>
+    internal static IReadOnlyList<string> Used(IReadOnlyList<string> globs)
     {
-        if (Compiled.TryGetValue(glob, out var known)) return known;
-        if (Compiled.Count >= MaxCompiled) Compiled.Clear();
-        return Compiled.GetOrAdd(glob, static g => new GlobSet([g]));
+        var (used, unused) = ByUse(globs);
+        return unused.Count == 0 ? globs : globs.Where(used.Contains).ToArray();
+    }
+
+    /// <summary>What to say of the globs of a setting there is no room for; null when there is for all.</summary>
+    /// <param name="setting">What it is called, and where it is.</param>
+    internal static string? Unused(IReadOnlyList<string> globs, string setting)
+    {
+        var (_, unused) = ByUse(globs);
+        if (unused.Count == 0) return null;
+        var shown = (unused[0].Length > 40 ? $"{unused[0].Substring(0, 40)}…" : unused[0]).Replace('\r', ' ').Replace('\n', ' ');
+        var more = unused.Count > 1 ? $" and {(unused.Count - 1).ToString("N0", CultureInfo.InvariantCulture)} more" : "";
+        var most = MaxCharacters.ToString("N0", CultureInfo.InvariantCulture);
+        return $"Ignored \"{shown}\"{more} in {setting}: the globs of a setting can have {most} characters in all.";
+    }
+
+    /// <summary>The different globs of a setting: those that are used, as long as there is room, and the others.</summary>
+    private static (HashSet<string> Used, List<string> Unused) ByUse(IReadOnlyList<string> globs)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var unused = new List<string>();
+        var room = MaxCharacters;
+        foreach (var glob in globs.Distinct(StringComparer.Ordinal))
+        {
+            if (glob.Length > room)
+            {
+                unused.Add(glob);
+            }
+            else
+            {
+                used.Add(glob);
+                room -= glob.Length;
+            }
+        }
+        return (used, unused);
+    }
+
+    private sealed class SameGlobs : IEqualityComparer<IReadOnlyList<string>>
+    {
+        public bool Equals(IReadOnlyList<string>? a, IReadOnlyList<string>? b) =>
+            ReferenceEquals(a, b) || (a is not null && b is not null && a.SequenceEqual(b, StringComparer.Ordinal));
+
+        public int GetHashCode(IReadOnlyList<string> globs)
+        {
+            var hash = 17;
+            foreach (var glob in globs) hash = unchecked((hash * 31) + StringComparer.Ordinal.GetHashCode(glob));
+            return hash;
+        }
     }
 }
 
@@ -44,38 +99,34 @@ public static class Glob
 public sealed class GlobSet
 {
     /// <summary>
-    /// The most steps and links that are kept, many times what the usual globs need. A glob can be made to need any number: beyond the
-    /// limit, sets are worked out each time.
+    /// How many characters of globs are followed together. A position says how far each glob has come, so hundreds of globs have far more of
+    /// them than there is room for: they are followed in groups.
     /// </summary>
-    private const int MaxKept = 1 << 18;
+    private const int MaxTogether = 512;
 
-    /// <summary>A link for each ASCII character, and one for all the others that no glob names.</summary>
-    private const int Links = 129;
-
-    private readonly Step[] _steps;
-    private readonly HashSet<char> _namedBeyondAscii = [];
-    private readonly Dictionary<int[], Position> _kept = new(new SameSteps());
-    private readonly Position _start;
-    private int _room = MaxKept;
+    private readonly Group[] _groups;
 
     public GlobSet(IEnumerable<string> globs)
     {
-        var steps = new List<Step>();
-        var starts = new List<int>();
+        var groups = new List<Group>();
+        var together = new List<string>();
+        var length = 0;
         foreach (var glob in globs.Distinct(StringComparer.Ordinal))
         {
-            starts.Add(steps.Count);
-            Read(glob.Replace('\\', '/'), steps);
+            if (length >= MaxTogether)
+            {
+                groups.Add(new Group(together));
+                together.Clear();
+                length = 0;
+            }
+            together.Add(glob.Replace('\\', '/'));
+            length += glob.Length + 1;
         }
-        _steps = steps.ToArray();
-        foreach (var step in _steps)
-            if (step.Character >= Links - 1) _namedBeyondAscii.Add(step.Character);
-
-        var reached = new Reached(_steps);
-        foreach (var start in starts) reached.Add(start);
-        _start = Keep(reached.ToPosition());
+        if (together.Count > 0) groups.Add(new Group(together));
+        _groups = groups.ToArray();
     }
 
+    /// <summary>What a step takes from a path. It goes on at the next one, and where its passages lead without taking anything.</summary>
     private enum Kind : byte
     {
         /// <summary>One character.</summary>
@@ -87,10 +138,8 @@ public sealed class GlobSet
         /// <summary><c>*</c>: any number of them.</summary>
         Name,
 
-        /// <summary><c>**/</c>: any number of folders. At the start of one; the next step is <see cref="InFolder"/>.</summary>
+        /// <summary><c>**/</c>: any number of folders. It goes on at the start of each one.</summary>
         Folders,
-
-        InFolder,
 
         /// <summary>The slash of a <c>/**</c> at the end, which the folder itself is without. The next step is <see cref="Rest"/>.</summary>
         Below,
@@ -98,91 +147,42 @@ public sealed class GlobSet
         /// <summary><c>**</c> at the end: whatever is left.</summary>
         Rest,
 
-        /// <summary>Takes nothing: goes on at the next step and at another one.</summary>
-        Either,
-
-        /// <summary>Takes nothing: goes on at another step.</summary>
-        GoTo,
+        /// <summary>Nothing: the start of a group in braces, and the end of each alternative but the last.</summary>
+        Nothing,
 
         End,
     }
 
-    public bool IsEmpty => _steps.Length == 0;
+    public bool IsEmpty => _groups.Length == 0;
 
-    internal int KeptCount => _kept.Count;
+    internal int KeptCount => _groups.Sum(group => group.KeptCount);
 
     /// <summary>Whether a path relative to the folder of the globs, with forward slashes, matches one of them.</summary>
     public bool IsMatch(string path)
     {
-        var position = _start;
-        foreach (var c in path)
-        {
-            if (position.Steps.Length == 0) return false;
-            var link = c < Links - 1 ? c : _namedBeyondAscii.Contains(c) ? -1 : Links - 1;
-            position = (link < 0 || position.Next is null ? null : Volatile.Read(ref position.Next[link])) ?? Follow(position, c, link);
-        }
-        return position.IsEnd;
+        foreach (var group in _groups)
+            if (group.IsMatch(path)) return true;
+        return false;
     }
 
-    private Position Follow(Position from, char c, int link)
-    {
-        var reached = new Reached(_steps);
-        foreach (var at in from.Steps)
-        {
-            var step = _steps[at];
-            switch (step.Kind)
-            {
-                case Kind.Character when step.Character == c:
-                case Kind.Any when c != '/':
-                case Kind.Below when c == '/':
-                    reached.Add(at + 1);
-                    break;
-                case Kind.Name when c != '/':
-                case Kind.Rest:
-                    reached.Add(at);
-                    break;
-                case Kind.Folders:
-                    reached.Add(c == '/' ? at : at + 1);
-                    break;
-                case Kind.InFolder:
-                    reached.Add(c == '/' ? at - 1 : at);
-                    break;
-            }
-        }
-        var next = Keep(reached.ToPosition());
-        if (link >= 0 && from.Next is not null && next.Next is not null) Volatile.Write(ref from.Next[link], next);
-        return next;
-    }
-
-    /// <summary>The position that is kept for the same steps, or this one: kept from now on when there is room.</summary>
-    private Position Keep(Position position)
-    {
-        lock (_kept)
-        {
-            if (_kept.TryGetValue(position.Steps, out var known)) return known;
-            if (_room < position.Steps.Length + Links) return position;
-            _room -= position.Steps.Length + Links;
-            position.Next = new Position?[Links];
-            _kept.Add(position.Steps, position);
-            return position;
-        }
-    }
-
-    private static void Read(string glob, List<Step> steps)
+    /// <summary>Adds the steps of a glob, at most one for each character, and an <see cref="Kind.End"/>.</summary>
+    private static void Read(string glob, List<Step> steps, List<(int From, int To)> passages)
     {
         var closed = ClosedGroups(glob);
-        // Of each group around the current character, the step that leads to its last alternative so far and the last step out of one.
-        var groups = new Stack<(int Alternative, int Exit)>();
+        // Of each group around the current character, its first step and the last one of each alternative before this one.
+        var groups = new Stack<(int First, List<int> Exits)>();
         var start = 0; // Of the glob or of the alternative, which is read as a glob of its own.
         for (var i = 0; i < glob.Length; i++)
         {
             var c = glob[i];
+            var at = steps.Count;
             if (c == '*')
             {
                 var end = i + 1;
                 while (end < glob.Length && glob[end] == '*') end++;
                 var isLast = end == glob.Length || (groups.Count > 0 && glob[end] is ',' or '}');
                 var isWhole = end - i > 1 && (i == start || glob[i - 1] == '/') && (isLast || glob[end] == '/');
+                passages.Add((at, at + 1));
                 if (!isWhole)
                 {
                     steps.Add(new Step(Kind.Name));
@@ -190,13 +190,15 @@ public sealed class GlobSet
                 else if (!isLast)
                 {
                     steps.Add(new Step(Kind.Folders));
-                    steps.Add(new Step(Kind.InFolder));
                     end++; // The slash belongs to it.
                 }
                 else
                 {
-                    if (steps.Count > 0 && steps[steps.Count - 1] is { Kind: Kind.Character, Character: '/' })
-                        steps[steps.Count - 1] = new Step(Kind.Below);
+                    if (at > 0 && steps[at - 1] is { Kind: Kind.Character, Character: '/' })
+                    {
+                        steps[at - 1] = new Step(Kind.Below);
+                        passages.Add((at - 1, at + 1));
+                    }
                     steps.Add(new Step(Kind.Rest));
                 }
                 i = end - 1;
@@ -207,32 +209,22 @@ public sealed class GlobSet
             }
             else if (c == '{' && closed[i])
             {
-                groups.Push((steps.Count, -1));
-                steps.Add(new Step(Kind.Either));
+                groups.Push((at, []));
+                steps.Add(new Step(Kind.Nothing));
+                passages.Add((at, at + 1));
                 start = i + 1;
             }
-            else if (c is ',' or '}' && groups.Count > 0)
+            else if (c == ',' && groups.Count > 0)
             {
-                // Until the group is closed, each step out of it holds the one before it.
-                var (alternative, exit) = groups.Pop();
-                if (c == ',')
-                {
-                    steps.Add(new Step(Kind.GoTo, Other: exit));
-                    steps[alternative] = new Step(Kind.Either, Other: steps.Count);
-                    groups.Push((steps.Count, steps.Count - 1));
-                    steps.Add(new Step(Kind.Either));
-                    start = i + 1;
-                }
-                else
-                {
-                    steps[alternative] = new Step(Kind.GoTo, Other: alternative + 1);
-                    while (exit >= 0)
-                    {
-                        var before = steps[exit].Other;
-                        steps[exit] = new Step(Kind.GoTo, Other: steps.Count);
-                        exit = before;
-                    }
-                }
+                var (first, exits) = groups.Peek();
+                exits.Add(at);
+                steps.Add(new Step(Kind.Nothing));
+                passages.Add((first, at + 1));
+                start = i + 1;
+            }
+            else if (c == '}' && groups.Count > 0)
+            {
+                foreach (var exit in groups.Pop().Exits) passages.Add((exit, at));
             }
             else
             {
@@ -255,78 +247,202 @@ public sealed class GlobSet
         return closed;
     }
 
-    private readonly record struct Step(Kind Kind, char Character = '\0', int Other = 0);
+    private readonly record struct Step(Kind Kind, char Character = '\0');
 
-    /// <summary>The steps a path can be at, in ascending order.</summary>
-    private sealed class Position(int[] steps, bool isEnd)
+    /// <summary>The steps a path can be at, with a bit for each step.</summary>
+    private sealed class Position(uint[] steps)
     {
-        public int[] Steps { get; } = steps;
+        public uint[] Steps { get; } = steps;
 
-        public bool IsEnd { get; } = isEnd;
+        public bool IsEnd { get; set; }
 
-        /// <summary>The positions the characters lead to, as far as they are known; null when this one is not kept.</summary>
-        public Position?[]? Next { get; set; }
+        public bool IsNowhere { get; set; }
+
+        /// <summary>The positions the characters lead to, by their class, as far as they are known; null when this one is not kept.</summary>
+        public Position?[]? Next { get; init; }
     }
 
-    /// <summary>Collects the steps of a position.</summary>
-    private sealed class Reached(Step[] steps)
+    /// <summary>Globs that are followed together.</summary>
+    private sealed class Group
     {
-        private readonly bool[] _isReached = new bool[steps.Length];
-        private readonly Stack<int> _pending = new();
+        /// <summary>
+        /// How much is kept, in words of bits and links: what the usual globs need. Globs can be made to need any number of positions: beyond
+        /// the limit, they are worked out each time.
+        /// </summary>
+        private const int MaxKept = 1 << 14;
 
-        /// <summary>A step and those reached from it without a character. Groups may be nested deeper than the stack would bear.</summary>
-        public void Add(int step)
+        private readonly Step[] _steps;
+
+        /// <summary>The class of each character: those that no step names lead to the same places, so they are one, 0.</summary>
+        private readonly int[] _classOfAscii = new int[128];
+        private readonly Dictionary<char, int> _classBeyondAscii = [];
+
+        private readonly Moves?[] _moves;
+        private readonly uint[] _folders;
+        private readonly uint[] _ends;
+
+        /// <summary>
+        /// By the steps they are from. Those from a group to its alternatives, and from these to what follows it, are taken together: from any
+        /// of some steps, a word of bits and its place, to some others.
+        /// </summary>
+        private readonly (uint From, int FromAt, uint To, int ToAt)[] _passages;
+
+        private readonly Dictionary<uint[], Position> _kept = new(new SameSteps());
+        private readonly Position _start;
+        private int _room = MaxKept;
+
+        public Group(IEnumerable<string> globs)
         {
-            _pending.Push(step);
-            while (_pending.Count > 0)
+            var steps = new List<Step>();
+            var passages = new List<(int From, int To)>();
+            var starts = new List<int>();
+            foreach (var glob in globs)
             {
-                var at = _pending.Pop();
-                if (_isReached[at]) continue;
-                _isReached[at] = true;
-                switch (steps[at].Kind)
+                starts.Add(steps.Count);
+                Read(glob, steps, passages);
+            }
+            _steps = steps.ToArray();
+            var together = new List<(uint From, int FromAt, uint To, int ToAt)>();
+            foreach (var (from, to) in passages.OrderBy(passage => passage.From))
+            {
+                var next = (From: 1u << from, FromAt: from >> 5, To: 1u << to, ToAt: to >> 5);
+                var last = together.Count > 0 ? together[together.Count - 1] : default;
+                if (last.FromAt == next.FromAt && last.ToAt == next.ToAt && (last.From == next.From || last.To == next.To))
+                    together[together.Count - 1] = (last.From | next.From, last.FromAt, last.To | next.To, last.ToAt);
+                else together.Add(next);
+            }
+            _passages = together.ToArray();
+            var classes = 1;
+            foreach (var c in steps.Where(step => step.Kind == Kind.Character).Select(step => step.Character).Prepend('/'))
+            {
+                if (ClassOf(c) > 0) continue;
+                if (c < _classOfAscii.Length) _classOfAscii[c] = classes++;
+                else _classBeyondAscii.Add(c, classes++);
+            }
+            _moves = new Moves?[classes];
+            _folders = Bits(step => step.Kind == Kind.Folders);
+            _ends = Bits(step => step.Kind == Kind.End);
+
+            var start = Blank();
+            foreach (var at in starts) start.Steps[at >> 5] |= 1u << at;
+            Pass(start.Steps);
+            _start = Keep(start);
+        }
+
+        public int KeptCount => _kept.Count;
+
+        public bool IsMatch(string path)
+        {
+            var at = _start;
+            // For what is not kept: the position the path is at, and the one it comes to.
+            Position? loose = null;
+            Position? other = null;
+            foreach (var c in path)
+            {
+                if (at.IsNowhere) return false;
+                var its = ClassOf(c);
+                at = (at.Next is null ? null : Volatile.Read(ref at.Next[its]))
+                    ?? Follow(at, c, its, at == loose ? other ??= Blank() : loose ??= Blank());
+            }
+            return at.IsEnd;
+        }
+
+        private int ClassOf(char c) => c < _classOfAscii.Length ? _classOfAscii[c] : _classBeyondAscii.TryGetValue(c, out var its) ? its : 0;
+
+        private Position Blank() => new(new uint[_ends.Length]);
+
+        private uint[] Bits(Func<Step, bool> isSet)
+        {
+            var bits = new uint[(_steps.Length + 31) / 32];
+            for (var at = 0; at < _steps.Length; at++)
+                if (isSet(_steps[at])) bits[at >> 5] |= 1u << at;
+            return bits;
+        }
+
+        /// <param name="its">The class of the character.</param>
+        /// <param name="to">Where to work out the position it leads to, which is the one that is given when that is not kept.</param>
+        private Position Follow(Position from, char c, int its, Position to)
+        {
+            var moves = Volatile.Read(ref _moves[its]);
+            if (moves is null) Volatile.Write(ref _moves[its], moves = MovesOf(c));
+            var carry = 0u;
+            for (var i = 0; i < to.Steps.Length; i++)
+            {
+                var left = from.Steps[i] & moves.On[i];
+                to.Steps[i] = (left << 1) | carry | (from.Steps[i] & moves.Stay[i]);
+                carry = left >> 31;
+            }
+            Pass(to.Steps);
+            // Within a folder, Folders stays without a passage: that is for the start of the next one.
+            if (c != '/')
+                for (var i = 0; i < to.Steps.Length; i++) to.Steps[i] |= from.Steps[i] & _folders[i];
+            var next = Keep(to);
+            if (from.Next is not null && next.Next is not null) Volatile.Write(ref from.Next[its], next);
+            return next;
+        }
+
+        private Moves MovesOf(char c) => c == '/'
+            ? new(Bits(step => step.Kind == Kind.Below || (step.Kind == Kind.Character && step.Character == c)), Bits(step => step.Kind is Kind.Rest or Kind.Folders))
+            : new(Bits(step => step.Kind == Kind.Any || (step.Kind == Kind.Character && step.Character == c)), Bits(step => step.Kind is Kind.Rest or Kind.Name));
+
+        /// <summary>Adds the steps that the passages of some lead to. They are later ones, so once through is enough.</summary>
+        private void Pass(uint[] steps)
+        {
+            foreach (var (from, fromAt, to, toAt) in _passages)
+                if ((steps[fromAt] & from) != 0) steps[toAt] |= to;
+        }
+
+        /// <summary>The position that is kept for the same steps, or this one: a copy of it is kept from now on when there is room.</summary>
+        private Position Keep(Position position)
+        {
+            lock (_kept)
+            {
+                if (_kept.TryGetValue(position.Steps, out var known)) return known;
+                var any = 0u;
+                var ends = 0u;
+                for (var i = 0; i < _ends.Length; i++)
                 {
-                    case Kind.Name:
-                    case Kind.Rest:
-                        _pending.Push(at + 1);
-                        break;
-                    case Kind.Folders:
-                    case Kind.Below:
-                        _pending.Push(at + 2);
-                        break;
-                    case Kind.Either:
-                        _pending.Push(at + 1);
-                        _pending.Push(steps[at].Other);
-                        break;
-                    case Kind.GoTo:
-                        _pending.Push(steps[at].Other);
-                        break;
+                    any |= position.Steps[i];
+                    ends |= position.Steps[i] & _ends[i];
                 }
+                position.IsNowhere = any == 0;
+                position.IsEnd = ends != 0;
+                if (_room < 0) return position;
+                _room -= position.Steps.Length + _moves.Length;
+                var kept = new Position((uint[])position.Steps.Clone())
+                {
+                    IsEnd = position.IsEnd,
+                    IsNowhere = position.IsNowhere,
+                    Next = new Position?[_moves.Length],
+                };
+                _kept.Add(kept.Steps, kept);
+                return kept;
             }
-        }
-
-        public Position ToPosition()
-        {
-            var isEnd = false;
-            var taking = new List<int>();
-            for (var at = 0; at < steps.Length; at++)
-            {
-                if (!_isReached[at] || steps[at].Kind is Kind.Either or Kind.GoTo) continue;
-                taking.Add(at);
-                isEnd |= steps[at].Kind == Kind.End;
-            }
-            return new Position(taking.ToArray(), isEnd);
         }
     }
 
-    private sealed class SameSteps : IEqualityComparer<int[]>
+    /// <summary>The steps that a character takes to the next one, and those that stay where they are.</summary>
+    private sealed class Moves(uint[] on, uint[] stay)
     {
-        public bool Equals(int[]? a, int[]? b) => ReferenceEquals(a, b) || (a is not null && b is not null && a.SequenceEqual(b));
+        public uint[] On { get; } = on;
 
-        public int GetHashCode(int[] steps)
+        public uint[] Stay { get; } = stay;
+    }
+
+    private sealed class SameSteps : IEqualityComparer<uint[]>
+    {
+        public bool Equals(uint[]? a, uint[]? b)
         {
-            var hash = 17;
-            foreach (var step in steps) hash = unchecked((hash * 31) + step);
-            return hash;
+            for (var i = 0; i < a!.Length; i++)
+                if (a[i] != b![i]) return false;
+            return true;
+        }
+
+        public int GetHashCode(uint[] steps)
+        {
+            var hash = 0u;
+            foreach (var bits in steps) hash = unchecked((hash * 31) + bits);
+            return unchecked((int)hash);
         }
     }
 }

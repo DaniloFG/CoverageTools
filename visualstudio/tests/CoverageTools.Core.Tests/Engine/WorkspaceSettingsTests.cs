@@ -244,6 +244,17 @@ public class WorkspaceSettingsTests
         Assert.Equal([$"Could not read {Path}: it is not a JSON object."], log);
     }
 
+    [Theory]
+    [InlineData("coverageTools.exclude")]
+    [InlineData("coverageTools.watch.globs")]
+    public void The_globs_there_is_no_room_for_are_not_used(string key)
+    {
+        var globs = new[] { "**/dist/**", $"**/{{{string.Join(",", Enumerable.Range(0, 5_000).Select(i => $"*{i}"))}}}", "**/out/**" };
+        var settings = WorkspaceSettings.Apply(new JObject(new JProperty(key, new JArray(globs))).ToString(), User).Settings;
+
+        Assert.Equal(["**/dist/**", "**/out/**"], key == "coverageTools.exclude" ? settings.Exclude : settings.WatchGlobs);
+    }
+
     [Fact]
     public void What_is_in_a_string_is_no_comment()
     {
