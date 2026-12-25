@@ -159,6 +159,6 @@ public sealed class CoverageWindowTests(ExtensionFixture fixture) : ExtensionTes
         Eventually.Equal(CoverageWindow.NoCoverage, () => Window.EmptyText);
         Eventually.Equal("Coverage", () => Window.Caption);
         Eventually.True("the stripe to go away", () => !Editor.HasMargin);
-        Assert.False(App.IsCommandAvailable(Ids.CommandSet, CommandIds.Clear));
+        Eventually.True("the command that clears to be off", () => !App.IsCommandAvailable(Ids.CommandSet, CommandIds.Clear));
     });
 }

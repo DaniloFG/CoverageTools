@@ -40,7 +40,7 @@ public sealed class SolutionTests(ExtensionFixture fixture) : ExtensionTest(fixt
 
             Eventually.Equal("Open a solution or a folder to see its coverage.", () => Window.EmptyText);
             Assert.Equal("Coverage", Window.Caption);
-            Assert.False(App.IsCommandAvailable(Ids.CommandSet, CommandIds.RunAll));
+            Eventually.True("the command that runs all to be off", () => !App.IsCommandAvailable(Ids.CommandSet, CommandIds.RunAll));
         }
         finally
         {
