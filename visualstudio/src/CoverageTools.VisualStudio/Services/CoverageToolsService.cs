@@ -146,14 +146,13 @@ internal sealed class CoverageToolsService : ICoverageToolsService, IDisposable
     {
         var taskCenter = await package.GetServiceAsync(typeof(SVsTaskStatusCenterService)) as IVsTaskStatusCenterService;
         if (taskCenter is null) Log("Visual Studio did not give IVsTaskStatusCenterService: the progress of the runs is not shown.");
+        OptionsPage.Prepare();
+        AheadOfTime.Compile(typeof(RunPreparation), typeof(SolutionRoots));
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
         OptionsPage options;
         RunPreparation preparation;
-        using (Load.Measure())
-        {
-            options = ReadOptions(package);
-            preparation = new RunPreparation(package, _mainThread);
-        }
+        using (Load.Measure("options")) options = ReadOptions(package);
+        using (Load.Measure("builds")) preparation = new RunPreparation(package, _mainThread);
         await TaskScheduler.Default;
 
         var host = new ServiceHost(windows, options, new Preparation(preparation, preparation, Log), taskCenter, Log);

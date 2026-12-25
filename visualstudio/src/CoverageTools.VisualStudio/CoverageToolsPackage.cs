@@ -12,6 +12,7 @@ using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.Threading;
 
 namespace CoverageTools.VisualStudio;
 
@@ -53,7 +54,7 @@ public sealed class CoverageToolsPackage : AsyncPackage
             service.Fail("Could not make the commands of Coverage Tools", error);
         }
         // To tell whether it is this extension that makes Visual Studio slow to start.
-        ActivityLog.TryLogInformation("Coverage Tools", FormattableString.Invariant($"Loaded, with {service.Load.Total.TotalMilliseconds:0.0} ms on the UI thread."));
+        ActivityLog.TryLogInformation("Coverage Tools", $"Loaded, with {service.Load}.");
     }
 
     private async Task RegisterCommandsAsync(CoverageToolsService service, IComponentModel components, CancellationToken cancellationToken)
@@ -64,11 +65,10 @@ public sealed class CoverageToolsPackage : AsyncPackage
         var solution = await services.GetAsync<SVsSolution, IVsSolution>(JoinableTaskFactory, cancellationToken);
         // Asked for by the first menu that opens. One that cannot be made only takes its two commands along.
         var navigator = new Lazy<IUncoveredLineNavigator>(components.GetService<IUncoveredLineNavigator>);
+        await TaskScheduler.Default;
+        var commands = PackageCommands.Of(new CommandTable(service, navigator, SelectedPathsNow, service.Tasks, service.Log));
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-        using (service.Load.Measure())
-        {
-            PackageCommands.Register(menu, new CommandTable(service, navigator, SelectedPathsNow, service.Tasks, service.Log));
-        }
+        using (service.Load.Measure("commands")) PackageCommands.Register(menu, commands);
 
         IReadOnlyList<string> SelectedPathsNow() =>
             SelectedPaths.Of(SolutionExplorerSelection.Nodes(selection, solution), service.Place, PathRules.Current);

@@ -47,7 +47,7 @@ internal sealed class SolutionRoots : IDisposable
     {
         var solution = await _services.GetAsync<SVsSolution, IVsSolution>(_mainThread, cancellationToken);
         await _mainThread.SwitchToMainThreadAsync(cancellationToken);
-        using (_time.Measure())
+        using (_time.Measure("events"))
         {
             _solution = solution;
             ErrorHandler.ThrowOnFailure(solution.AdviseSolutionEvents(new Listener(_watcher.Signal), out _cookie));
@@ -71,7 +71,7 @@ internal sealed class SolutionRoots : IDisposable
     {
         await _mainThread.SwitchToMainThreadAsync();
         if (_solution is not { } solution) return new SolutionReading();
-        using var measured = _time.Measure();
+        using var measured = _time.Measure("solution");
         // Where nothing is open it fails, and leaves both empty.
         solution.GetSolutionInfo(out var directory, out var file, out _);
         var reading = new SolutionReading
