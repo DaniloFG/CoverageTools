@@ -297,6 +297,10 @@ against them:
 | `coverageTools.python.extraArgs` | `[]` | Extra arguments for the Python test runner (pytest or unittest) |
 | `coverageTools.commands` | `{}` | Your own coverage command per project: maps a project directory, relative to the workspace folder, to a command line run there through the shell. `${coverageDir}` is replaced with a temporary directory where the command must write an Istanbul JSON, Cobertura or LCOV report. The directory becomes a project (full runs only) and replaces any project found inside it |
 
+The globs of `coverageTools.watch.globs` can have 10,000 characters in all,
+enough for some 400 of them, and so can those of `coverageTools.exclude`. The
+ones there is no room for are left out, and the output says so.
+
 ## Requirements
 
 - VS Code 1.90 or later.

@@ -257,6 +257,10 @@ the editor.
 | `coverageTools.python.extraArgs` | none | Extra arguments for the Python test runner (pytest or unittest) |
 | `coverageTools.commands` | none | Your own coverage command for a folder; see below |
 
+The globs of `coverageTools.watch.globs` can have 10,000 characters in all,
+enough for some 400 of them, and so can those of `coverageTools.exclude`. The
+ones there is no room for are left out, and the output says so.
+
 ### Sharing them in the repository
 
 A repository can set them for everyone, in the file `.vscode/settings.json` of

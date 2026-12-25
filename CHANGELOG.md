@@ -80,6 +80,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `App.Tests`, now updates the list of projects. The project that was gone used to
   stay in it, where running it failed, and the new one was missing until the
   window was reloaded.
+- The first test file of a Python project inside another one, and the folder of a
+  command of `coverageTools.commands`, now show up in the list of projects as soon
+  as they are there. They could be missing until the window was reloaded.
+- Opening a folder with hundreds of Python projects, or of commands in
+  `coverageTools.commands`, no longer takes up to a quarter of a minute, and
+  hundreds of globs in the settings no longer slow the look through its files.
 - A report in a folder whose name begins with two dots no longer shows its
   coverage on a file of the same name elsewhere in the workspace.
 - Running a folder with tens of thousands of Vitest test files no longer waits
@@ -133,7 +139,10 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - On Windows, a program such as `python.exe` or `dotnet.exe` in the folder of a
   project no longer runs in place of the installed one.
 - The settings of a repository can no longer freeze VS Code with a glob that
-  takes ages to match, such as `*a*a*a*a*ab` in `coverageTools.exclude`.
+  takes ages to match, such as `*a*a*a*a*ab` in `coverageTools.exclude`, nor with
+  very long ones. The globs of that setting, and those of
+  `coverageTools.watch.globs`, can have 10,000 characters in all, enough for some
+  400 globs. The ones there is no room for are left out, and the output says so.
 
 ## [0.1.2] - 2026-12-23
 
