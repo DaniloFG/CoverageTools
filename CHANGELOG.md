@@ -72,6 +72,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
     as `coverage.lcov` from pytest did with the coverage of Jest.
   - A report written in the terminal is no longer missed while the extension
     runs another project of the folder.
+- A report written in the terminal while VS Code still looks for the projects, or
+  before its project is known, now counts for that project. Its coverage used to
+  stay beside that of later runs, so lines that were no longer covered still
+  showed as covered until the coverage was cleared.
+- Renaming, moving or deleting a folder with a dot in its name, such as
+  `App.Tests`, now updates the list of projects. The project that was gone used to
+  stay in it, where running it failed, and the new one was missing until the
+  window was reloaded.
 - A report in a folder whose name begins with two dots no longer shows its
   coverage on a file of the same name elsewhere in the workspace.
 - Running a folder with tens of thousands of Vitest test files no longer waits
