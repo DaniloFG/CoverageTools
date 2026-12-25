@@ -9,7 +9,7 @@
  * to, so that a path costs a look-up per character.
  */
 
-/** What a step takes from a path, and where it goes on. */
+/** What a step takes from a path. It goes on at the next one, and where its passages lead without taking anything. */
 type Step =
   /** One character, by its code. */
   | { kind: 'character'; code: number }
@@ -21,9 +21,12 @@ type Step =
   | { kind: 'below' }
   /** `**` at the end: whatever is left. */
   | { kind: 'rest' }
-  /** Takes nothing: goes on at another step, or (`either`) there and at the next one. */
-  | { kind: 'goTo' | 'either'; to: number }
+  /** Nothing: the start of a brace group, and the end of each alternative but the last. */
+  | { kind: 'nothing' }
   | { kind: 'end' };
+
+/** From a step to a later one. */
+type Passage = readonly [from: number, to: number];
 
 const SLASH = 47;
 
@@ -38,20 +41,22 @@ function groupStarts(glob: string): boolean[] {
   return starts;
 }
 
-/** Adds the steps of a glob, and an `end`, to `steps`. */
-function read(glob: string, steps: Step[]): void {
+/** Adds the steps of a glob, at most one for each character, and an `end`. */
+function read(glob: string, steps: Step[], passages: Passage[]): void {
   const starts = groupStarts(glob);
-  /** Of each group around the current character: the step before its last alternative so far, and those out of the ones before. */
-  const groups: Array<{ alternative: number; exits: number[] }> = [];
+  /** Of each group around the current character, its first step and the last one of each alternative before this one. */
+  const groups: Array<{ first: number; exits: number[] }> = [];
   let start = 0; // Of the glob or of the alternative, which is read as a glob of its own.
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i];
     const group = groups.at(-1);
+    const at = steps.length;
     if (c === '*') {
       let end = i + 1;
       while (glob[end] === '*') end++;
       const isLast = end === glob.length || (group !== undefined && (glob[end] === ',' || glob[end] === '}'));
       const isSegment = end - i > 1 && (i === start || glob[i - 1] === '/') && (isLast || glob[end] === '/');
+      passages.push([at, at + 1]);
       if (!isSegment) {
         steps.push({ kind: 'name' });
       } else if (!isLast) {
@@ -59,27 +64,28 @@ function read(glob: string, steps: Step[]): void {
         end++; // The slash belongs to it.
       } else {
         // The slash before it, if there is one that no `folders` took.
-        if (steps.at(-1)?.kind === 'character') steps[steps.length - 1] = { kind: 'below' };
+        if (steps.at(-1)?.kind === 'character') {
+          steps[at - 1] = { kind: 'below' };
+          passages.push([at - 1, at + 1]);
+        }
         steps.push({ kind: 'rest' });
       }
       i = end - 1;
     } else if (c === '?') {
       steps.push({ kind: 'any' });
     } else if (c === '{' && starts[i]) {
-      groups.push({ alternative: steps.length, exits: [] });
-      steps.push({ kind: 'either', to: 0 });
+      groups.push({ first: at, exits: [] });
+      steps.push({ kind: 'nothing' });
+      passages.push([at, at + 1]);
       start = i + 1;
     } else if (c === ',' && group !== undefined) {
-      group.exits.push(steps.length);
-      steps.push({ kind: 'goTo', to: 0 });
-      steps[group.alternative] = { kind: 'either', to: steps.length };
-      group.alternative = steps.length;
-      steps.push({ kind: 'either', to: 0 });
+      group.exits.push(at);
+      steps.push({ kind: 'nothing' });
+      passages.push([group.first, at + 1]);
       start = i + 1;
     } else if (c === '}' && group !== undefined) {
       groups.pop();
-      steps[group.alternative] = { kind: 'goTo', to: group.alternative + 1 };
-      for (const exit of group.exits) steps[exit] = { kind: 'goTo', to: steps.length };
+      for (const exit of group.exits) passages.push([exit, at]);
     } else {
       steps.push({ kind: 'character', code: c.charCodeAt(0) });
     }
@@ -106,8 +112,8 @@ interface Position {
 }
 
 /**
- * How many steps are followed together. A position says how far each glob has come, so hundreds of
- * globs have far more of them than there is room for: they are followed in groups.
+ * How many characters of globs are followed together. A position says how far each glob has come, so
+ * hundreds of globs have far more of them than there is room for: they are followed in groups.
  */
 const MAX_TOGETHER = 512;
 
@@ -119,6 +125,7 @@ const MAX_KEPT = 1 << 14;
 
 /** Globs that are followed together. */
 class Group {
+  private readonly steps: Step[] = [];
   /** The class of a character, by its code: those that no step names lead to the same places, so they are one, 0. */
   private readonly classOf: number[] = [];
   private classes = 1;
@@ -126,7 +133,11 @@ class Group {
   private readonly moves: Array<{ on: Bits; stay: Bits }> = [];
   private readonly folders: Bits;
   private readonly ends: Bits;
-  /** Where the steps that go on without a character, too, lead: from one step to another, in order. */
+  /**
+   * The passages, by the steps they are from. Those from a brace group to its alternatives, and from these to what
+   * follows it, are taken together: four numbers say that from any of some steps, a word of bits and its place, they
+   * lead to some others.
+   */
   private readonly passages: Int32Array;
   /** By the hash of their steps. */
   private readonly kept = new Map<number, Position[]>();
@@ -135,17 +146,30 @@ class Group {
   /** For what is not kept: the position a path is at, and the one it comes to. */
   private readonly loose: readonly Position[];
 
-  constructor(private readonly steps: readonly Step[], starts: ReadonlySet<number>) {
+  constructor(globs: readonly string[]) {
+    const { steps } = this;
+    const passages: Passage[] = [];
+    const starts = new Set<number>();
+    for (const glob of globs) {
+      starts.add(steps.length);
+      read(glob, steps, passages);
+    }
+    const together: number[] = [];
+    for (const [from, to] of passages.sort(([a], [b]) => a - b)) {
+      const last = together.length - 4;
+      const isNext = together[last + 1] === from >> 5 && together[last + 3] === to >> 5;
+      if (isNext && (together[last] === 1 << from || together[last + 2] === 1 << to)) {
+        together[last] |= 1 << from;
+        together[last + 2] |= 1 << to;
+      } else {
+        together.push(1 << from, from >> 5, 1 << to, to >> 5);
+      }
+    }
+    this.passages = Int32Array.from(together);
     this.classOf[SLASH] = this.classes++;
     for (const step of steps) if (step.kind === 'character') this.classOf[step.code] ??= this.classes++;
     this.folders = bitsOf(steps, ({ kind }) => kind === 'folders');
     this.ends = bitsOf(steps, ({ kind }) => kind === 'end');
-    this.passages = Int32Array.from(steps.flatMap((step, at) => {
-      if (step.kind === 'either') return [at, at + 1, at, step.to];
-      if (step.kind === 'goTo') return [at, step.to];
-      if (step.kind === 'below') return [at, at + 2];
-      return step.kind === 'character' || step.kind === 'any' || step.kind === 'end' ? [] : [at, at + 1];
-    }));
     this.loose = [bitsOf(steps, (_, at) => starts.has(at)), bitsOf(steps, () => false)].map(bits => ({ steps: bits, isEnd: false, isNowhere: false }));
     this.start = this.keep(this.pass(this.loose[0]));
   }
@@ -178,20 +202,19 @@ class Group {
       carry = left >>> 31;
     }
     this.pass(to);
-    // Within a folder, `folders` stays without going on: that is for the start of the next one.
+    // Within a folder, `folders` stays without a passage: that is for the start of the next one.
     if (code !== SLASH) for (let i = 0; i < on.length; i++) to.steps[i] |= from.steps[i] & this.folders[i];
     const next = this.keep(to);
     if (from.next !== undefined && next.next !== undefined) from.next[its] = next;
     return next;
   }
 
-  /** Adds the steps that those of a position lead to without a character. They come after them, so once through is enough. */
+  /** Adds the steps that the passages of a position lead to. They are later ones, so once through is enough. */
   private pass(position: Position): Position {
+    const { passages } = this;
     const { steps } = position;
-    for (let i = 0; i < this.passages.length; i += 2) {
-      const from = this.passages[i];
-      const to = this.passages[i + 1];
-      if ((steps[from >> 5] & (1 << from)) !== 0) steps[to >> 5] |= 1 << to;
+    for (let i = 0; i < passages.length; i += 4) {
+      if ((steps[passages[i + 1]] & passages[i]) !== 0) steps[passages[i + 3]] |= passages[i + 2];
     }
     return position;
   }
@@ -229,18 +252,18 @@ export class GlobSet {
   private readonly groups: Group[] = [];
 
   constructor(globs: readonly string[]) {
-    let steps: Step[] = [];
-    let starts = new Set<number>();
+    let together: string[] = [];
+    let length = 0;
     for (const glob of new Set(globs)) {
-      if (steps.length >= MAX_TOGETHER) {
-        this.groups.push(new Group(steps, starts));
-        steps = [];
-        starts = new Set();
+      if (length >= MAX_TOGETHER) {
+        this.groups.push(new Group(together));
+        together = [];
+        length = 0;
       }
-      starts.add(steps.length);
-      read(glob.replace(/\\/g, '/'), steps);
+      together.push(glob.replace(/\\/g, '/'));
+      length += glob.length + 1;
     }
-    if (starts.size > 0) this.groups.push(new Group(steps, starts));
+    if (together.length > 0) this.groups.push(new Group(together));
   }
 
   /** How many positions are kept (for tests). */
