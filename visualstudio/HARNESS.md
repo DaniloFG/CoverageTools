@@ -182,6 +182,8 @@ The first three and the last are what the tests of Roslyn set, and nothing was t
 - A pane of the Output window that nothing was written to has no document, and answers `E_FAIL`.
 - It takes no height for a window that is docked: `E_FAIL`. The edge between the window and the editor is dragged with the mouse.
 - "Dependencies" is `*Dependencies` to the automation model. `SelectInSolutionExplorer` takes the name on the screen.
+- `UIHierarchyItem.Select` with `vsUISelectionTypeToggle` adds an item to those that are selected, but takes the solution out. A click with the Ctrl key adds it to any.
+- `Command.IsAvailable` may still be what it was a moment ago. It is read until it is what is expected.
 - `ActivityLog.xml` is not well formed until Visual Studio ends, begins with a comment that has an error as an example, and is kept open: it is read entry by entry, sharing it for writing.
 
 **The mouse**

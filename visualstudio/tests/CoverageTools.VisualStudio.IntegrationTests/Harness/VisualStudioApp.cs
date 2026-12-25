@@ -15,6 +15,9 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 /// </summary>
 public sealed class VisualStudioApp : IDisposable
 {
+    private const string SolutionExplorerTree = "SolutionExplorer";
+    private static readonly Condition IsTreeItem = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TreeItem);
+
     private static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SolutionLimit = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan CallLimit = TimeSpan.FromMinutes(2);
@@ -207,57 +210,73 @@ public sealed class VisualStudioApp : IDisposable
     /// Selects an item in Solution Explorer, by the names on the screen on the way to it from the solution: a project, a
     /// folder, a file. Without names, selects the solution itself.
     /// </summary>
-    public void SelectInSolutionExplorer(params string[] names) => SelectAllInSolutionExplorer([names]);
-
-    /// <summary>Selects several items together, as a click with the Ctrl key does.</summary>
-    /// <param name="items">The names on the way to each.</param>
-    public void SelectAllInSolutionExplorer(IReadOnlyList<string[]> items)
+    public void SelectInSolutionExplorer(params string[] names)
     {
-        var all = string.Join(" and ", items.Select(names => names.Length == 0 ? "the solution" : string.Join(" > ", names)));
-        HarnessLog.Write($"select {all} in Solution Explorer");
+        HarnessLog.Write($"select {string.Join(" > ", names)} in Solution Explorer");
         Dte(dte => dte.ToolWindows.SolutionExplorer.Parent.Activate());
 
         // Expanding a node starts to fill it, and it is only full some time later.
         var there = "";
         Wait.Until(
-            $"{all} in Solution Explorer",
+            $"{string.Join(" > ", names)} in Solution Explorer",
             () => Dte(dte =>
             {
-                var explorer = dte.ToolWindows.SolutionExplorer;
-                var nodes = new List<EnvDTE.UIHierarchyItem>();
-                foreach (var names in items)
+                var node = dte.ToolWindows.SolutionExplorer.UIHierarchyItems.Item(1);
+                foreach (var name in names)
                 {
-                    var node = explorer.UIHierarchyItems.Item(1);
-                    foreach (var name in names)
+                    node.UIHierarchyItems.Expanded = true;
+
+                    // The name of "Dependencies" comes with an asterisk in front that the screen does not show.
+                    var children = node.UIHierarchyItems.Cast<EnvDTE.UIHierarchyItem>().ToLookup(child => child.Name.TrimStart('*'));
+                    there = string.Join(", ", children.Select(child => child.Key));
+                    if (children[name].FirstOrDefault() is not { } next)
                     {
-                        node.UIHierarchyItems.Expanded = true;
-
-                        // The name of "Dependencies" comes with an asterisk in front that the screen does not show.
-                        var children = node.UIHierarchyItems.Cast<EnvDTE.UIHierarchyItem>().ToLookup(child => child.Name.TrimStart('*'));
-                        there = $"The last level opened has: {string.Join(", ", children.Select(child => child.Key))}.";
-                        if (children[name].FirstOrDefault() is not { } next)
-                        {
-                            return false;
-                        }
-
-                        node = next;
+                        return false;
                     }
 
-                    nodes.Add(node);
+                    node = next;
                 }
 
-                nodes[0].Select(EnvDTE.vsUISelectionType.vsUISelectionTypeSelect);
-                foreach (var node in nodes.Skip(1))
-                {
-                    node.Select(EnvDTE.vsUISelectionType.vsUISelectionTypeToggle);
-                }
-
-                var selected = ((Array)explorer.SelectedItems).Cast<EnvDTE.UIHierarchyItem>().Select(item => item.Name).ToArray();
-                there = $"Selected: {string.Join(", ", selected)}.";
-                return selected.Length == nodes.Count;
+                node.Select(EnvDTE.vsUISelectionType.vsUISelectionTypeSelect);
+                return true;
             }),
             ScreenLimit,
-            () => there);
+            () => $"The last level opened has: {there}.");
+    }
+
+    /// <summary>
+    /// Selects several items together, as a person does: one, and each of the others by a click with the Ctrl key down. The automation model does not do
+    /// it with the solution: what it adds takes the place of that.
+    /// </summary>
+    /// <param name="items">The names on the way to each; none for the solution, which has to be the first.</param>
+    public void SelectAllInSolutionExplorer(IReadOnlyList<string[]> items)
+    {
+        // To select an item also opens the way to it. The first one is the last here, as it has to stay selected.
+        foreach (var names in items.Reverse())
+        {
+            SelectInSolutionExplorer(names);
+        }
+
+        foreach (var names in items.Skip(1))
+        {
+            HarnessLog.Write($"select {string.Join(" > ", names)} too");
+            FindInSolutionExplorer(names).ControlClick();
+        }
+
+        string[] selected = [];
+        Wait.Until(
+            $"{items.Count} items to be selected in Solution Explorer",
+            () =>
+            {
+                selected = FindElement(SolutionExplorerTree)
+                    .FindAll(TreeScope.Subtree, new AndCondition(IsTreeItem, new PropertyCondition(SelectionItemPattern.IsSelectedProperty, true)))
+                    .Cast<AutomationElement>()
+                    .Select(item => item.Current.Name)
+                    .ToArray();
+                return selected.Length == items.Count;
+            },
+            ScreenLimit,
+            () => $"Selected: {string.Join(", ", selected)}.");
     }
 
     /// <summary>Builds a project, by its name, and waits until that ends.</summary>
@@ -542,6 +561,22 @@ public sealed class VisualStudioApp : IDisposable
 
     // The codes of Windows are known by their hexadecimal form.
     private string ExitCode => tree.Root.ExitCode < 0 ? $"0x{tree.Root.ExitCode:X8}" : $"{tree.Root.ExitCode}";
+
+    /// <summary>An item of Solution Explorer that is on the screen, by the names on the way to it.</summary>
+    private AutomationElement FindInSolutionExplorer(string[] names) => FindElement(
+        $"{string.Join(" > ", names)} on the screen",
+        window =>
+        {
+            // The solution is the only one at the top.
+            var item = window.Find(SolutionExplorerTree)?.FindFirst(TreeScope.Children, IsTreeItem);
+            foreach (var name in names)
+            {
+                item = item?.FindFirst(TreeScope.Children, new AndCondition(IsTreeItem, new PropertyCondition(AutomationElement.NameProperty, name)));
+            }
+
+            return item;
+        },
+        limit: null);
 
     private AutomationElement FindElement(string what, Func<AutomationElement, AutomationElement?> find, TimeSpan? limit) => Wait.For(
         what,
