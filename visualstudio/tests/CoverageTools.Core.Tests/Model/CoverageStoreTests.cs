@@ -305,6 +305,21 @@ public class CoverageStoreTests
     }
 
     [Fact]
+    public void An_old_replacement_does_not_bring_back_a_project_that_was_cleared_after_a_later_one()
+    {
+        var store = Store();
+        foreach (var clear in new Action[] { () => store.Clear(), () => store.Clear("p") })
+        {
+            store.Replace("p", new Interrupted([Files.Of("/w/first.ts", (1, 1))], () =>
+            {
+                store.Replace("p", [Files.Of("/w/second.ts", (1, 1))]);
+                clear();
+            }));
+            Assert.Empty(store.Snapshot().Projects);
+        }
+    }
+
+    [Fact]
     public void A_replacement_takes_the_place_of_what_was_added_while_it_was_at_work()
     {
         var store = Store();

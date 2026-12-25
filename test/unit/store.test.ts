@@ -205,4 +205,12 @@ test('of the replacements of a project that overlap, the last one to start wins,
   goOn[3]();
   await fourth;
   expect(held()).toEqual(['run']);
+
+  // Cleared is not older than it, either.
+  const fifth = start('fifth');
+  store.replace('a', [file('/run/f.ts', [[1, 1]])]);
+  store.clear();
+  goOn[4]();
+  await fifth;
+  expect(store.keys()).toEqual([]);
 });
