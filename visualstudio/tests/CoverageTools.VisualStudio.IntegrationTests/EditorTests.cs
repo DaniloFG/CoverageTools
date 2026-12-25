@@ -41,7 +41,7 @@ public sealed class EditorTests(ExtensionFixture fixture) : ExtensionTest(fixtur
         Eventually.Equal(MarksOf(Discounts), Editor.ReadMarks);
         try
         {
-            Editor.InsertLineAtTheTop("// Checked by the accountants.");
+            Editor.InsertAtTheTop("// Checked by the accountants.\n");
             Eventually.Equal(MarksOf(Discounts, moved: 1), Editor.ReadMarks);
             Assert.Equal(Expected.Margin(Discounts), Editor.MarginText);
 

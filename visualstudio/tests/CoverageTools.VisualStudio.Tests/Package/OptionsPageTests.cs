@@ -40,7 +40,7 @@ public class OptionsPageTests
     public async Task Without_the_settings_of_Visual_Studio_the_options_are_the_default_ones_and_it_can_be_told()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        var page = new OptionsPage(ThreadHelper.JoinableTaskContext, settings: null);
+        var page = new OptionsPage(ThreadHelper.JoinableTaskContext);
         page.LoadSettingsFromStorage();
 
         Assert.False(page.WasRead);

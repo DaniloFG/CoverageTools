@@ -104,7 +104,7 @@ public sealed class WindowTests(SampleFixture fixture)
 - **`app.Check` around the body of every test.** It is what writes the report when the test fails (photographs, windows, output, activity log) and closes the dialog or the menu that was left open, so that the tests after it do not fail for the same reason.
 - **The fixture copies the folder of the solution** and opens the copy (`fixture.SolutionDirectory`): tests may write to it. The names of the folders above it change from run to run.
 - **Tests run in no particular order**, in the same Visual Studio: each opens what it needs, and counts on nothing being closed. The classes, though, have always run by the name of their files.
-- **A test may end Visual Studio**: `app.Quit(limit)` gives the exit code, and the next test that takes `fixture.App` opens another one, with an `ActivityLog-2.xml`. It takes half a minute, so its place is the last class.
+- **A test may end Visual Studio**: `app.Quit(limit)` gives the exit code, and the next test that takes `fixture.App` opens another one, with an `ActivityLog-2.xml`. It takes half a minute, so its place is the last class. One that needs a Visual Studio in which nothing was opened yet is in the first.
 - **A Visual Studio that ends on its own fails the test that was using it**, or the next one if none was, and the one after that has another. There is one exception, once in a run: when it ends while it opens and its activity log has nothing about the package yet, nothing of the extension had run, and it is opened again. The log says so in capitals, with the cause, and the page of the run has a warning.
 - **The project of the tests needs nothing that it does not have.** The tests run in 64 bits, and the attribute above turns the parallelism off without a file of settings.
 - **Nothing is ready when the call returns.** `FindElement`, `WaitForOutput`, `WaitForPackage` and `SelectInSolutionExplorer` wait on their own, and say what there was instead when the time runs out. For anything else there is `Wait.Until`.
@@ -113,12 +113,14 @@ public sealed class WindowTests(SampleFixture fixture)
 |---|---|
 | Run a command | `app.ExecuteCommand("Name.OfCommand")`, or `app.ExecuteCommand(commandSet, id)`. `app.IsCommandAvailable(commandSet, id)` asks its `BeforeQueryStatus` first |
 | Run it on an item | `app.SelectInSolutionExplorer("Project", "Folder", "File.cs")`; with no names, the solution |
+| Select several items together | `app.SelectAllInSolutionExplorer([["Project"], ["Project", "Folder", "File.cs"]])` |
 | See it in the context menu | `app.FindElement(ControlType.TreeItem, "File.cs").RightClick()`, then `app.FindElement(ControlType.MenuItem, "Run Coverage")` |
 | Read what was written | `app.WaitForOutput("Coverage Tools", text, limit)`, `app.ReadOutputPane(name)` |
 | Read the window or the margin | `app.FindElement(automationId)`, `.Find(…)` below it, `.Text()` |
 | Operate it | `.Click()` does it without the mouse. `.DoubleClick()`, `.RightClick()` and `.Press(Keys.Down, Keys.Enter)` are the real ones, and `.SetText(…)` fills a box |
 | Find out what there is to look for | `HarnessLog.Write(string.Join("\n", element.DescribeTree()))` |
 | Open a file | `app.OpenDocument(path, line)` |
+| Build a project | `app.Build("Project")`, which returns once that ends, with how many failed |
 | Close and open the solution | `app.CloseSolution()`, `app.OpenSolution(path)` |
 | Read a tip | `.HoverAt(place)` on what has it, and then `app.FindElement` for a `ControlType.ToolTip` |
 | Read a colour | `Photo.ColorsAt(places)` |

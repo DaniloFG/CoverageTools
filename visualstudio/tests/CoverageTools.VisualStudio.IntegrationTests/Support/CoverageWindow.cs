@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using System.Windows.Forms;
 using CoverageTools.VisualStudio.IntegrationTests.Harness;
@@ -13,6 +14,9 @@ public sealed class CoverageWindow(VisualStudioApp app)
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
     public string Caption => app.Dte(dte => dte.Windows.Item(Ids.ToolWindow.ToString("B")).Caption);
+
+    /// <summary>Whether Visual Studio has made the window since it opened, in sight or not. To ask it for the window may make it.</summary>
+    public bool WasMade => app.Dte(dte => dte.Windows.Cast<EnvDTE.Window>().Any(window => KindOf(window) == Ids.ToolWindow));
 
     /// <summary>The sum of the files that the filter lets through.</summary>
     public string Total => FindInSight(AutomationIds.Total).Text();
@@ -132,6 +136,19 @@ public sealed class CoverageWindow(VisualStudioApp app)
         }
 
         DockedWindow.SetHeight(frame, () => Content.Bounds().Height, height);
+    }
+
+    // Some windows of Visual Studio do not say of what kind they are.
+    private static Guid KindOf(EnvDTE.Window window)
+    {
+        try
+        {
+            return Guid.TryParse(window.ObjectKind, out var kind) ? kind : Guid.Empty;
+        }
+        catch (COMException)
+        {
+            return Guid.Empty;
+        }
     }
 
     private static double MiddleOf(System.Windows.Rect bounds) => bounds.Top + (bounds.Height / 2);

@@ -66,7 +66,7 @@ public class PackageCommandsTests
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         var navigator = new Lazy<IUncoveredLineNavigator>(() => throw new NotSupportedException());
         var tasks = new LooseTasks(ThreadHelper.JoinableTaskFactory, _log.Add);
-        PackageCommands.Register(_menu, new CommandTable(_service, navigator, () => ["/w/a"], tasks, _log.Add));
+        PackageCommands.Register(_menu, PackageCommands.Of(new CommandTable(_service, navigator, () => ["/w/a"], tasks, _log.Add)));
     }
 
     private MenuCommand Command(int id) => _menu.Commands.Single(command => command.CommandID.ID == id);

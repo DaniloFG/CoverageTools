@@ -136,10 +136,12 @@ public class ServiceCoreTests
     {
         using var core = Core(factory);
         _engine.Raise(Failure);
-        _host.Prepare = (progress, _) =>
+        // Until it is seen here: with nothing to wait for, the run may end before this thread goes on.
+        var seen = new TaskCompletionSource();
+        _host.Prepare = async (progress, _) =>
         {
+            await seen.Task;
             progress.Report(new RunProgress("Waiting for the build", 0, 0));
-            return Task.CompletedTask;
         };
         _engine.Run = (progress, _) =>
         {
@@ -150,6 +152,7 @@ public class ServiceCoreTests
         var run = core.RunAllAsync();
         Assert.True(_state.Current.IsRunning);
         Assert.Empty(_state.Current.Notices);
+        seen.SetResult();
         await run.WaitAsync(Limit);
 
         Assert.False(_state.Current.IsRunning);

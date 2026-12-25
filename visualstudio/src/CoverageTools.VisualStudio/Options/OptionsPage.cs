@@ -4,6 +4,7 @@ using System.Drawing.Design;
 using System.Runtime.InteropServices;
 using CoverageTools.Core;
 using CoverageTools.VisualStudio.Logic.Options;
+using CoverageTools.VisualStudio.Logic.Services;
 using Microsoft.VisualStudio.RpcContracts.Settings;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Threading;
@@ -28,8 +29,15 @@ public sealed class OptionsPage : DialogPage
     {
     }
 
-    /// <param name="settings">Where the options are kept; null for Visual Studio, as everywhere but in a test.</param>
-    internal OptionsPage(JoinableTaskContext joinableTaskContext, ISettingsManager3? settings)
+    /// <summary>The page with the default options, for when Visual Studio cannot read its own.</summary>
+    internal OptionsPage(JoinableTaskContext joinableTaskContext)
+        : base(joinableTaskContext)
+    {
+    }
+
+    /// <summary>Only for the tests: from 17.14 on, Visual Studio does not have the constructor that this one calls.</summary>
+    /// <param name="settings">Where the options are kept.</param>
+    internal OptionsPage(JoinableTaskContext joinableTaskContext, ISettingsManager3 settings)
         : base(joinableTaskContext, settings)
     {
     }
@@ -206,6 +214,16 @@ public sealed class OptionsPage : DialogPage
         {
             Applied?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    /// <summary>
+    /// Does what .NET does the first time that a page is read: finds the options, with all that is said of each, and compiles their code. It takes longer
+    /// than the reading, and can be done on any thread.
+    /// </summary>
+    internal static void Prepare()
+    {
+        foreach (PropertyDescriptor option in TypeDescriptor.GetProperties(typeof(OptionsPage))) _ = option.Attributes;
+        AheadOfTime.Compile(typeof(OptionsPage), typeof(EditedOptions));
     }
 
     internal ExtensionOptions ToOptions() => _options.ToOptions();
