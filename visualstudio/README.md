@@ -21,19 +21,7 @@ Coverage Tools is an **accumulator**. It keeps the coverage of every test
 project of your solution in memory and shows all of it together, whatever mix
 of .NET, Node and Python projects it has:
 
-```
-Coverage - 78.35%
-                                                     Lines   Branches
-  Total                       ████████░░  78.35%     76/97      21/30
-
-  ▾ jobs                      █████████░  85.71%     12/14        3/4
-      cleanup.py              █████████░  85.71%     12/14        3/4
-  ▾ Orders.Api/Services       ████████░░  76.19%     48/63      13/20
-      OrderService.cs         █████████░  90.91%     40/44      11/14
-      TaxService.cs           ████░░░░░░  42.11%      8/19        2/6
-  ▾ web/src/components        ████████░░  80.00%     16/20        5/6
-      Cart.tsx                ████████░░  80.00%     16/20        5/6
-```
+![The Coverage window under the editor: the total of the solution at the top, and each file of the .NET and Node projects with its bar, its percentage, its lines and its branches](images/window.png)
 
 - **Accumulates across projects.** Running one project updates only that
   project's numbers. Everything else stays on screen.
@@ -116,6 +104,8 @@ runs everything.
    that switches between one project at a time and several. With a single test
    project there is nothing to choose from: it just runs.
 
+   ![The Run Coverage dialog, with two of the three test projects ticked](images/picker.png)
+
    **Or run everything.** `Run All Coverage`, in the same menu, runs every test
    project without asking.
 
@@ -134,9 +124,13 @@ runs everything.
    color of each line. From there, `Go to Next Uncovered Line` and
    `Go to Previous Uncovered Line` take you through the rest of the file.
 
+   ![A C# file with the stripe next to its line numbers: green, yellow and red, and the tip of a line that says "Partially covered: 1 of 2 branches"](images/editor.png)
+
 4. **Run one target.** Right-click the solution, a project, a folder or a test
    file in the Solution Explorer and choose `Run Coverage`. It works on several
    selected items too.
+
+   ![The right-click menu of a test project in the Solution Explorer, with Run Coverage in it](images/solution-explorer.png)
 
 5. **Or just use your terminal.** Run your tests with coverage as you always
    do. The window updates when the report is written.
@@ -331,7 +325,7 @@ You only need the ones your solution uses.
   Python interpreter, and the extension starts no program that you did not ask
   for.
 - **Reports from another machine**, such as a build server or a container, are
-  left out when none of their files is found on yours.
+  left out when none of their files is found on yours, and the output says so.
 - **Test Explorer is separate.** A run made there is detected only if it writes
   one of the reports listed above.
 
@@ -343,6 +337,10 @@ You only need the ones your solution uses.
 - **.NET projects are never run in parallel with each other**, because their
   builds share the projects they reference. Parallel mode speeds up solutions
   that mix stacks, or that have several Node or Python projects.
+- **Building while coverage runs.** A run waits for the build that is under way.
+  One that begins later can write to the same files: the run can fail, or covered
+  code can come out as not covered. The window then says that a build began, so
+  that you can run coverage again.
 - **With a folder open instead of a solution**, the right-click menu of the
   Solution Explorer has no `Run Coverage`. Choose projects with
   `Run Coverage...` instead.
@@ -363,7 +361,9 @@ You only need the ones your solution uses.
   those classes, or their folder. A class that declares no test of its own
   counts as a test class when it has a base class and its name ends in `Test`,
   `Tests`, `Spec` or `Specs`, or when the name of its base class does
-  (`StorageTestsBase` too); any other runs with the whole project only.
+  (`StorageTestsBase` too); any other runs with the whole project only. With
+  TUnit, what decides is the attribute `[InheritsTests]` on the class, whatever
+  the names.
 - **TUnit and the global namespace.** With TUnit, a partial run that includes
   a test class in the global namespace also runs same-named classes in every
   namespace.

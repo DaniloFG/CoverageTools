@@ -77,7 +77,7 @@ export const dotnetMtpAdapter: Adapter = {
   },
 
   isTestFile(project: Project, file: string, fs: FsReader): Promise<boolean> {
-    return isTestSourceFile(project.dir, file, fs);
+    return isTestSourceFile(project.dir, file, fs, (project.meta.facts as ProjectFacts | undefined)?.framework);
   },
 
   /**
@@ -92,7 +92,7 @@ export const dotnetMtpAdapter: Adapter = {
     const filter: string[] = [];
     if (target.kind === 'partial') {
       if (mtpFilterArgs(facts.framework, ['X']) === undefined) return { steps: [], reportSearchDir: ctx.tmpDir, hint: NO_PARTIAL_HINT };
-      const types = await testTypesOf(target.paths, ctx.settings.exclude, ctx.fs);
+      const types = await testTypesOf(target.paths, ctx.settings.exclude, ctx.fs, facts.framework);
       if (types.length === 0) return { steps: [], reportSearchDir: ctx.tmpDir, hint: NO_TEST_CLASSES_HINT };
       filter.push(...(mtpFilterArgs(facts.framework, types) ?? []));
     }
@@ -105,7 +105,6 @@ export const dotnetMtpAdapter: Adapter = {
       ...filter,
       ...ctx.settings.dotnetExtraArgs,
     ];
-    // A filter that matches no test makes the application exit with code 8 without writing a report.
     const hint = target.kind === 'partial' ? PARTIAL_HINT : HINT;
     return { steps: [{ command: 'dotnet', args, cwd: project.dir }], reportSearchDir: ctx.tmpDir, hint };
   },

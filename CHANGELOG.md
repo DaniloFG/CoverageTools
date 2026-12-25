@@ -50,12 +50,18 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
     `Theory`, `Test`, `TestCase`, `TestCaseSource` or `TestMethod` counts now.
   - Those that only inherit their tests. A class with a base class counts as a
     test class, in the menu too, when its name or the name of its base class
-    ends in `Test`, `Tests`, `Spec` or `Specs`.
+    ends in `Test`, `Tests`, `Spec` or `Specs`. With TUnit it counts when it has
+    `[InheritsTests]` instead, as TUnit runs inherited tests only there.
   - Those that are generic, when a class of the same name in another file runs
     with them.
 - Running only the file of an abstract C# test class with coverage now says that
   its tests run with the classes that derive from it. It used to build the
   project and run no test.
+- A C# file without tests no longer counts as a test file because of an index, a
+  list or a pattern named `Test`, `Fact` or `Theory`, as in
+  `{ [Kind.Test] = 1 }`.
+- A partial run in which Microsoft.Testing.Platform finds no test says so. It
+  used to say that tests failed.
 - In a folder with projects of different stacks (say a `package.json` next to
   a `pyproject.toml` or a `.csproj`), each report now counts for the project
   whose tool wrote it, which the extension tells by the name of the report:
@@ -90,6 +96,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   longer taken for a file that is not a report.
 - On Windows, a report that names its files without a drive, as `/src/a.cs`, shows
   its coverage also when the project is on another drive than VS Code.
+- On Windows, a folder opened from a network drive, such as `Z:\repo`, shows its
+  coverage on the files you opened also when the tool names them by the share,
+  `\\server\share\repo`, as pytest-cov does. So does a folder opened through a
+  link.
+- A run whose report names only files that are not there keeps the earlier
+  coverage and says so in the output. A full run used to empty it without a word.
 - A report that names files in a folder you may not open, as one made in a
   container does with `/root/app/a.py`, shows its coverage, no longer an error.
 - A report that lists the same file tens of thousands of times, as some do for
@@ -99,7 +111,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Running thousands of selected test files no longer freezes VS Code, and neither
   does a folder with thousands of them that appears in a project, as with a
   checkout.
-- Tests that write megabytes without a line break no longer keep VS Code busy.
+- Tests that write megabytes without a line break no longer keep VS Code busy, and
+  what they write is shown as it comes, in pieces of 65,536 characters.
 - The warning that some reports of a run could not be read gives the right number
   of them. With one of three unreadable, it said that 2 of 1 were loaded.
 
@@ -107,7 +120,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - On Windows, a coverage report can no longer make VS Code connect to a server of
   its choice, by naming a file such as `\\server\share\a.cs`. Such files are
-  looked for only on a server where the report itself or a workspace folder is.
+  looked for only on a server where the report itself or a workspace folder is,
+  by the path it was opened with or by its real one.
 - On Windows, a program such as `python.exe` or `dotnet.exe` in the folder of a
   project no longer runs in place of the installed one.
 - The settings of a repository can no longer freeze VS Code with a glob that

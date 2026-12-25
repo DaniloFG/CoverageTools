@@ -52,7 +52,8 @@ public class DotnetSourceGoldenTests
     public void Finds_the_test_classes(string name)
     {
         var @case = Golden.Case(File, "testTypes", name);
-        Golden.Equal(@case["expected"]!, Of(DotnetSource.TestTypesIn(Golden.Text(@case["source"]!))));
+        DotnetTestFramework? framework = (string?)@case["framework"] is { } named ? Enum.Parse<DotnetTestFramework>(named, true) : null;
+        Golden.Equal(@case["expected"]!, Of(DotnetSource.TestTypesIn(Golden.Text(@case["source"]!), framework)));
     }
 
     [Theory]
@@ -82,7 +83,7 @@ public class DotnetSourceGoldenTests
         {
             var files = Tree(rules);
             var paths = Golden.Texts(@case["paths"]).Select(files.At).ToArray();
-            var types = DotnetSource.TestTypesOf(paths, Golden.Texts(@case["exclude"]), files, CancellationToken.None);
+            var types = DotnetSource.TestTypesOf(paths, Golden.Texts(@case["exclude"]), null, files, CancellationToken.None);
             Golden.Equal(Golden.Expected(@case, rules), Of(types));
         }
     }

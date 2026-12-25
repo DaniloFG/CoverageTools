@@ -47,9 +47,12 @@ internal static class ParserCases
         else Assert.Equal(message, actual);
     }
 
-    /// <summary>The place of a golden case: its directory, its roots and the files that exist.</summary>
-    public static ParseContext Context(JToken place, PathRules rules) =>
-        Context((string)place["reportDir"]!, Golden.Texts(place["roots"]), Golden.Texts(place["exists"]), rules);
+    /// <summary>The place of a golden case: its directory, its roots, where they really are and the files that exist.</summary>
+    public static ParseContext Context(JToken place, PathRules rules)
+    {
+        var context = Context((string)place["reportDir"]!, Golden.Texts(place["roots"]), Golden.Texts(place["exists"]), rules);
+        return place["realRoots"] is { } real ? context with { RealRoots = new(() => Golden.Texts(real)) } : context;
+    }
 
     /// <summary>A report in <paramref name="directory"/>, with only these files on the disk, named exactly.</summary>
     public static ParseContext Context(string directory, string[] roots, string[] existing, PathRules? rules = null) =>

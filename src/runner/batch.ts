@@ -124,22 +124,40 @@ export function runBatch(items: readonly RunItem[], deps: BatchDeps): Promise<Ru
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** Logs process output line by line (a log channel stamps every entry); `flush` logs an unfinished last line. */
+/** The longest text that is logged at once, and so the most that is kept of a line that may never end, such as a progress of dots. */
+const MAX_LOGGED = 65_536;
+
+/** Logs process output line by line (a log channel stamps every entry), and a long line in pieces; `flush` logs an unfinished last line. */
 export function lineLogger(log: (msg: string) => void): { write(chunk: string): void; flush(): void } {
   let rest = '';
+  let isBegun = false;
+  /** Logs the pieces that have more of the line after them, and gives what comes after them. */
+  const logPieces = (line: string): string => {
+    let at = 0;
+    for (; line.length - at > MAX_LOGGED; at += MAX_LOGGED) log(line.slice(at, at + MAX_LOGGED));
+    isBegun ||= at > 0;
+    return at === 0 ? line : line.slice(at);
+  };
+  const logEnd = (line: string): void => {
+    const end = logPieces(line);
+    // Nothing may be left of a line whose pieces are logged.
+    if (end !== '' || !isBegun) log(end);
+    isBegun = false;
+  };
   return {
     write(chunk) {
       // Only the new text is searched: a line may come in thousands of pieces.
-      if (!chunk.includes('\n')) {
+      if (chunk.includes('\n')) {
+        const lines = (rest + chunk).split(/\r?\n/);
+        rest = lines.pop() ?? '';
+        lines.forEach(logEnd);
+      } else {
         rest += chunk;
-        return;
       }
-      const lines = (rest + chunk).split(/\r?\n/);
-      rest = lines.pop() ?? '';
-      for (const line of lines) log(line);
+      rest = logPieces(rest);
     },
     flush() {
-      if (rest !== '') log(rest);
+      if (rest !== '') logEnd(rest);
       rest = '';
     },
   };

@@ -7,7 +7,6 @@ public sealed class DotnetMtpAdapter : IAdapter
         "The test project did not write a coverage report. "
         + "Microsoft.Testing.Platform projects need the \"Microsoft.Testing.Extensions.CodeCoverage\" package.";
 
-    /// <summary>A filter that matches no test ends the application without a report, too.</summary>
     private const string PartialHint =
         "The test project did not write a coverage report. Either no test matched the selection, "
         + "or the project lacks the \"Microsoft.Testing.Extensions.CodeCoverage\" package.";
@@ -31,7 +30,8 @@ public sealed class DotnetMtpAdapter : IAdapter
             ? DotnetProjects.Of(Id, candidate, facts, HasFilter(facts), files.Rules)
             : null;
 
-    public bool IsTestFile(Project project, string path, IFileReader files) => DotnetSource.IsTestFile(project.Directory, path, files);
+    public bool IsTestFile(Project project, string path, IFileReader files) =>
+        DotnetSource.IsTestFile(project.Directory, path, files, project.Facts?.Framework);
 
     /// <summary>
     /// The test project is a program, so <c>dotnet run</c> serves every SDK and every mode of <c>dotnet test</c>. Its launch profile is for people.
@@ -40,7 +40,7 @@ public sealed class DotnetMtpAdapter : IAdapter
     {
         var facts = DotnetProjects.FactsOf(project, context.Files);
         if (!target.IsFull && !HasFilter(facts)) return Task.FromResult(DotnetProjects.NothingToRun(context, NoPartialHint));
-        return Task.FromResult(DotnetProjects.Plan(project, target, context, Arguments, target.IsFull ? Hint : PartialHint, cancellationToken));
+        return Task.FromResult(DotnetProjects.Plan(project, facts, target, context, Arguments, target.IsFull ? Hint : PartialHint, cancellationToken));
 
         IReadOnlyList<string> Arguments(IReadOnlyList<DotnetTestType> types, string directory) =>
         [

@@ -108,8 +108,45 @@ public class BatchTextTests
         var started = DateTime.UtcNow;
         for (var i = 0; i < 400_000; i++) lines.Write(".");
         lines.Write("\n");
-        Assert.Equal(400_000, Assert.Single(log).Length);
+        Assert.Equal([.. Enumerable.Repeat(65_536, 6), 6_784], log.Select(line => line.Length));
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(5));
+    }
+
+    [Theory]
+    [InlineData(65_536, "\n", 65_536)]
+    [InlineData(65_537, "\nend\n", 65_536, 1, 3)]
+    [InlineData(65_536, "\r\n", 65_536)]
+    [InlineData(65_536, "\r\r\n", 65_536, 1)]
+    [InlineData(131_072, "\n\nend", 65_536, 65_536, 0, 3)]
+    [InlineData(200_000, "", 65_536, 65_536, 65_536, 3_392)]
+    public void Logs_a_line_of_more_than_65536_characters_in_pieces_which_are_the_same_however_it_comes(int length, string end, params int[] expected)
+    {
+        var text = new string('x', length) + end;
+        foreach (var size in new[] { text.Length, 65_536, 1_000, 7 })
+        {
+            var log = new List<string>();
+            var lines = new LineLogger(log.Add);
+            for (var i = 0; i < text.Length; i += size) lines.Write(text.Substring(i, Math.Min(size, text.Length - i)));
+            lines.Flush();
+            Assert.Equal(expected, log.Select(line => line.Length));
+            Assert.Equal(text.Replace("\r\n", "").Replace("\n", ""), string.Concat(log));
+        }
+    }
+
+    [Fact]
+    public void Does_not_wait_for_the_end_of_a_line_that_may_never_end()
+    {
+        var log = new List<string>();
+        var lines = new LineLogger(log.Add);
+        for (var i = 0; i < 10; i++)
+        {
+            lines.Write(new string('x', 65_536));
+            Assert.Equal(i, log.Count);
+        }
+        lines.Flush();
+        Assert.Equal(10, log.Count);
+        lines.Write("\n");
+        Assert.Equal([""], log.Skip(10));
     }
 
     [Fact]
