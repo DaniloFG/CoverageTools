@@ -260,6 +260,19 @@ public sealed class VisualStudioApp : IDisposable
             () => there);
     }
 
+    /// <summary>Builds a project, by its name, and waits until that ends.</summary>
+    /// <returns>How many projects failed.</returns>
+    public int Build(string project)
+    {
+        HarnessLog.Write($"build {project}");
+        return Dte(dte =>
+        {
+            var build = dte.Solution.SolutionBuild;
+            build.BuildProject(build.ActiveConfiguration.Name, ProjectsOf(dte).Single(one => one.Name == project).UniqueName, WaitForBuildToFinish: true);
+            return build.LastBuildInfo;
+        });
+    }
+
     /// <summary>Waits for a control, by its AutomationId, in the main window or in any other one that Visual Studio has open.</summary>
     public AutomationElement FindElement(string automationId, TimeSpan? limit = null) =>
         FindElement($"the control \"{automationId}\"", window => window.Find(automationId), limit);

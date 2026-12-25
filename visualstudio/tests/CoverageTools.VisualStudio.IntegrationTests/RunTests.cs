@@ -98,4 +98,24 @@ public sealed class RunTests(ExtensionFixture fixture) : ExtensionTest(fixture)
             for (var i = 0; i < edits.Length; i++) File.WriteAllBytes(edits[i].Path, before[i]);
         }
     });
+
+    [Fact]
+    public void A_build_that_begins_during_a_run_is_told_of_in_the_window() => App.Check(() =>
+    {
+        using var slow = new SlowTest(Shop);
+        var output = Runs.Follow(() => Pick(Shop.Orders));
+        slow.WaitForStart(Runs, output);
+
+        // Of a project that has nothing to do with the run, so both end well.
+        Assert.Equal(0, App.Build("Shop.Shipping"));
+        slow.LetGo();
+
+        output.WaitForEnd([Shop.Orders]);
+        Assert.Equal([$"{Shop.Orders}: ok"], output.Finished);
+        const string Notice = "A build began during this run, and both can write to the same files. "
+            + "If the run failed or its numbers look wrong, run coverage again.";
+        Eventually.Equal(Notice, () => Window.Notice);
+        App.Screenshot("window-build");
+        Window.Dismiss();
+    });
 }
