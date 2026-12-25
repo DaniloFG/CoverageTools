@@ -14,8 +14,6 @@ internal sealed record CoverageEngineSessionEvents(Action<string> Log, Action Di
 /// <remarks>Any thread. No member waits for the disk: what does is done on a pool thread, one thing at a time.</remarks>
 internal sealed class CoverageEngineSession
 {
-    private const string SettingsFolder = ".vscode";
-
     /// <summary>How long the settings of a folder are not written before they are read again.</summary>
     private static readonly TimeSpan QuietSettings = TimeSpan.FromMilliseconds(750);
 
@@ -65,8 +63,8 @@ internal sealed class CoverageEngineSession
     {
         (_services, _roots, _user, _tell) = (services, roots, user, tell);
         _rules = services.MakeReader().Rules;
-        _untilRead = new Countdown(services.Clock);
-        _untilPublished = new Countdown(services.Clock);
+        _untilRead = new Countdown(services.Clock, tell.Log);
+        _untilPublished = new Countdown(services.Clock, tell.Log);
         _suppressions = new RunSuppressions(services.Clock);
         _store = new CoverageStore(tell.Log, _rules);
         _store.Changed += (_, _) => PublishOnceQuiet();
@@ -88,8 +86,9 @@ internal sealed class CoverageEngineSession
             Events = _fileEvents,
             Reports = services.Reports,
             Coverage = _store,
+            Move = _store.Move,
             MakeReader = services.MakeReader,
-            Projects = () => Discovery.Projects,
+            Projects = () => Discovery is { Phase: DiscoveryPhase.Ready } known ? known.Projects : null,
             IsSuppressed = _suppressions.IsSuppressed,
             Log = tell.Log,
             Clock = services.Clock,
@@ -202,7 +201,8 @@ internal sealed class CoverageEngineSession
         if (state is null) return [];
         var files = _services.MakeReader();
         var items = new List<RunItem>();
-        foreach (var path in paths)
+        // Visual Studio also has items that are nowhere on the disk.
+        foreach (var path in paths.Where(_rules.IsAbsolute))
         {
             var place = _rules.Resolve(_rules.Canonical(path));
             var kind = files.KindOf(place);
@@ -226,6 +226,7 @@ internal sealed class CoverageEngineSession
 
     public void ClearCoverage()
     {
+        _reports.Forget();
         _store.Clear();
         _ = Task.Run(PublishCoverage);
     }
@@ -377,13 +378,14 @@ internal sealed class CoverageEngineSession
         _discovery = new DiscoveryStatus(DiscoveryPhase.Ready, state?.Projects ?? [], state?.RunnablePaths ?? PathSet.Empty);
         _ready.TrySetResult(true);
         _tell.DiscoveryChanged();
+        Do(_reports.ProjectsChanged);
     }
 
     private void OnFileEvent(FileEvent e)
     {
         // Of a folder that is moved, or created faster than it can be watched, nothing is told but that.
         if (_rules.Comparer.Equals(e.RelativePath, WorkspaceSettings.RelativePath)
-            || (e.Kind != FileEventKind.Changed && _rules.Comparer.Equals(e.RelativePath, SettingsFolder)))
+            || (e.Kind != FileEventKind.Changed && _rules.Comparer.Equals(e.RelativePath, WatchedFolders.SettingsFolder)))
         {
             ReadOnceQuiet();
         }

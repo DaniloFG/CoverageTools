@@ -10,9 +10,10 @@ export interface MergedEntry { path: string; parts: readonly FileCoverageData[];
 export class CoverageStore {
   private readonly projects = new Map<string, readonly FileCoverageData[]>();
   private readonly listeners = new Set<() => void>();
-  /** The number of the last replacement in slices that started; it never starts over, so each has its own. */
+  private readonly clearListeners = new Set<() => void>();
+  /** The number of the last replacement that started; it never starts over, so each has its own. */
   private lastReplacement = 0;
-  /** By project, the number of the one that is to take its place. */
+  /** By project, the number of its last replacement, the one that counts. Kept when the project is cleared. */
   private readonly replacements = new Map<string, number>();
   private readonly reported = new Set<() => void>();
   private mergedCache: readonly MergedEntry[] | undefined;
@@ -26,7 +27,7 @@ export class CoverageStore {
 
   /** Replaces everything a project holds. An empty list keeps the project, with no files. */
   replace(key: string, files: readonly FileCoverageData[]): void {
-    this.replacements.delete(key);
+    this.replacements.set(key, ++this.lastReplacement);
     const current = this.projects.get(key);
     if (current !== undefined && current.length === 0 && files.length === 0) return;
     this.projects.set(key, unionFileLists(files, []));
@@ -39,18 +40,14 @@ export class CoverageStore {
    * started meanwhile wins; this one then changes nothing.
    */
   async replaceInSlices(key: string, files: readonly FileCoverageData[], options?: SliceOptions): Promise<void> {
-    const ticket = ++this.lastReplacement;
-    this.replacements.set(key, ticket);
-    try {
-      const next = await unionFileListsInSlices(files, [], options);
-      if (this.replacements.get(key) !== ticket) return;
-      const current = this.projects.get(key);
-      if (current !== undefined && current.length === 0 && next.length === 0) return;
-      this.projects.set(key, next);
-      this.changed();
-    } finally {
-      if (this.replacements.get(key) === ticket) this.replacements.delete(key);
-    }
+    const replacement = ++this.lastReplacement;
+    this.replacements.set(key, replacement);
+    const next = await unionFileListsInSlices(files, [], options);
+    if (this.replacements.get(key) !== replacement) return;
+    const current = this.projects.get(key);
+    if (current !== undefined && current.length === 0 && next.length === 0) return;
+    this.projects.set(key, next);
+    this.changed();
   }
 
   /** Adds coverage to a project, summing it with what the project already holds. */
@@ -78,9 +75,27 @@ export class CoverageStore {
     }
   }
 
+  /**
+   * Gives what one project holds to another, in place of what that one holds, and forgets the first. If
+   * the other was replaced later, its coverage is the newer one and stays. One change, so that nobody
+   * sees the coverage twice.
+   */
+  move(from: string, to: string): void {
+    const files = this.projects.get(from);
+    if (files === undefined) return;
+    this.projects.delete(from);
+    const replacement = this.replacements.get(from) ?? 0;
+    if (replacement >= (this.replacements.get(to) ?? 0)) {
+      this.replacements.set(to, replacement);
+      this.projects.set(to, files);
+    }
+    this.changed();
+  }
+
   /** Removes one project, or all of them when `key` is omitted. */
   clear(key?: string): void {
     if (key === undefined) {
+      this.tell(this.clearListeners);
       if (this.projects.size === 0) return;
       this.projects.clear();
     } else if (!this.projects.delete(key)) {
@@ -162,9 +177,18 @@ export class CoverageStore {
   }
 
   onDidChange(listener: () => void): { dispose(): void } {
+    return this.listen(this.listeners, listener);
+  }
+
+  /** Each time all projects are removed, even if there are none: whoever has coverage on its way here can drop it. */
+  onDidClear(listener: () => void): { dispose(): void } {
+    return this.listen(this.clearListeners, listener);
+  }
+
+  private listen(listeners: Set<() => void>, listener: () => void): { dispose(): void } {
     const wrapped = (): void => listener();
-    this.listeners.add(wrapped);
-    return { dispose: () => { this.listeners.delete(wrapped); this.reported.delete(wrapped); } };
+    listeners.add(wrapped);
+    return { dispose: () => { listeners.delete(wrapped); this.reported.delete(wrapped); } };
   }
 
   private changed(): void {
@@ -173,7 +197,11 @@ export class CoverageStore {
     this.projectTotalsCache.clear();
     this.summaryCache = undefined;
     this.projectSummaryCache.clear();
-    for (const listener of [...this.listeners]) {
+    this.tell(this.listeners);
+  }
+
+  private tell(listeners: ReadonlySet<() => void>): void {
+    for (const listener of [...listeners]) {
       try {
         listener();
       } catch (error) {

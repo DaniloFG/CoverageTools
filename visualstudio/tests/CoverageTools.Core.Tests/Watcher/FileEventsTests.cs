@@ -112,6 +112,17 @@ public sealed class FileEventsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_settings_of_a_folder_are_told_whatever_its_excludes_say()
+    {
+        Watch([Outer, Inner], "**/.*/**", "**/*.json");
+        string[] others = [".vscode/launch.json", ".vscode/coverage/lcov.info", "src/.vscode", "src/.vscode/settings.json", "settings.json"];
+        foreach (var path in (string[])[".vscode", ".vscode/settings.json", .. others]) _made.First().Tell(FileEventKind.Created, path);
+        _made.Last().Tell(FileEventKind.Changed, ".vscode/settings.json");
+        await SettleAsync();
+        Assert.Equal(["Created w: .vscode", "Created w: .vscode/settings.json", "Changed inner: .vscode/settings.json"], Seen);
+    }
+
+    [Fact]
     public async Task The_excludes_follow_the_settings_without_another_watcher()
     {
         Watch(Outer);
@@ -147,6 +158,30 @@ public sealed class FileEventsTests : IDisposable
         _made.Single().TellRenamed(null, "src/new.ts");
         await SettleAsync();
         Assert.Equal(["Deleted w: src/a.ts", "Created w: src/b.ts", "Deleted w: src/old.ts", "Created w: src/new.ts"], Seen);
+    }
+
+    [Fact]
+    public async Task The_path_of_an_old_name_is_that_in_the_folder_that_is_watched_and_is_not_asked_of_the_event()
+    {
+        Watch(Outer);
+        // On .NET Framework the event looks at its path when it is asked for it, and that throws for one that is too long.
+        _made.Single().Tell(new RenamedEventArgs(WatcherChangeTypes.Renamed, _folder.At("elsewhere"), null, Path.Combine("src", "a.ts")));
+        await SettleAsync();
+        Assert.Equal(["Deleted w: src/a.ts"], Seen);
+    }
+
+    [Fact]
+    public async Task A_failure_that_nobody_expects_is_logged_and_the_other_folders_go_on_being_watched()
+    {
+        Watch(Outer, Inner);
+        _makeWatcher = _ => throw new InvalidOperationException("no luck");
+        _made.Last().Fail(new Win32Exception(59));
+        await Eventually.TrueAsync(() => !_log.IsEmpty);
+        Assert.StartsWith("Unexpected error: System.InvalidOperationException: no luck", Assert.Single(_log));
+
+        _made.First().Tell(FileEventKind.Changed, "src/a.ts");
+        await SettleAsync();
+        Assert.Equal(["Changed w: src/a.ts"], Seen);
     }
 
     [Fact]

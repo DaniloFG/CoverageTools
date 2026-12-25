@@ -41,7 +41,9 @@ async function play(engine: Engine, { folders = DEFAULT_FOLDERS, projects = [], 
   const at = (rel: string): string => disk.at(rel);
   const opened = folders.map(({ path, settings }, i) => ({ folder: engine.vscode.folder(at(path), i) as never, path: at(path), settings: { ...engine.settings.DEFAULT_SETTINGS, ...settings } as Settings }));
   const settingsOf = ({ fsPath }: { fsPath: string }): Settings => opened.find(o => o.path === fsPath)!.settings;
-  const known = projects.map(p => projectOf({ ...p, dir: at(p.dir) }));
+  const all = projects.map(p => projectOf({ ...p, dir: at(p.dir) }));
+  let known = events.some(event => 'found' in event) ? undefined : all;
+  const projectsChanged = new Set<() => void>();
 
   const log: object[] = [];
   const reads: object[] = [];
@@ -66,7 +68,14 @@ async function play(engine: Engine, { folders = DEFAULT_FOLDERS, projects = [], 
   });
   const fileEvents = new engine.fileEvents.WorkspaceFileEvents({ settingsOf, folders: () => opened.map(o => o.folder) });
   const watcher = new engine.reportWatcher.ReportWatcher({
-    store, settingsOf, folders: () => opened.map(o => o.folder), projects: () => known, events: fileEvents, fs: NO_FILES,
+    store, settingsOf, folders: () => opened.map(o => o.folder), events: fileEvents, fs: NO_FILES,
+    projects: () => ({
+      known,
+      onDidChange: listener => {
+        projectsChanged.add(listener);
+        return { dispose: () => { projectsChanged.delete(listener); } };
+      },
+    }),
     isSuppressed: key => suppressions.isSuppressed(key), isTrusted: () => false, pythonSelection: () => undefined,
     log: text => log.push({ at: Date.now(), text }),
     parser: {
@@ -111,8 +120,13 @@ async function play(engine: Engine, { folders = DEFAULT_FOLDERS, projects = [], 
         disk.remove(event.deleted);
         engine.vscode.fire('delete', at(event.deleted));
       } else if ('run' in event) {
-        ended.push(run(known.find(p => p.key === event.run)!, event.target, event.report, event.until - event.at));
+        ended.push(run(all.find(p => p.key === event.run)!, event.target, event.report, event.until - event.at));
         await vi.advanceTimersByTimeAsync(0);
+      } else if ('found' in event) {
+        known = all.filter(p => event.found.includes(p.key));
+        for (const tell of projectsChanged) tell();
+      } else if ('cleared' in event) {
+        store.clear();
       } else {
         watcher.dispose();
       }

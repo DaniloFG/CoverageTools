@@ -1,7 +1,8 @@
 namespace CoverageTools.Core.Watcher;
 
 /// <summary>A timer that is started again before it ends, or stopped. It has no lock: whoever owns it uses it under its own.</summary>
-internal sealed class Countdown(IClock clock)
+/// <param name="log">Gets what a callback throws: on a pool thread, it would take Visual Studio with it.</param>
+internal sealed class Countdown(IClock clock, Action<string> log)
 {
     private IDisposable? _timer;
     private object? _run;
@@ -15,7 +16,17 @@ internal sealed class Countdown(IClock clock)
         Stop();
         var run = new object();
         _run = run;
-        _timer = clock.After(time, () => callback(run));
+        _timer = clock.After(time, () =>
+        {
+            try
+            {
+                callback(run);
+            }
+            catch (Exception error)
+            {
+                log($"Unexpected error: {error}");
+            }
+        });
     }
 
     public void Stop()

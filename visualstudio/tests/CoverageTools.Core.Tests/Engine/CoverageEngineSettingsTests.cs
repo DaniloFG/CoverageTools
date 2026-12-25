@@ -115,6 +115,29 @@ public sealed class CoverageEngineSettingsTests : IDisposable
     }
 
     [Theory]
+    [InlineData("**/.*/**")]
+    [InlineData("**/.vscode/**")]
+    [InlineData("**/*.json")]
+    public async Task The_file_is_read_again_also_when_it_leaves_itself_out(string exclude)
+    {
+        var itself = $$"""{ "coverageTools.exclude": ["{{exclude}}"] }""";
+        _bench.Write(OfFolder, itself);
+        await _bench.OpenAsync(EngineBench.Folder);
+        Assert.Equal([exclude], Searched["/w"].Exclude);
+
+        _bench.WriteNow(OfFolder, """{ "coverageTools.exclude": ["a"] }""");
+        _bench.Advance(750);
+        await Eventually.TrueAsync(() => Searched["/w"].Exclude is ["a"]);
+
+        _bench.WriteNow(OfFolder, itself);
+        _bench.Advance(750);
+        await Eventually.TrueAsync(() => _bench.Events.Watched.Last()["/w"].SequenceEqual([exclude]) && _bench.Searches == 3);
+        _bench.RemoveNow("/w/.vscode");
+        _bench.Advance(750);
+        await Eventually.TrueAsync(() => Searched["/w"].Exclude.SequenceEqual(Settings.Default.Exclude));
+    }
+
+    [Theory]
     [InlineData("/w/.vscode", FileEventKind.Created, true)] // Moved in, or created faster than it can be watched.
     [InlineData("/w/.vscode", FileEventKind.Deleted, true)]
     [InlineData("/w/.vscode", FileEventKind.Changed, false)]

@@ -134,6 +134,22 @@ public sealed class CoverageEngineRunTests : IDisposable
         Assert.True(Assert.Single(results).Item.Target.IsFull);
     }
 
+    [Theory]
+    [InlineData("web")]
+    [InlineData("")]
+    [InlineData("../w/web")]
+    public async Task A_path_that_is_not_absolute_is_left_out_and_the_others_run(string path)
+    {
+        await _bench.OpenAsync(EngineBench.Folder);
+        _bench.Write("/w/web/package.json");
+        _bench.Discovery.OnResolveTarget = (state, _, _) => [new RunItem(state.Projects[1], RunTarget.Full)];
+        var results = await Engine.RunPathsAsync([path, "/w/web"]).WaitAsync(Limits.Long);
+        Assert.Equal(EngineBench.Web, Assert.Single(results).Item.Project);
+
+        Assert.Empty(await Engine.RunPathsAsync([path]).WaitAsync(Limits.Long));
+        Assert.Equal(["web"], Runs.Names);
+    }
+
     [Fact]
     public async Task What_was_given_may_change_after_the_call()
     {

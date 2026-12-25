@@ -31,7 +31,7 @@ internal sealed class FakeFileEvents(PathRules rules, Func<string, PathKind> kin
 
     public void Raise(FileEventKind kind, string path)
     {
-        if (_folders.Locate(path) is { } place) Raised?.Invoke(new FileEvent(kind, path, place.Folder, place.RelativePath, () => kindOf(path)));
+        if (_folders.LocateEvent(path) is { } place) Raised?.Invoke(new FileEvent(kind, path, place.Folder, place.RelativePath, () => kindOf(path)));
     }
 
     public void Lose(RootFolder folder) => Lost?.Invoke(folder);

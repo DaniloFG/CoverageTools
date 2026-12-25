@@ -89,6 +89,10 @@ export type SequenceEvent =
   | { at: number; deleted: string }
   /** A run of a project of `projects`, by its key, that ends at `until` with this report. */
   | { at: number; run: string; target: 'full' | 'partial'; report: Report; until: number }
+  /** A search for projects ends with those of `projects` that have these keys. Nothing is known before the first one. */
+  | { at: number; found: readonly string[] }
+  /** The user clears the coverage. */
+  | { at: number; cleared: true }
   | { at: number; dispose: true };
 
 export interface WatchedProject { key: string; dir: string; ecosystem: Ecosystem }
@@ -96,6 +100,7 @@ export interface Sequence {
   name: string;
   /** `one` and `two` with the default settings when omitted. */
   folders?: readonly Folder[];
+  /** Known from the beginning, unless one of the events is a search that ends. */
   projects?: readonly WatchedProject[];
   events: readonly SequenceEvent[];
 }
@@ -107,6 +112,7 @@ const wrote = (at: number, written: string, ...reads: Reading[]): SequenceEvent 
 const numbered = (folder: string, count: number, file: { written: number; reads?: readonly Reading[] }): Record<string, { written: number; reads?: readonly Reading[] }> =>
   Object.fromEntries(Array.from({ length: count }, (_, i) => [`${folder}/${String(i + 1).padStart(2, '0')}/coverage/lcov.info`, file]));
 const runs = (at: number, until: number, run: string, target: 'full' | 'partial', given: Report): SequenceEvent => ({ at, run, target, report: given, until });
+const found = (at: number, ...keys: string[]): SequenceEvent => ({ at, found: keys });
 const failed = (type: Failed['error']['type'], message: string): Failed => ({ error: { type, message } });
 const TRUNCATED = failed('ReportParseError', 'unexpected end');
 
@@ -120,6 +126,7 @@ const SHARED: readonly WatchedProject[] = [{ key: 'python', dir: 'one', ecosyste
 const DOTNET: WatchedProject = { key: 'dotnet', dir: 'one', ecosystem: 'dotnet' };
 const WEB_LCOV = 'one/web/coverage/lcov.info';
 const WEB_FINAL = 'one/web/coverage/coverage-final.json';
+const WEB_XML = 'one/web/coverage.xml';
 const web = (...hits: number[]): Report => report(lines('one/web/w.js', ...hits));
 
 export const SEQUENCES: readonly Sequence[] = [
@@ -254,6 +261,40 @@ export const SEQUENCES: readonly Sequence[] = [
   },
   { name: 'a recent report after 50 old ones', events: [{ at: 0, folder: 'one/moved', holding: { ...numbered('one/moved', 50, { written: -300_000 }), 'one/moved/new/coverage/lcov.info': { written: 0, reads: [A] } } }] },
   { name: 'at most 50 reports of a folder are read', events: [{ at: 0, folder: 'one/moved', holding: numbered('one/moved', 51, { written: 0, reads: [failed('NotCoverageReportError', 'not a report')] }) }] },
+  { name: 'a report written during the first search is read after it, and is of its project', projects: [WEB], events: [wrote(0, WEB_LCOV, web(1, 1, 1)), found(5_000, 'web'), runs(10_000, 11_000, 'web', 'full', web(1, 0, 0))] },
+  { name: 'the first search finds no project for a report', projects: [WEB], events: [wrote(0, LCOV, A), found(5_000)] },
+  {
+    name: 'of the reports written during the first search, one of each project', projects: [WEB, API],
+    events: [
+      wrote(0, WEB_FINAL, web(1)), wrote(0, WEB_LCOV), wrote(1_000, WEB_XML), wrote(2_000, 'one/api/TestResults/2/coverage.cobertura.xml', report(lines('one/api/1.cs', 1))),
+      wrote(2_000, 'one/api/TestResults/1/coverage.cobertura.xml'), wrote(3_000, 'one/api/TestResults/2/coverage.cobertura.xml', report(lines('one/api/1.cs', 2))), found(5_000, 'web', 'api'),
+    ],
+  },
+  { name: 'a report that is written again after the first search', projects: [WEB], events: [wrote(0, WEB_LCOV, web(1)), found(5_000, 'web'), wrote(5_500, WEB_LCOV, web(2))] },
+  { name: 'a run that starts when the first search ends', projects: [WEB], events: [wrote(0, WEB_LCOV), found(5_000, 'web'), runs(5_000, 6_000, 'web', 'full', web(1))] },
+  { name: 'a folder that is created during the first search', projects: [WEB], events: [{ at: 0, folder: 'one/web/coverage', holding: { [WEB_LCOV]: { written: 0, reads: [web(1)] } } }, found(100_000, 'web')] },
+  {
+    name: 'a project that is found after its report was read', projects: [WEB],
+    events: [found(0), wrote(0, WEB_LCOV, web(1, 1, 1)), found(5_000, 'web'), runs(6_000, 7_000, 'web', 'full', web(1, 0, 0)), wrote(10_000, WEB_LCOV, web(0, 0, 1))],
+  },
+  { name: 'a partial run of a project that was found after its report was read', projects: [WEB], events: [found(0), wrote(0, WEB_LCOV, web(1, 0, 0)), found(5_000, 'web'), runs(6_000, 7_000, 'web', 'partial', web(0, 1, 0))] },
+  {
+    name: 'a project that is found after several of its reports were read has the last one', projects: [WEB],
+    events: [found(0), wrote(0, WEB_LCOV, web(1)), wrote(1_000, WEB_XML, web(2, 2)), wrote(2_000, WEB_LCOV, web(3)), wrote(3_000, 'two/coverage/lcov.info', TWO), found(5_000, 'web')],
+  },
+  {
+    name: 'two projects in one directory that are found after their reports were read', projects: SHARED,
+    events: [found(0), wrote(0, LCOV, A), wrote(0, 'one/coverage.xml', report(lines('one/b.py', 1))), found(5_000, 'python', 'node')],
+  },
+  { name: 'a project that is found while its report is read', projects: [WEB], events: [found(0), wrote(0, WEB_LCOV, { ...web(1), takes: 2_000 }), found(1_500, 'web')] },
+  {
+    name: 'a report read while its project was not known does not take the place of a run that ended after it', projects: [WEB],
+    events: [found(0, 'web'), runs(1_000, 4_000, 'web', 'full', web(1, 0)), found(1_500), wrote(2_000, WEB_LCOV, web(9, 9)), found(5_000, 'web')],
+  },
+  { name: 'a report read while its project was not known takes the place of the earlier one', projects: [WEB], events: [found(0, 'web'), wrote(0, WEB_LCOV, web(1, 1)), found(1_500), wrote(2_000, WEB_LCOV, web(0, 2)), found(5_000, 'web')] },
+  { name: 'cleared during the first search', projects: [WEB], events: [wrote(0, WEB_LCOV), { at: 1_000, cleared: true }, wrote(2_000, 'one/api/coverage.xml', report(lines('one/api/1.cs', 1))), found(5_000, 'web'), wrote(10_000, WEB_LCOV, web(1))] },
+  { name: 'cleared before the project of a report that was read is found', projects: [WEB], events: [found(0), wrote(0, WEB_LCOV, web(1)), { at: 2_000, cleared: true }, found(5_000, 'web')] },
+  { name: 'the end during the first search', projects: [WEB], events: [wrote(0, WEB_LCOV), { at: 1_000, dispose: true }, found(5_000, 'web')] },
   { name: 'nothing is read after the end', events: [wrote(0, LCOV, A), { at: 700, dispose: true }] },
   { name: 'nothing is kept of what is read at the end', events: [wrote(0, LCOV, { ...A, takes: 1_000 }), { at: 1_000, dispose: true }] },
 ];

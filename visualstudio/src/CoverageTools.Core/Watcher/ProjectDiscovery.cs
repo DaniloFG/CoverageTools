@@ -62,7 +62,7 @@ public sealed class ProjectDiscovery : IDisposable
     {
         _services = services;
         _noFiles = new NoFiles(services.MakeReader().Rules);
-        _untilSearch = new Countdown(services.Clock);
+        _untilSearch = new Countdown(services.Clock, services.Log);
         services.Events.Raised += OnEvent;
         services.Events.Lost += OnLost;
     }

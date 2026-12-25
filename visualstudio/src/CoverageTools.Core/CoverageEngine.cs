@@ -207,7 +207,7 @@ public sealed class CoverageEngine : IDisposable
 
     /// <summary>
     /// Runs what is at these paths of the Solution Explorer: the solution, projects, folders and files. Each project runs once, in whole when any of the
-    /// paths asks for that. See <see cref="RunAllAsync"/>.
+    /// paths asks for that. A path that is not absolute is left out. See <see cref="RunAllAsync"/>.
     /// </summary>
     public Task<IReadOnlyList<RunResult>> RunPathsAsync(
         IReadOnlyCollection<string> paths, IProgress<RunProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -228,7 +228,7 @@ public sealed class CoverageEngine : IDisposable
     /// <summary>Forgets the coverage of every project.</summary>
     public void Clear() => Session?.ClearCoverage();
 
-    /// <summary>As <see cref="Close"/>, for good. No event is raised after it.</summary>
+    /// <summary>As <see cref="Close"/>, for good. No event is raised after it, but one that is being raised may still reach a handler.</summary>
     public void Dispose()
     {
         lock (_lock)

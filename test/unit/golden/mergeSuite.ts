@@ -75,6 +75,7 @@ const LISTS: ReadonlyArray<{ name: string; left: readonly FileInput[]; right: re
 
 type Step =
   | { do: 'replace' | 'union'; key: string; files: readonly FileInput[] }
+  | { do: 'move'; key: string; to: string }
   | { do: 'clear'; key?: string };
 
 const branchy = (path: string, counts: ReadonlyArray<readonly [number, number]>, arms: readonly [number, number], declared: number): FileInput => ({
@@ -124,6 +125,26 @@ const STORES: ReadonlyArray<{ name: string; steps: readonly Step[] }> = [
     ],
   },
   {
+    name: 'what one project holds goes to another, unless that one was replaced later',
+    steps: [
+      { do: 'replace', key: 'p1', files: [lines('/w/a.ts', [1, 1])] },
+      { do: 'replace', key: 'p2', files: [lines('/w/b.ts', [1, 1])] },
+      { do: 'move', key: 'p1', to: 'p3' },
+      { do: 'replace', key: 'p1', files: [lines('/w/a.ts', [1, 2])] },
+      { do: 'move', key: 'p1', to: 'p2' },
+      { do: 'replace', key: 'p1', files: [lines('/w/a.ts', [1, 3])] },
+      { do: 'replace', key: 'p3', files: [lines('/w/c.ts', [1, 1])] },
+      { do: 'union', key: 'p1', files: [lines('/w/a.ts', [1, 1])] },
+      { do: 'move', key: 'p1', to: 'p3' },
+      { do: 'move', key: 'p1', to: 'p3' },
+      { do: 'union', key: 'p4', files: [lines('/w/d.ts', [1, 1])] },
+      { do: 'move', key: 'p3', to: 'p4' },
+      { do: 'replace', key: 'p5', files: [lines('/w/e.ts', [1, 1])] },
+      { do: 'clear', key: 'p5' },
+      { do: 'move', key: 'p4', to: 'p5' },
+    ],
+  },
+  {
     name: 'a file a report lists twice is joined, and files sort by code unit order',
     steps: [{ do: 'replace', key: 'p', files: [lines('/w/b.ts', [1, 1]), lines('/w/B.ts', [1, 0]), lines('/w/b.ts', [1, 1], [2, 0]), lines('/w/\u00e1.ts', [1, 1]), lines('/w/a-b.ts', [1, 1]), lines('/w/a/b.ts', [1, 1])] }],
   },
@@ -147,12 +168,13 @@ function replay(engine: Engine, steps: readonly Step[]): object[] {
   return steps.map(step => {
     changes = 0;
     if (step.do === 'clear') store.clear(step.key);
+    else if (step.do === 'move') store.move(step.key, step.to);
     else store[step.do](step.key, step.files.map(f => build(engine, f)));
     return { changes, ...snapshot(engine, store) };
   });
 }
 
-const stepJson = (step: Step): object => (step.do === 'clear' ? step : { do: step.do, key: step.key, files: step.files.map(inputJson) });
+const stepJson = (step: Step): object => (step.do === 'clear' || step.do === 'move' ? step : { do: step.do, key: step.key, files: step.files.map(inputJson) });
 
 export function mergeSuite({ posix: engine }: Engines): object {
   const { unionFiles, unionFileLists } = engine.merge;

@@ -45,7 +45,10 @@ public sealed class FileEvent
 /// <summary>The file events of the folders that are open.</summary>
 public interface IFileEvents : IDisposable
 {
-    /// <summary>Raised one at a time, on a pool thread. Paths under <c>.git</c> and <c>.vs</c> and excluded ones never get here.</summary>
+    /// <summary>
+    /// Raised one at a time, on a pool thread. Paths under <c>.git</c> and <c>.vs</c> and excluded ones never get here, except for the settings of a folder
+    /// (<see cref="WorkspaceSettings.RelativePath"/>) and what they are in.
+    /// </summary>
     event Action<FileEvent>? Raised;
 
     /// <summary>Events of a folder were lost: there were more than fit. What is known of it has to be read again.</summary>
@@ -80,7 +83,7 @@ public sealed class FileEvents : IFileEvents
     /// <summary>
     /// What the watchers tell and is not left out. Their own threads do no more than to put it here, or the system runs out of room for the next events.
     /// </summary>
-    private readonly SerialQueue _told = new();
+    private readonly SerialQueue _told;
 
     /// <summary>Held while watchers are made and ended, which waits for the disk. What a watcher tells never needs it.</summary>
     private readonly object _gate = new();
@@ -101,6 +104,7 @@ public sealed class FileEvents : IFileEvents
         _log = log;
         _kindOf = kindOf;
         _makeWatcher = makeWatcher;
+        _told = new SerialQueue(LogUnexpected);
     }
 
     /// <inheritdoc />
@@ -161,7 +165,7 @@ public sealed class FileEvents : IFileEvents
 
     /// <summary>Null, too, for what the watcher of another folder tells: that of a folder around this one sees the same.</summary>
     private static Place? PlaceOf(FolderWatch from, string path, WatchedFolders folders) =>
-        folders.Above(path)?.Path == from.Path ? folders.Locate(path) : null;
+        folders.Above(path)?.Path == from.Path ? folders.LocateEvent(path) : null;
 
     private void TellLost(FolderWatch watch)
     {
@@ -176,6 +180,9 @@ public sealed class FileEvents : IFileEvents
         // Only now: what is written while the folder is searched must be told, too.
         if (hasGaps) TellLost(watch);
     }
+
+    /// <summary>What nobody else catches: on the thread of a watcher or of the pool, it would take Visual Studio with it.</summary>
+    private void LogUnexpected(Exception error) => _log($"Unexpected error: {error}");
 
     private void Raise<T>(Action<T>? listeners, T what)
     {
@@ -279,8 +286,8 @@ public sealed class FileEvents : IFileEvents
             watcher.Deleted += (_, e) => Tell(FileEventKind.Deleted, e.FullPath);
             watcher.Renamed += (_, e) =>
             {
-                // Windows gives only one of the names when the two do not come together.
-                if (e.OldName is not null) Tell(FileEventKind.Deleted, e.OldFullPath);
+                // Windows gives only one of the names when the two do not come together. On .NET Framework, OldFullPath can throw.
+                if (e.OldName is not null) Tell(FileEventKind.Deleted, PathOf(e.OldName));
                 if (e.Name is not null) Tell(FileEventKind.Created, e.FullPath);
             };
             watcher.Error += (_, e) => owner._told.Post(() =>
@@ -307,10 +314,19 @@ public sealed class FileEvents : IFileEvents
             }
         }
 
+        private string PathOf(string name) => owner._rules.IsSeparator(path[path.Length - 1]) ? path + name : path + owner._rules.Separator + name;
+
         private void Tell(FileEventKind kind, string changed)
         {
             _hasTold = true;
-            owner.Tell(this, kind, changed);
+            try
+            {
+                owner.Tell(this, kind, changed);
+            }
+            catch (Exception error)
+            {
+                owner.LogUnexpected(error);
+            }
         }
 
         private void Log(string message) => owner._log($"Could not watch {path} for changes: {message}");

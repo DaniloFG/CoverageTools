@@ -17,6 +17,12 @@ public sealed class CoverageStore : ICoverageSink
     private readonly object _lock = new();
     private readonly object _snapshotLock = new();
     private readonly ConditionalWeakTable<Delegate, StrongBox<int>> _failures = new();
+
+    /// <summary>
+    /// By project, the number of the replacement that counts for it, in the order they started. Kept when the project is forgotten: one that is
+    /// still at work then must not bring back what a later one took away.
+    /// </summary>
+    private readonly Dictionary<string, long> _replacementOf = new(StringComparer.Ordinal);
     private State _state = new(0, []);
     private CoverageSnapshot _snapshot = CoverageSnapshot.Empty;
     private long _replacements;
@@ -36,14 +42,13 @@ public sealed class CoverageStore : ICoverageSink
     public void Replace(string key, IReadOnlyList<FileCoverage> files)
     {
         var replacement = Interlocked.Increment(ref _replacements);
-        var next = new Held(key, Merge.UnionFileLists(files, [], _rules), replacement);
+        var next = new Held(key, Merge.UnionFileLists(files, [], _rules));
         lock (_lock)
         {
-            var current = Find(key);
-            if (current is not null && current.Replacement > replacement) return;
-            var isChange = current is null || current.Files.Count > 0 || next.Files.Count > 0;
-            Put(next, isChange);
-            if (!isChange) return;
+            if (ReplacementOf(key) > replacement) return;
+            _replacementOf[key] = replacement;
+            if (Find(key) is { Files.Count: 0 } && next.Files.Count == 0) return;
+            Write(With(_state.Projects, next));
         }
         RaiseChanged();
     }
@@ -55,15 +60,36 @@ public sealed class CoverageStore : ICoverageSink
         {
             var current = Find(key);
             if (current is not null && files.Count == 0) return;
-            var next = new Held(key, Merge.UnionFileLists(current?.Files ?? [], files, _rules), current?.Replacement ?? 0);
+            var next = new Held(key, Merge.UnionFileLists(current?.Files ?? [], files, _rules));
             lock (_lock)
             {
                 if (Find(key) != current) continue; // What was added to is no longer there.
-                Put(next, isChange: true);
+                Write(With(_state.Projects, next));
             }
             RaiseChanged();
             return;
         }
+    }
+
+    /// <summary>
+    /// Gives what one project holds to another, in place of what that one holds, and forgets the first. If the other was replaced later, its
+    /// coverage is the newer one and stays. One change, so that nobody sees the coverage twice.
+    /// </summary>
+    public void Move(string from, string to)
+    {
+        lock (_lock)
+        {
+            if (Find(from) is not { } moved) return;
+            var kept = _state.Projects.Where(project => project != moved).ToList();
+            var replacement = ReplacementOf(from);
+            if (replacement >= ReplacementOf(to))
+            {
+                _replacementOf[to] = replacement;
+                kept = With(kept, new Held(to, moved.Files));
+            }
+            Write(kept);
+        }
+        RaiseChanged();
     }
 
     /// <summary>Forgets one project, or all of them when no key is given.</summary>
@@ -73,7 +99,7 @@ public sealed class CoverageStore : ICoverageSink
         {
             var kept = key is null ? [] : _state.Projects.Where(project => project.Key != key).ToArray();
             if (kept.Length == _state.Projects.Count) return;
-            Volatile.Write(ref _state, new State(_state.Version + 1, kept));
+            Write(kept);
         }
         RaiseChanged();
     }
@@ -114,15 +140,21 @@ public sealed class CoverageStore : ICoverageSink
 
     private Held? Find(string key) => Volatile.Read(ref _state).Projects.FirstOrDefault(project => project.Key == key);
 
-    /// <summary>Puts a project in its place, or behind the others when it is new. Under the lock.</summary>
-    private void Put(Held next, bool isChange)
+    /// <summary>0 for none. Under the lock.</summary>
+    private long ReplacementOf(string key) => _replacementOf.TryGetValue(key, out var replacement) ? replacement : 0;
+
+    /// <summary>These projects with one in its place, or behind the others when it is new.</summary>
+    private static List<Held> With(IReadOnlyList<Held> projects, Held next)
     {
-        var projects = _state.Projects.ToList();
-        var place = projects.FindIndex(project => project.Key == next.Key);
-        if (place < 0) projects.Add(next);
-        else projects[place] = next;
-        Volatile.Write(ref _state, new State(_state.Version + (isChange ? 1 : 0), projects));
+        var all = projects.ToList();
+        var place = all.FindIndex(project => project.Key == next.Key);
+        if (place < 0) all.Add(next);
+        else all[place] = next;
+        return all;
     }
+
+    /// <summary>Under the lock.</summary>
+    private void Write(IReadOnlyList<Held> projects) => Volatile.Write(ref _state, new State(_state.Version + 1, projects));
 
     private void RaiseChanged()
     {
@@ -147,14 +179,11 @@ public sealed class CoverageStore : ICoverageSink
 
     /// <summary>What a project holds. Immutable.</summary>
     /// <param name="files">One entry per file.</param>
-    /// <param name="replacement">The number of the replacement it comes from, in the order they started; 0 for none.</param>
-    private sealed class Held(string key, IReadOnlyList<FileCoverage> files, long replacement)
+    private sealed class Held(string key, IReadOnlyList<FileCoverage> files)
     {
         public string Key { get; } = key;
 
         public IReadOnlyList<FileCoverage> Files { get; } = files;
-
-        public long Replacement { get; } = replacement;
 
         public ProjectCoverage Coverage { get; } = new(key, files.Aggregate(default(FileSummary), (sum, file) => sum + file.Summary));
     }

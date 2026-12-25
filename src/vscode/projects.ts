@@ -3,7 +3,7 @@ import type { Adapter, FsReader, Project } from '../adapters/types';
 import { discover, MARKER_FILE, refreshFile, type DiscoveryState, type TestFileCache } from '../discovery';
 import type { Settings } from '../settings';
 import { isWithin } from '../watcher/attribution';
-import type { FileEvent, FileEventSource } from './fileEvents';
+import { mayBeFolder, type FileEvent, type FileEventSource } from './fileEvents';
 import type { VSCodeFsReader } from './fsReader';
 
 /** Quiet time after the last change that can add or remove a project before discovery runs again. */
@@ -39,14 +39,21 @@ export interface ProjectDiscoveryDeps {
   onState(state: DiscoveryState): void;
 }
 
+export interface KnownProjects {
+  /** Undefined until the first discovery has ended; none when it failed. */
+  readonly known: readonly Project[] | undefined;
+  /** Called when `known` may be another one. */
+  onDidChange(listener: () => void): vscode.Disposable;
+}
+
 /**
  * Keeps the discovered projects up to date, in the background: a first discovery when `start` is
  * called (after activation), a new one (debounced) when a marker file, the workspace folders or a
  * discovery setting change, and a `refreshFile` for a test file created, changed or deleted inside a
  * project. Events are sorted out by name with no file access: only a path that a containing project
  * could take as a test file (any `.cs` file of a .NET test project, a name a Node or Python adapter
- * accepts), a Python test name anywhere, or an extension-less path created or deleted (a folder moved
- * in or out) is re-evaluated; a burst of more than MAX_PENDING such paths becomes one discovery. The
+ * accepts), a Python test name anywhere, or a path created or deleted that may be a folder (moved in
+ * or out) is re-evaluated; a burst of more than MAX_PENDING such paths becomes one discovery. The
  * only timer is the debounce.
  */
 export class ProjectDiscovery {
@@ -61,7 +68,10 @@ export class ProjectDiscovery {
   /** Paths to re-evaluate, with the event that brought each (its one stat is shared with the report watcher). */
   private readonly pending = new Map<string, FileEvent | undefined>();
   private readonly cache: TestFileCache = new Map();
+  private readonly listeners = new Set<() => void>();
   private started = false;
+  /** Whether a discovery has ended, however it ended. */
+  private ended = false;
   private disposed = false;
 
   constructor(private readonly deps: ProjectDiscoveryDeps) {
@@ -72,8 +82,14 @@ export class ProjectDiscovery {
     return this.state;
   }
 
-  projects(): readonly Project[] {
-    return this.state?.projects ?? [];
+  projects(): KnownProjects {
+    return {
+      known: this.state?.projects ?? (this.ended ? [] : undefined),
+      onDidChange: listener => {
+        this.listeners.add(listener);
+        return { dispose: () => { this.listeners.delete(listener); } };
+      },
+    };
   }
 
   /** Starts listening and runs the first discovery. */
@@ -96,7 +112,18 @@ export class ProjectDiscovery {
     this.timer = undefined;
     for (const d of this.subscriptions) d.dispose();
     this.pending.clear();
+    this.listeners.clear();
     this.resolveReady();
+  }
+
+  private know(state: DiscoveryState): void {
+    this.state = state;
+    this.tell();
+    this.deps.onState(state);
+  }
+
+  private tell(): void {
+    for (const listener of [...this.listeners]) listener();
   }
 
   private schedule(): void {
@@ -130,13 +157,16 @@ export class ProjectDiscovery {
         }
         if (this.disposed) return;
         if (state !== undefined) {
-          this.state = state;
-          this.deps.onState(state);
+          this.know(state);
           this.deps.log(`Discovery finished: ${state.projects.length} project(s).`);
         }
       } while (this.rerun && !this.disposed);
     } finally {
       this.running = false;
+      if (!this.ended) {
+        this.ended = true;
+        if (this.state === undefined) this.tell();
+      }
       this.resolveReady();
     }
     void this.drainRefreshes();
@@ -153,8 +183,8 @@ export class ProjectDiscovery {
     }
     // A discovery is due: it will see this change too.
     if (this.timer !== undefined) return;
-    // A name without an extension may be a directory moved in or deleted; directories do not "change".
-    if ((!name.includes('.') && e.kind !== 'change' && e.rel !== '') || PYTHON_TEST.test(name)) {
+    // What may be a directory was perhaps moved in or deleted; directories do not "change".
+    if ((e.kind !== 'change' && e.rel !== '' && mayBeFolder(name)) || PYTHON_TEST.test(name)) {
       this.enqueue(e);
       return;
     }
@@ -214,10 +244,7 @@ export class ProjectDiscovery {
           continue;
         }
         if (result.rediscover) this.schedule();
-        else if (result.state !== base) {
-          this.state = result.state;
-          this.deps.onState(result.state);
-        }
+        else if (result.state !== base) this.know(result.state);
       }
     } finally {
       this.refreshing = false;

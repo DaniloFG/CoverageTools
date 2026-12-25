@@ -68,6 +68,20 @@ export function inGitDir(rel: string): boolean {
   return rel === '.git' || rel.startsWith('.git/') || rel.includes('/.git/') || rel.endsWith('/.git');
 }
 
+/** Extensions of files that are certainly not folders: a created `a.ts` costs no stat, a created `Api.Tests` does. */
+const FILE_EXTENSIONS = new Set([
+  'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'pyc', 'cs', 'csproj', 'sln', 'java', 'kt', 'go', 'rs', 'rb', 'php', 'c', 'cc', 'cpp', 'h', 'hpp',
+  'md', 'txt', 'log', 'yml', 'yaml', 'toml', 'ini', 'cfg', 'lock', 'html', 'css', 'scss', 'map', 'svg', 'png', 'jpg', 'gif', 'zip', 'tgz', 'gz',
+  'sh', 'ps1', 'bat', 'dll', 'exe', 'pdb', 'so', 'o', 'class', 'jar', 'tmp', 'swp', 'bak', 'orig', 'json', 'xml', 'info', 'lcov', 'sqlite', 'db',
+  'vb', 'fs', 'fsx', 'xaml', 'razor', 'cshtml', 'resx', 'props', 'targets', 'user', 'suo', 'vbproj', 'fsproj', 'slnx', 'slnf', 'nupkg', 'snk', 'ico',
+]);
+
+/** Whether the name of a path leaves it open that it is a folder. */
+export function mayBeFolder(name: string): boolean {
+  const dot = name.lastIndexOf('.');
+  return dot < 0 || !FILE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
+}
+
 /**
  * The one file system watcher per workspace folder (every path, directories included) that both
  * project discovery and the report watcher listen to. Per event it finds the folder, the relative

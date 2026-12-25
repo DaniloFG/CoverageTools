@@ -30,6 +30,7 @@ internal sealed class WatcherSequence : IReportLoader, IDisposable
     private readonly FakeFileEvents _events;
     private readonly ReportWatcher _watcher;
     private readonly IReadOnlyList<Project> _projects;
+    private IReadOnlyList<Project>? _known;
     private readonly Dictionary<string, Queue<JToken>> _readings = new(StringComparer.Ordinal);
     private readonly JArray _reads = [];
     private readonly JArray _log = [];
@@ -42,6 +43,7 @@ internal sealed class WatcherSequence : IReportLoader, IDisposable
         _start = _clock.UtcNow;
         _files = new MemoryReader(rules);
         _projects = @case["projects"]!.Select(project => WatcherProject.Of(project) with { Directory = _files.At((string)project["dir"]!) }).ToArray();
+        _known = @case["events"]!.Any(happening => happening["found"] is not null) ? null : _projects;
         _store = new CoverageStore(rules: rules);
         _store.Changed += (_, _) => RecordCoverage();
         _runs = makeRuns(_clock, _store);
@@ -51,8 +53,9 @@ internal sealed class WatcherSequence : IReportLoader, IDisposable
             Events = _events,
             Reports = this,
             Coverage = _store,
+            Move = _store.Move,
             MakeReader = () => _files,
-            Projects = () => _projects,
+            Projects = () => _known,
             IsSuppressed = _runs.IsSuppressed,
             Log = text => _log.Add(new JObject { ["at"] = Now, ["text"] = text }),
             Clock = _clock,
@@ -145,6 +148,16 @@ internal sealed class WatcherSequence : IReportLoader, IDisposable
                 (string)happening["target"]! == "partial",
                 ReportOf(happening["report"]!, _rules),
                 TimeSpan.FromMilliseconds((long)happening["until"]! - Now));
+        }
+        else if (happening["found"] is { } found)
+        {
+            _known = _projects.Where(project => found.Any(key => (string)key! == project.Key)).ToArray();
+            _watcher.ProjectsChanged();
+        }
+        else if (happening["cleared"] is not null)
+        {
+            _watcher.Forget();
+            _store.Clear();
         }
         else if (happening["dispose"] is not null)
         {

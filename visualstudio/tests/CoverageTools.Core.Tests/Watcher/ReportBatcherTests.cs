@@ -8,6 +8,7 @@ public class ReportBatcherTests
 {
     private readonly ManualClock _clock = new();
     private readonly ConcurrentQueue<string> _ingested = new();
+    private readonly ConcurrentQueue<string> _log = new();
 
     [Fact]
     public void Events_of_one_group_within_750_ms_are_ingested_once()
@@ -210,6 +211,24 @@ public class ReportBatcherTests
     }
 
     [Fact]
+    public void A_failure_that_nobody_expects_is_logged_and_the_next_report_is_read()
+    {
+        var fails = false;
+        using var batcher = Batcher(suppressed: _ => fails ? throw new InvalidOperationException("no luck") : false);
+        batcher.Push("/a/coverage/lcov.info");
+        fails = true;
+        Advance(750);
+        Assert.Empty(_ingested);
+        Assert.StartsWith("Unexpected error: System.InvalidOperationException: no luck", Assert.Single(_log));
+
+        fails = false;
+        batcher.Push("/a/coverage/lcov.info");
+        Advance(5000);
+        Assert.Equal(["/a: /a/coverage/lcov.info"], _ingested);
+        AssertAtRest(batcher);
+    }
+
+    [Fact]
     public void Nothing_is_ingested_after_the_end()
     {
         var batcher = Batcher();
@@ -397,6 +416,7 @@ public class ReportBatcherTests
         {
             Debounce = TimeSpan.FromMilliseconds(750),
             RetryDelay = TimeSpan.FromMilliseconds(1000),
+            Log = _log.Enqueue,
             Clock = _clock,
             GroupOf = report =>
             {
@@ -481,6 +501,7 @@ public class ReportBatcherTests
             _ingested.Enqueue($"{group}: {report}");
             return Task.FromResult(result?.Invoke(report) ?? IngestResult.Ok);
         },
+        Log = _log.Enqueue,
         Clock = _clock,
     };
 

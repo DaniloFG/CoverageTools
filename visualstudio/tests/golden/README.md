@@ -63,7 +63,7 @@ Read the diff before you commit it: it is what changes for the users of both ext
 
 - `unionFiles`: the `parts` of one file (`path`, `calls`) and their union, or the error.
 - `unionFileLists`: the lists `left` and `right`, and their union.
-- `store`: `steps` made on one `CoverageStore` (`do`: `replace`, `union` or `clear`; `clear` without a `key` clears it all) and, for each, what the store then holds: `changes` (how many times the step told those who listen), `keys`, `totals`, `summary`, the `summary` of each project, and `merged`, with the parts of each file.
+- `store`: `steps` made on one `CoverageStore` (`do`: `replace`, `union`, `move`, from `key` to `to`, or `clear`; `clear` without a `key` clears it all) and, for each, what the store then holds: `changes` (how many times the step told those who listen), `keys`, `totals`, `summary`, the `summary` of each project, and `merged`, with the parts of each file.
 
 ### `glob.json`
 
@@ -134,6 +134,8 @@ How the only project in `folder` (the root when left out) is run. The sections a
   | `at`, `folder`, `holding` | A folder is created, or moved in, with files that were `written` before. Its event is the only one |
   | `at`, `deleted` | The file is deleted |
   | `at`, `run`, `target`, `report`, `until` | The project with this key is run until then, whole or in part, by the extension, and gives this report |
+  | `at`, `found` | A search for projects ends with those of `projects` that have these keys. Before the first one, nothing is known; without any, all are known from the beginning |
+  | `at`, `cleared` | The user clears the coverage |
   | `at`, `dispose` | The watcher ends |
 
   Expected: `reads`, the readings and when each begins; `log`; and `coverage`, what the store holds after each moment in which it changed: `[covered, total]` lines by key, and the `[line, hits]` of every file, over all the keys. Things that happen at the same time in different projects or results directories may come in any order; in one, they come in this order.
