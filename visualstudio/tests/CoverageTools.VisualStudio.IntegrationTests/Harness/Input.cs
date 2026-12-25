@@ -7,16 +7,27 @@ namespace CoverageTools.VisualStudio.IntegrationTests.Harness;
 /// <summary>The real mouse and keyboard. What they do goes to whatever window is in front.</summary>
 internal static class Input
 {
-    public static void Click(Point place, MouseButtons button, int times = 1)
+    /// <param name="held">A key that is down meanwhile.</param>
+    public static void Click(Point place, MouseButtons button, int times = 1, Keys held = Keys.None)
     {
         var (down, up) = button == MouseButtons.Right
             ? (NativeMethods.MouseRightDown, NativeMethods.MouseRightUp)
             : (NativeMethods.MouseLeftDown, NativeMethods.MouseLeftUp);
         MoveTo(place);
+        if (held != Keys.None)
+        {
+            NativeMethods.KeyboardEvent((byte)held, 0, 0, UIntPtr.Zero);
+        }
+
         for (var click = 0; click < times; click++)
         {
             NativeMethods.MouseEvent(down, 0, 0, 0, UIntPtr.Zero);
             NativeMethods.MouseEvent(up, 0, 0, 0, UIntPtr.Zero);
+        }
+
+        if (held != Keys.None)
+        {
+            NativeMethods.KeyboardEvent((byte)held, 0, NativeMethods.KeyUp, UIntPtr.Zero);
         }
     }
 

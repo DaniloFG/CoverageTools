@@ -57,6 +57,9 @@ public static class UiAutomation
     /// <summary>Clicks with the right button of the real mouse: a context menu opens where the pointer is.</summary>
     public static void RightClick(this AutomationElement element) => Input.Click(Reach(element), MouseButtons.Right);
 
+    /// <summary>Clicks with the real mouse while the Ctrl key is down: that selects an item of a list together with those that are selected.</summary>
+    public static void ControlClick(this AutomationElement element) => Input.Click(Reach(element), MouseButtons.Left, held: Keys.ControlKey);
+
     /// <summary>Clicks twice with the real mouse.</summary>
     public static void DoubleClick(this AutomationElement element) => Input.Click(Reach(element), MouseButtons.Left, times: 2);
 
