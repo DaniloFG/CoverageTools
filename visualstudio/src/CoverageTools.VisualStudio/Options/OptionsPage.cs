@@ -29,8 +29,15 @@ public sealed class OptionsPage : DialogPage
     {
     }
 
-    /// <param name="settings">Where the options are kept; null for Visual Studio, as everywhere but in a test.</param>
-    internal OptionsPage(JoinableTaskContext joinableTaskContext, ISettingsManager3? settings)
+    /// <summary>The page with the default options, for when Visual Studio cannot read its own.</summary>
+    internal OptionsPage(JoinableTaskContext joinableTaskContext)
+        : base(joinableTaskContext)
+    {
+    }
+
+    /// <summary>Only for the tests: from 17.14 on, Visual Studio does not have the constructor that this one calls.</summary>
+    /// <param name="settings">Where the options are kept.</param>
+    internal OptionsPage(JoinableTaskContext joinableTaskContext, ISettingsManager3 settings)
         : base(joinableTaskContext, settings)
     {
     }
