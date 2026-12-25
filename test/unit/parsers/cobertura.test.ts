@@ -178,7 +178,7 @@ test.each(['5000001', '99999999999999999999'])('a line with %s branches is in no
 
 test('the branches of all the lines together are no more than a report can have', () => {
   const line = (n: number, total: number) => `<line number="${n}" hits="1" branch="true" condition-coverage="0% (0/${total})"/>`;
-  expect(() => parseCobertura(doc(`<class filename="src/Calc.cs"><lines>${line(1, 4_999_999)}${line(2, 2)}</lines></class>`), ctx)).toThrow(NotCoverageReportError);
+  expect(() => parseCobertura(doc(`<class filename="src/Calc.cs"><lines>${line(1, 2)}${line(2, 4_999_999)}</lines></class>`), ctx)).toThrow(NotCoverageReportError);
 });
 
 test.each(['5000001', 'Infinity'])('a report that says it counts %s branches is read without the ones on no line', total => {
