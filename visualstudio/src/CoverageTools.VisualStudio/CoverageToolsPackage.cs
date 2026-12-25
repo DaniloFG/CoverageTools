@@ -61,6 +61,7 @@ public sealed class CoverageToolsPackage : AsyncPackage
         IAsyncServiceProvider services = this;
         var menu = await services.GetAsync<IMenuCommandService, IMenuCommandService>(JoinableTaskFactory, cancellationToken);
         var selection = await services.GetAsync<SVsShellMonitorSelection, IVsMonitorSelection>(JoinableTaskFactory, cancellationToken);
+        var solution = await services.GetAsync<SVsSolution, IVsSolution>(JoinableTaskFactory, cancellationToken);
         // Asked for by the first menu that opens. One that cannot be made only takes its two commands along.
         var navigator = new Lazy<IUncoveredLineNavigator>(components.GetService<IUncoveredLineNavigator>);
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -69,7 +70,8 @@ public sealed class CoverageToolsPackage : AsyncPackage
             PackageCommands.Register(menu, new CommandTable(service, navigator, SelectedPathsNow, service.Tasks, service.Log));
         }
 
-        IReadOnlyList<string> SelectedPathsNow() => SelectedPaths.Of(SolutionExplorerSelection.Nodes(selection), service.Place, PathRules.Current);
+        IReadOnlyList<string> SelectedPathsNow() =>
+            SelectedPaths.Of(SolutionExplorerSelection.Nodes(selection, solution), service.Place, PathRules.Current);
     }
 
     protected override string GetToolWindowTitle(Type toolWindowType, int id) =>

@@ -11,6 +11,9 @@ public class ServiceCoreTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
     private static readonly Notice Failure = new(NoticeSeverity.Error, "Coverage failed for Api.Tests (no-report).", ShowOutput: true);
+    private static readonly Notice BuildMeanwhile = new(
+        NoticeSeverity.Warning,
+        "A build began during this run, and both can write to the same files. If the run failed or its numbers look wrong, run coverage again.");
     private static readonly WorkspaceRoots Solution = WorkspaceRoots.ForSolution("/w/App.sln", ["/w/a/a.csproj", "/lib/b/b.csproj"], PathRules.Posix);
 
     private readonly Journal _journal = new();
@@ -241,6 +244,105 @@ public class ServiceCoreTests
 
         Assert.Equal("RevealWindow", _journal.Lines[^1]);
         Assert.Equal([Failure], _state.Current.Notices);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_window_comes_in_sight_for_a_run_that_was_stopped_after_a_failure_too(bool isStoppedWhereItIsShown) => MainThread.Run(async factory =>
+    {
+        using var core = Core(factory);
+        core.Open(Solution);
+        _engine.Run = (_, token) => FailAndGoOnAsync(token);
+        var run = core.RunAllAsync();
+        await UntilAsync(() => _state.Current.Notices.Count > 0);
+
+        if (isStoppedWhereItIsShown) _host.Displays[0].Cancel();
+        else core.Stop();
+        await run.WaitAsync(Limit);
+
+        Assert.Equal("RevealWindow", _journal.Lines[^1]);
+        Assert.Equal([Failure], _state.Current.Notices);
+        Assert.Empty(_log);
+    });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/other")]
+    public void No_window_comes_in_sight_for_a_run_whose_solution_was_closed(string? next) => MainThread.Run(async factory =>
+    {
+        using var core = Core(factory);
+        core.Open(Solution);
+        _engine.Run = (_, token) => FailAndGoOnAsync(token);
+        var run = core.RunAllAsync();
+        await UntilAsync(() => _state.Current.Notices.Count > 0);
+
+        // On a pool thread, the run ends within the call: before its notices are taken away.
+        await Task.Run(() => core.Open(next is null ? null : WorkspaceRoots.ForFolder(next, PathRules.Posix)));
+        await run.WaitAsync(Limit);
+
+        Assert.DoesNotContain("RevealWindow", _journal.Lines);
+        Assert.Empty(_state.Current.Notices);
+        Assert.Empty(_log);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Tells_of_a_build_that_began_during_a_run_as_even_one_that_ends_well_may_have_wrong_numbers(bool endsWell) => MainThread.Run(async factory =>
+    {
+        using var core = Core(factory);
+        _engine.Run = (_, _) =>
+        {
+            if (!endsWell) _engine.Raise(Failure);
+            _host.Builds++;
+            return Task.CompletedTask;
+        };
+
+        await core.RunAllAsync().WaitAsync(Limit);
+
+        Assert.Equal(endsWell ? [BuildMeanwhile] : [Failure, BuildMeanwhile], _state.Current.Notices);
+        Assert.Equal("RevealWindow", _journal.Lines[^1]);
+    });
+
+    [Fact]
+    public void A_build_that_a_run_waited_for_or_that_began_after_it_is_in_nobody_s_way() => MainThread.Run(async factory =>
+    {
+        using var core = Core(factory);
+        _host.Prepare = (_, _) =>
+        {
+            _host.Builds++;
+            return Task.CompletedTask;
+        };
+
+        await core.RunAllAsync().WaitAsync(Limit);
+        _host.Builds++;
+        await core.RunAllAsync().WaitAsync(Limit);
+
+        Assert.Empty(_state.Current.Notices);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Of_a_run_that_was_stopped_a_build_explains_only_the_failures(bool hasFailed) => MainThread.Run(async factory =>
+    {
+        using var core = Core(factory);
+        var isRunning = false;
+        _engine.Run = (_, token) =>
+        {
+            if (hasFailed) _engine.Raise(Failure);
+            _host.Builds++;
+            isRunning = true;
+            return UntilCancelledAsync(token);
+        };
+        var run = core.RunAllAsync();
+        await UntilAsync(() => isRunning);
+
+        core.Stop();
+        await run.WaitAsync(Limit);
+
+        Assert.Equal(hasFailed ? [Failure, BuildMeanwhile] : [], _state.Current.Notices);
     });
 
     [Fact]
@@ -571,6 +673,15 @@ public class ServiceCoreTests
     private static int Count<T>(List<T> list)
     {
         lock (list) return list.Count;
+    }
+
+    /// <summary>One project fails, and the next one runs until it is cancelled.</summary>
+    private Task FailAndGoOnAsync(CancellationToken token)
+    {
+        _engine.Raise(Failure);
+        var cancelled = new TaskCompletionSource();
+        token.Register(cancelled.SetResult);
+        return cancelled.Task;
     }
 
     private static async Task UntilCancelledAsync(CancellationToken token)

@@ -74,19 +74,36 @@ internal sealed class SolutionRoots : IDisposable
         using var measured = _time.Measure();
         // Where nothing is open it fails, and leaves both empty.
         solution.GetSolutionInfo(out var directory, out var file, out _);
-        return new SolutionReading
+        var reading = new SolutionReading
         {
             IsOpen = Is(solution, (int)__VSPROPID.VSPROPID_IsSolutionOpen),
             IsLoaded = Is(solution, (int)__VSPROPID4.VSPROPID_IsSolutionFullyLoaded),
             IsFolder = Is(solution, (int)__VSPROPID7.VSPROPID_IsInOpenFolderMode),
             Directory = directory,
             File = file,
+        };
+        // Only a solution has projects, and a failure to give them must not hide that it was closed.
+        if (!reading.IsOpen || reading.IsFolder) return reading;
+        return reading with
+        {
             Projects =
             [
                 .. Projects(solution, __VSENUMPROJFLAGS.EPF_LOADEDINSOLUTION, _ => ProjectState.Loaded),
                 .. Projects(solution, __VSENUMPROJFLAGS.EPF_UNLOADEDINSOLUTION, StateOf),
             ],
         };
+    }
+
+    /// <summary>The projects of the solution that are as asked. On the UI thread.</summary>
+    public static IReadOnlyList<IVsHierarchy> ProjectsOf(IVsSolution solution, __VSENUMPROJFLAGS which)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var ofAnyType = Guid.Empty;
+        ErrorHandler.ThrowOnFailure(solution.GetProjectEnum((uint)which, ref ofAnyType, out var enumerator));
+        var projects = new List<IVsHierarchy>();
+        var next = new IVsHierarchy[1];
+        while (enumerator.Next(1, next, out var fetched) == VSConstants.S_OK && fetched == 1) projects.Add(next[0]);
+        return projects;
     }
 
     private static bool Is(IVsSolution solution, int property)
@@ -98,15 +115,12 @@ internal sealed class SolutionRoots : IDisposable
     private List<ProjectReading> Projects(IVsSolution solution, __VSENUMPROJFLAGS which, Func<IVsHierarchy, ProjectState> stateOf)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var ofAnyType = Guid.Empty;
-        ErrorHandler.ThrowOnFailure(solution.GetProjectEnum((uint)which, ref ofAnyType, out var enumerator));
         var projects = new List<ProjectReading>();
-        var next = new IVsHierarchy[1];
-        while (enumerator.Next(1, next, out var fetched) == VSConstants.S_OK && fetched == 1)
+        foreach (var project in ProjectsOf(solution, which))
         {
             try
             {
-                projects.Add(new ProjectReading(stateOf(next[0]), NamesOf(solution, next[0])));
+                projects.Add(new ProjectReading(stateOf(project), NamesOf(solution, project)));
             }
             catch (Exception error)
             {

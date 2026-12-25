@@ -48,6 +48,26 @@ public class RunPreparationTests
         Assert.False(_documents.IsUsedElsewhere, "It was used outside the UI thread.");
     }
 
+    [Theory]
+    [InlineData(VSConstants.S_OK)]
+    [InlineData(VSConstants.E_FAIL)]
+    public async Task What_a_save_of_all_of_them_leaves_is_saved_one_by_one(int result)
+    {
+        var readOnly = Path.Combine(Home, "read-only.cs");
+        _documents.Add(readOnly, canBeSaved: false);
+        _documents.Add(Path.Combine(Home, "changed.cs"));
+        _documents.Add("Untitled1");
+        _documents.Add(Path.Combine(Home, "other.cs"));
+        (_documents.StopsAtFailure, _documents.Result) = (true, result);
+
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var preparation = new RunPreparation(_services, ThreadHelper.JoinableTaskFactory);
+
+        Assert.Equal([readOnly], await preparation.SaveAsync(default));
+        // One that has no path yet would have to be asked for one.
+        Assert.Equal(["Untitled1"], _documents.Changed.Except([readOnly]));
+    }
+
     [Fact]
     public async Task A_failure_that_leaves_no_name_is_a_failure()
     {
@@ -69,6 +89,7 @@ public class RunPreparationTests
         var preparation = new RunPreparation(_services, ThreadHelper.JoinableTaskFactory);
         Assert.True(preparation.IsBuilding);
 
+        var builds = preparation.Builds;
         List<bool> heard = [];
         preparation.Changed += (_, _) => heard.Add(preparation.IsBuilding);
         _build.Set(false);
@@ -76,6 +97,7 @@ public class RunPreparationTests
         _build.Set(false);
 
         Assert.Equal([false, true, false], heard);
+        Assert.Equal(builds + 1, preparation.Builds);
     }
 
     private sealed class FakeDocuments : DocumentTableStub
@@ -85,9 +107,16 @@ public class RunPreparationTests
         /// <summary>What the last save was asked with.</summary>
         public uint? Options { get; private set; }
 
+        /// <summary>What a save of all the documents gives.</summary>
         public int Result { get; set; } = VSConstants.S_OK;
 
+        /// <summary>Whether a save of all the documents ends at the first that cannot be saved.</summary>
+        public bool StopsAtFailure { get; set; }
+
         public bool IsUsedElsewhere { get; private set; }
+
+        /// <summary>Those that have changes.</summary>
+        public IEnumerable<string> Changed => _documents.Where(document => document.IsDirty).Select(document => document.Moniker);
 
         /// <summary>A document with changes.</summary>
         public void Add(string moniker, bool canBeSaved = true, _VSRDTFLAGS flags = _VSRDTFLAGS.RDT_NoLock) =>
@@ -97,7 +126,12 @@ public class RunPreparationTests
         {
             IsUsedElsewhere |= !ThreadHelper.CheckAccess();
             Options = grfSaveOpts;
-            foreach (var document in _documents) document.IsDirty &= !document.CanBeSaved;
+            if (docCookie != 0)
+            {
+                At(docCookie).IsDirty &= !At(docCookie).CanBeSaved;
+                return At(docCookie).IsDirty ? VSConstants.E_FAIL : VSConstants.S_OK;
+            }
+            foreach (var document in _documents.TakeWhile(document => document.CanBeSaved || !StopsAtFailure)) document.IsDirty &= !document.CanBeSaved;
             return Result;
         }
 

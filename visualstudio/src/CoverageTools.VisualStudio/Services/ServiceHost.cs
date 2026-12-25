@@ -29,13 +29,15 @@ internal sealed class ServiceHost(
 
     public Task PrepareAsync(IProgress<RunProgress> progress, CancellationToken cancellationToken) => preparation.PrepareAsync(progress, cancellationToken);
 
+    public int Builds => preparation.Builds;
+
     public void SaveRunMode(RunMode mode)
     {
         options.RunMode = mode;
         options.SaveSettingsToStorage();
     }
 
-    public Task RevealWindowAsync(CancellationToken cancellationToken) => windows.RevealCoverageAsync(cancellationToken);
+    public Task RevealWindowAsync() => windows.RevealCoverageAsync();
 
     private sealed class NoDisplay : IRunDisplay
     {
