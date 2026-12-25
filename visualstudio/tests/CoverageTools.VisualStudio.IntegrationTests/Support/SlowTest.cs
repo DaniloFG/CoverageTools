@@ -4,28 +4,30 @@ using CoverageTools.VisualStudio.IntegrationTests.Harness;
 
 namespace CoverageTools.VisualStudio.IntegrationTests.Support;
 
-/// <summary>A test that is still running ten minutes later, among those of the orders until this is disposed of.</summary>
+/// <summary>A test that goes on until it is let go, or for ten minutes. It is in one of the .NET projects until this is disposed of.</summary>
 public sealed class SlowTest : IDisposable
 {
+    private readonly string project;
     private readonly string code;
     private readonly string signal = Path.Combine(HarnessSettings.ResultsDirectory, "slow-test.txt");
 
-    public SlowTest(Shop shop)
+    public SlowTest(Shop shop, string project = Shop.Orders)
     {
-        code = shop.PathOf($"tests/{Shop.Orders}/SlowTests.cs");
+        this.project = project;
+        code = shop.PathOf($"tests/{project}/SlowTests.cs");
         File.Delete(signal);
+        var (ofClass, ofTest) = project == Shop.Orders ? ("", "[Xunit.Fact]") : ("[TestClass]", "[TestMethod]");
         File.WriteAllText(code, $$"""
-            using Xunit;
+            namespace {{project}};
 
-            namespace Shop.Orders.Tests;
-
+            {{ofClass}}
             public class SlowTests
             {
-                [Fact]
+                {{ofTest}}
                 public void Takes_ten_minutes()
                 {
                     File.WriteAllText(@"{{signal}}", $"{Environment.ProcessId}.");
-                    Thread.Sleep(TimeSpan.FromMinutes(10));
+                    for (var second = 0; second < 600 && File.Exists(@"{{signal}}"); second++) Thread.Sleep(1000);
                 }
             }
 
@@ -43,9 +45,9 @@ public sealed class SlowTest : IDisposable
             "the slow test to start",
             () =>
             {
-                if (output.Finished.Count > 0)
+                if (output.Finished.Any(end => end.StartsWith($"{project}: ", StringComparison.Ordinal)))
                 {
-                    Assert.Fail($"The run ended without the slow test:{Environment.NewLine}{output.Text}");
+                    Assert.Fail($"{project} ended without the slow test:{Environment.NewLine}{output.Text}");
                 }
 
                 try
@@ -65,5 +67,12 @@ public sealed class SlowTest : IDisposable
         return processes;
     }
 
-    public void Dispose() => File.Delete(code);
+    /// <summary>Lets the test end, and pass.</summary>
+    public void LetGo() => File.Delete(signal);
+
+    public void Dispose()
+    {
+        LetGo();
+        File.Delete(code);
+    }
 }

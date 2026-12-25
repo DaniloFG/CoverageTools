@@ -40,37 +40,29 @@ public sealed class RunTests(ExtensionFixture fixture) : ExtensionTest(fixture)
     public void A_project_that_does_not_compile_is_told_of_in_the_window_and_in_no_dialog() => App.Check(() =>
     {
         EnsureCoverage();
-        var broken = Shop.PathOf($"tests/{Shop.Orders}/Broken.cs");
-        File.WriteAllText(broken, "This is not C#.");
-        try
-        {
-            var output = Runs.Follow(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll));
-            output.WaitForEnd(Shop.Projects);
+        using var broken = new BrokenCode(Shop);
+        var output = Runs.Follow(() => App.ExecuteCommand(Ids.CommandSet, CommandIds.RunAll));
+        output.WaitForEnd(Shop.Projects);
 
-            Assert.Equal([$"{Shop.Orders}: no-report", $"{Shop.Shipping}: ok", $"{Shop.Web}: ok"], output.Finished);
-            Assert.Matches(@"(?m)^.*Broken\.cs\(1,\d+\): error CS\d+: ", output.Text);
-            Eventually.Equal($"Coverage failed for 1 project(s): {Shop.Orders}. See the output for details.", () => Window.Notice);
-            var reason = $"Coverage failed for {Shop.Orders} (no-report): No coverage report was produced. "
-                + "Check that the test project builds and that its tests run with \"dotnet test\".";
-            Eventually.True("the reason in the output", () => output.Text.Contains(reason));
-            App.Screenshot("window-notice");
-            Assert.True(AutomationElement.FromHandle(App.MainWindow).Current.IsEnabled);
-            Assert.DoesNotContain(App.Windows(), window => window.Handle != App.MainWindow && window.IsLarge && window.Title.Length > 0);
+        Assert.Equal([$"{Shop.Orders}: no-report", $"{Shop.Shipping}: ok", $"{Shop.Web}: ok"], output.Finished);
+        Assert.Matches(@"(?m)^.*Broken\.cs\(1,\d+\): error CS\d+: ", output.Text);
+        Eventually.Equal(BrokenCode.Notice, () => Window.Notice);
+        var reason = $"Coverage failed for {Shop.Orders} (no-report): No coverage report was produced. "
+            + "Check that the test project builds and that its tests run with \"dotnet test\".";
+        Eventually.True("the reason in the output", () => output.Text.Contains(reason));
+        App.Screenshot("window-notice");
+        Assert.True(AutomationElement.FromHandle(App.MainWindow).Current.IsEnabled);
+        Assert.DoesNotContain(App.Windows(), window => window.Handle != App.MainWindow && window.IsLarge && window.Title.Length > 0);
 
-            // What the run before it found is still there.
-            Assert.Equal(Expected.Total(), Window.Total);
+        // What the run before it found is still there.
+        Assert.Equal(Expected.Total(), Window.Total);
 
-            Window.ShowOutput();
-            Eventually.Equal((true, "Coverage Tools"), () => App.Dte(dte =>
-                (dte.Windows.Item(EnvDTE.Constants.vsWindowKindOutput).Visible, dte.ToolWindows.OutputWindow.ActivePane?.Name ?? "no pane")));
+        Window.ShowOutput();
+        Eventually.Equal((true, "Coverage Tools"), () => App.Dte(dte =>
+            (dte.Windows.Item(EnvDTE.Constants.vsWindowKindOutput).Visible, dte.ToolWindows.OutputWindow.ActivePane?.Name ?? "no pane")));
 
-            Window.Open();
-            Window.Dismiss();
-            Eventually.True("the notice to go away", () => Window.Notice is null);
-        }
-        finally
-        {
-            File.Delete(broken);
-        }
+        Window.Open();
+        Window.Dismiss();
+        Eventually.True("the notice to go away", () => Window.Notice is null);
     });
 }
