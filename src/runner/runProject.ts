@@ -42,6 +42,9 @@ const TEST_FAILURES = /\b[1-9]\d* (?:failed|failing)\b|FAILED \((?:failures|erro
 /** How much of the end of the output is kept to tell the two apart. */
 const OUTPUT_TAIL = 32_768;
 
+/** The exit code of a Microsoft.Testing.Platform application that ran no test. It writes its report all the same. */
+const ZERO_TESTS = 8;
+
 const cancelled = (): RunOutcome => ({ status: 'cancelled' });
 
 /**
@@ -85,6 +88,8 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     const before = insideTmp ? undefined : await scanReports(plan.reportSearchDir);
     if (signal.aborted) return cancelled();
 
+    const canBeEmpty = project.adapter === 'dotnet-mtp' && target.kind === 'partial';
+    let empty = 0;
     let failedCode: number | null | undefined;
     let tail = '';
     const onOutput = (chunk: string): void => {
@@ -100,9 +105,14 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
         return { status: 'spawn-error', message: `Could not start ${step.command}: ${messageOf(e)}`, hint: plan.hint };
       }
       if (signal.aborted) return cancelled();
+      if (canBeEmpty && code === ZERO_TESTS) {
+        empty++;
+        continue;
+      }
       // A failing step does not stop the next ones: a later step may still turn its output into a report.
       if (code !== 0 && failedCode === undefined && !step.ignoreFailure) failedCode = code;
     }
+    if (empty === plan.steps.length) return { status: 'no-report', hint: 'No test matched the selection.' };
 
     const candidates = await findReports(plan.reportSearchDir, before);
     if (signal.aborted) return cancelled();
@@ -143,8 +153,8 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     } else {
       await deps.store.unionInSlices(project.key, files);
     }
-    // One for each step at least; a step may write several.
-    const expected = Math.max(plan.steps.length, reports.length);
+    // One for each step that ran tests at least; a step may write several.
+    const expected = Math.max(plan.steps.length - empty, reports.length);
     if (all && loaded.length < expected) {
       deps.output(`Warning: ${loaded.length} of ${expected} coverage reports were loaded; coverage of some selected tests is missing.\n`);
     }

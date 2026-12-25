@@ -7,7 +7,6 @@ public sealed class DotnetMtpAdapter : IAdapter
         "The test project did not write a coverage report. "
         + "Microsoft.Testing.Platform projects need the \"Microsoft.Testing.Extensions.CodeCoverage\" package.";
 
-    /// <summary>A filter that matches no test ends the application without a report, too.</summary>
     private const string PartialHint =
         "The test project did not write a coverage report. Either no test matched the selection, "
         + "or the project lacks the \"Microsoft.Testing.Extensions.CodeCoverage\" package.";

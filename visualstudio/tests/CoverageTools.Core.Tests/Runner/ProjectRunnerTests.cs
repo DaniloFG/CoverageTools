@@ -34,7 +34,7 @@ public sealed class ProjectRunnerTests : IDisposable
         _plan = (context, _) => Task.FromResult(PlanOf(context.TempDirectory, Writes(context, "lcov.info", "a.js 1 0")));
         _services = new ProjectRunnerServices
         {
-            Adapters = new Dictionary<AdapterId, IAdapter> { [AdapterId.NodeGeneric] = new Adapter(this) },
+            Adapters = new[] { AdapterId.NodeGeneric, AdapterId.DotnetMtp }.ToDictionary(id => id, IAdapter (_) => new Adapter(this)),
             Processes = new Processes(this),
             Reports = new Reports(this),
             Coverage = new Coverage(this),
@@ -530,6 +530,37 @@ public sealed class ProjectRunnerTests : IDisposable
         Assert.Equal(["suppress project:web", "plan", "step1", "step2", "release"], _events);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_selection_in_which_the_testing_platform_finds_no_test_says_so_and_changes_nothing(bool isReported)
+    {
+        PlanSteps(context => [isReported ? Writes(context, "lcov.info", "a.js 0", code: 8) : Program(code: 8)]);
+        Assert.Equal(new RunOutcome(RunStatus.NoReport, Hint: "No test matched the selection."), await RunOnTestingPlatformAsync(RunTarget.Partial(["/w"])));
+        Assert.Equal(["suppress project:web", "plan", "step1", "release"], _events);
+    }
+
+    [Theory]
+    [InlineData(0, RunStatus.Ok, null)]
+    [InlineData(2, RunStatus.TestsFailed, "A step exited with code 2")]
+    public async Task A_run_without_a_test_among_those_of_a_split_selection_is_no_failure_and_lacks_no_report(int code, RunStatus status, string? message)
+    {
+        _plan = (context, _) => Task.FromResult(PlanOf(
+            context.TempDirectory, Program(code: 8), Writes(context, "lcov.info", "a.js 3", code), Program(code: 8)) with { UnionReports = true });
+        Assert.Equal(new RunOutcome(status, message), await RunOnTestingPlatformAsync(RunTarget.Partial(["/w"])));
+        Assert.Contains("union project:web: a.js 3", _events);
+        Assert.DoesNotContain(_output, text => text.Contains("Warning"));
+    }
+
+    [Fact]
+    public async Task Its_exit_code_is_a_failure_like_any_other_in_a_full_run_and_from_another_tool()
+    {
+        PlanSteps(context => [Writes(context, "lcov.info", "a.js 1", code: 8)]);
+        var failure = new RunOutcome(RunStatus.TestsFailed, "A step exited with code 8");
+        Assert.Equal(failure, await RunOnTestingPlatformAsync(RunTarget.Full));
+        Assert.Equal(failure, await RunAsync(RunTarget.Partial(["/w"])));
+    }
+
     [Fact]
     public async Task What_is_read_only_is_removed_too_and_what_a_link_leads_to_stays()
     {
@@ -562,8 +593,15 @@ public sealed class ProjectRunnerTests : IDisposable
         AssertNothingIsLeft();
     }
 
-    private Task<RunOutcome> RunAsync(RunTarget? target = null, Settings? settings = null) => new ProjectRunner(_services)
-        .RunAsync(new RunItem(_project, target ?? RunTarget.Full), new RunContext(settings ?? Settings.Default, [_folder.Path], _output.Enqueue), _stop.Token)
+    private Task<RunOutcome> RunAsync(RunTarget? target = null, Settings? settings = null) =>
+        RunAsync(_project, target ?? RunTarget.Full, settings ?? Settings.Default);
+
+    /// <summary>With a project whose tests run on Microsoft.Testing.Platform.</summary>
+    private Task<RunOutcome> RunOnTestingPlatformAsync(RunTarget target) =>
+        RunAsync(_project with { Adapter = AdapterId.DotnetMtp }, target, Settings.Default);
+
+    private Task<RunOutcome> RunAsync(Project project, RunTarget target, Settings settings) => new ProjectRunner(_services)
+        .RunAsync(new RunItem(project, target), new RunContext(settings, [_folder.Path], _output.Enqueue), _stop.Token)
         .Soon();
 
     private static RunPlan PlanOf(string search, params CommandSpec[] steps) => new() { Steps = steps, ReportSearchDirectory = search, Hint = Hint };

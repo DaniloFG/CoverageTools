@@ -105,7 +105,6 @@ export const dotnetMtpAdapter: Adapter = {
       ...filter,
       ...ctx.settings.dotnetExtraArgs,
     ];
-    // A filter that matches no test makes the application exit with code 8 without writing a report.
     const hint = target.kind === 'partial' ? PARTIAL_HINT : HINT;
     return { steps: [{ command: 'dotnet', args, cwd: project.dir }], reportSearchDir: ctx.tmpDir, hint };
   },

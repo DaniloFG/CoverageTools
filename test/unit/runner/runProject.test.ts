@@ -189,6 +189,40 @@ test('a report without files is about no file: a full run leaves the project wit
   expect(store.merged()).toEqual([]);
 });
 
+/** A project on Microsoft.Testing.Platform, whose applications exit with code 8 when they ran no test. */
+const onPlatform: Project = { ...project, adapter: 'dotnet-mtp', ecosystem: 'dotnet' };
+const platformDeps = (over: Partial<RunDeps> = {}): RunDeps => deps({ adapters: new Map<AdapterId, Adapter>([['dotnet-mtp', fakeAdapter]]), ...over });
+const exits = (code: number): CommandSpec => ({ command: NODE, args: ['-e', `process.exit(${code})`], cwd: root });
+
+test.each([['with a report', true], ['without one', false]])('a selection in which Microsoft.Testing.Platform found no test, %s, says so and changes nothing', async (_name, reported) => {
+  store.replace(project.key, [file(srcB, [[1, 1]])]);
+  planFor = ctx => ({
+    steps: [reported ? writeLcov(path.join(ctx.tmpDir, 'lcov.info'), 0, { exitCode: 8 }) : exits(8)], reportSearchDir: ctx.tmpDir, hint: 'adapter hint',
+  });
+  expect(await runProject(onPlatform, partial(), platformDeps(), live())).toEqual({ status: 'no-report', hint: 'No test matched the selection.' });
+  expect(store.merged().map(e => e.path)).toEqual([srcB]);
+});
+
+test.each([
+  ['the others ran', 0, { status: 'ok' }],
+  ['the others failed', 2, { status: 'tests-failed', message: 'A step exited with code 2' }],
+])('a run without a test among those of a split selection is no failure and lacks no report: %s', async (_name, exitCode, outcome) => {
+  const output: string[] = [];
+  planFor = ctx => ({
+    steps: [exits(8), writeLcov(path.join(ctx.tmpDir, 'lcov.info'), 3, { exitCode }), exits(8)], reportSearchDir: ctx.tmpDir, hint: '', unionReports: true,
+  });
+  expect(await runProject(onPlatform, partial(), platformDeps({ output: chunk => output.push(chunk) }), live())).toEqual(outcome);
+  expect(linesOf(srcA)).toEqual([[1, 3], [2, 0]]);
+  expect(output.join('')).not.toContain('Warning');
+});
+
+test('exit code 8 is a failure like any other in a full run, and from another tool', async () => {
+  planFor = ctx => ({ steps: [writeLcov(path.join(ctx.tmpDir, 'lcov.info'), 1, { exitCode: 8 })], reportSearchDir: ctx.tmpDir, hint: '' });
+  const failure = { status: 'tests-failed', message: 'A step exited with code 8' };
+  expect(await runProject(onPlatform, full, platformDeps(), live())).toEqual(failure);
+  expect(await runProject(project, partial(), deps(), live())).toEqual(failure);
+});
+
 test('the report is picked by format priority, ignoring coverage.py data, then by modification time', async () => {
   const istanbul = (count: number) => JSON.stringify({
     [srcA]: { path: srcA, statementMap: { 0: { start: { line: 1, column: 0 }, end: { line: 1, column: 4 } } }, fnMap: {}, branchMap: {}, s: { 0: count }, f: {}, b: {} },

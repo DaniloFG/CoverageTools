@@ -34,6 +34,9 @@ public sealed record ProjectRunnerServices
 /// </summary>
 public sealed class ProjectRunner : IProjectRunner
 {
+    /// <summary>The exit code of an application of Microsoft.Testing.Platform that ran no test. It writes its report all the same.</summary>
+    private const int ZeroTests = 8;
+
     private const int RemovalAttempts = 5;
 
     private static readonly TimeSpan RemovalPause = TimeSpan.FromMilliseconds(100);
@@ -101,6 +104,8 @@ public sealed class ProjectRunner : IProjectRunner
             ? ReportSearch.In(plan.ReportSearchDirectory, cancellationToken)
             : [];
 
+        var canBeEmpty = item.Project.Adapter == AdapterId.DotnetMtp && !item.Target.IsFull;
+        var empty = 0;
         var hasFailed = false;
         int? failure = null;
         var printed = new OutputEnd();
@@ -121,11 +126,17 @@ public sealed class ProjectRunner : IProjectRunner
                 return new RunOutcome(RunStatus.SpawnError, $"Could not start {step.Command}: {e.Message}", plan.Hint);
             }
             cancellationToken.ThrowIfCancellationRequested();
+            if (canBeEmpty && code == ZeroTests)
+            {
+                empty++;
+                continue;
+            }
             // The other steps still run: one of them may turn what this one left into a report.
             if (code == 0 || step.IgnoreFailure || hasFailed) continue;
             hasFailed = true;
             failure = code;
         }
+        if (empty == plan.Steps.Count) return new RunOutcome(RunStatus.NoReport, Hint: "No test matched the selection.");
 
         var reports = ReportSearch.In(plan.ReportSearchDirectory, cancellationToken).Except(earlier).ToArray();
         if (reports.Length == 0) return new RunOutcome(RunStatus.NoReport, Hint: plan.Hint);
@@ -162,7 +173,7 @@ public sealed class ProjectRunner : IProjectRunner
                 _services.Coverage, item.Project.Key, new ParsedReport(files, "", dropped), string.Join(", ", loaded), line => context.Output(line + "\n"));
         else if (item.Target.IsFull) _services.Coverage.Replace(item.Project.Key, files);
         else _services.Coverage.Union(item.Project.Key, files);
-        var expected = Math.Max(plan.Steps.Count, reports.Length);
+        var expected = Math.Max(plan.Steps.Count - empty, reports.Length);
         if (plan.UnionReports && loaded.Count < expected)
             context.Output($"Warning: {loaded.Count} of {expected} coverage reports were loaded; coverage of some selected tests is missing.\n");
 

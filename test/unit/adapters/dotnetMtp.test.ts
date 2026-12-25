@@ -136,7 +136,6 @@ test('partial plan adds the framework filter for the test classes of the files a
   const project = await detected(fs);
   const single = await dotnetMtpAdapter.plan(project, { kind: 'partial', paths: [path.join(dir, 'CalcTests.cs')] }, ctx(fs));
   expect(single.steps[0].args).toEqual(['run', '--project', csproj, '--no-launch-profile', '--', ...COVERAGE_ARGS, '--filter-class', 'Calc.Tests.CalcTests']);
-  // A filter can match nothing, and then no report is written either.
   expect(single.hint).toBe(PARTIAL_HINT);
 
   const folder = await dotnetMtpAdapter.plan(project, { kind: 'partial', paths: [dir] }, ctx(fs, { dotnetExtraArgs: ['--x'] }));
