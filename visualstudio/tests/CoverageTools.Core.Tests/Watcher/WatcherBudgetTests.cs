@@ -52,6 +52,7 @@ public sealed class WatcherBudgetTests : IDisposable
             Events = _events,
             Reports = new NoReports(),
             Coverage = new CoverageStore(),
+            Move = (_, _) => { },
             MakeReader = MakeReader,
             Projects = () => _discovery.Current?.Projects ?? [],
             IsSuppressed = _ => false,

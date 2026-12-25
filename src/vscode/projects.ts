@@ -39,6 +39,13 @@ export interface ProjectDiscoveryDeps {
   onState(state: DiscoveryState): void;
 }
 
+export interface KnownProjects {
+  /** Undefined until the first discovery has ended; none when it failed. */
+  readonly known: readonly Project[] | undefined;
+  /** Called when `known` may be another one. */
+  onDidChange(listener: () => void): vscode.Disposable;
+}
+
 /**
  * Keeps the discovered projects up to date, in the background: a first discovery when `start` is
  * called (after activation), a new one (debounced) when a marker file, the workspace folders or a
@@ -61,7 +68,10 @@ export class ProjectDiscovery {
   /** Paths to re-evaluate, with the event that brought each (its one stat is shared with the report watcher). */
   private readonly pending = new Map<string, FileEvent | undefined>();
   private readonly cache: TestFileCache = new Map();
+  private readonly listeners = new Set<() => void>();
   private started = false;
+  /** Whether a discovery has ended, however it ended. */
+  private ended = false;
   private disposed = false;
 
   constructor(private readonly deps: ProjectDiscoveryDeps) {
@@ -72,8 +82,14 @@ export class ProjectDiscovery {
     return this.state;
   }
 
-  projects(): readonly Project[] {
-    return this.state?.projects ?? [];
+  projects(): KnownProjects {
+    return {
+      known: this.state?.projects ?? (this.ended ? [] : undefined),
+      onDidChange: listener => {
+        this.listeners.add(listener);
+        return { dispose: () => { this.listeners.delete(listener); } };
+      },
+    };
   }
 
   /** Starts listening and runs the first discovery. */
@@ -96,7 +112,18 @@ export class ProjectDiscovery {
     this.timer = undefined;
     for (const d of this.subscriptions) d.dispose();
     this.pending.clear();
+    this.listeners.clear();
     this.resolveReady();
+  }
+
+  private know(state: DiscoveryState): void {
+    this.state = state;
+    this.tell();
+    this.deps.onState(state);
+  }
+
+  private tell(): void {
+    for (const listener of [...this.listeners]) listener();
   }
 
   private schedule(): void {
@@ -130,13 +157,16 @@ export class ProjectDiscovery {
         }
         if (this.disposed) return;
         if (state !== undefined) {
-          this.state = state;
-          this.deps.onState(state);
+          this.know(state);
           this.deps.log(`Discovery finished: ${state.projects.length} project(s).`);
         }
       } while (this.rerun && !this.disposed);
     } finally {
       this.running = false;
+      if (!this.ended) {
+        this.ended = true;
+        if (this.state === undefined) this.tell();
+      }
       this.resolveReady();
     }
     void this.drainRefreshes();
@@ -214,10 +244,7 @@ export class ProjectDiscovery {
           continue;
         }
         if (result.rediscover) this.schedule();
-        else if (result.state !== base) {
-          this.state = result.state;
-          this.deps.onState(result.state);
-        }
+        else if (result.state !== base) this.know(result.state);
       }
     } finally {
       this.refreshing = false;

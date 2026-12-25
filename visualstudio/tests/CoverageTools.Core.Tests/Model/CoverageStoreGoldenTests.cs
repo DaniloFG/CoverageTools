@@ -28,6 +28,7 @@ public class CoverageStoreGoldenTests
             {
                 case "replace": store.Replace(key!, Files()); break;
                 case "union": store.Union(key!, Files()); break;
+                case "move": store.Move(key!, (string)step["to"]!); break;
                 case "clear": store.Clear(key); break;
                 default: throw new InvalidOperationException($"No such step: {step}");
             }

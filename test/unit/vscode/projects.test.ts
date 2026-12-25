@@ -85,6 +85,7 @@ function memoryFs(): VSCodeFsReader {
   };
 }
 
+const names = (of = discovery): string[] | undefined => of.projects().known?.map(p => p.name);
 const discoveries = (): number => logs.filter(l => l.startsWith('Discovery finished')).length;
 
 function fire(kind: 'create' | 'change' | 'delete', p: string): void {
@@ -119,7 +120,7 @@ beforeEach(async () => {
   discovery.start();
   await vi.advanceTimersByTimeAsync(0);
   await discovery.ready;
-  expect(discovery.projects().map(p => p.name)).toEqual(['T', 'web']);
+  expect(names()).toEqual(['T', 'web']);
   h.io.length = 0;
   readers = 0;
 });
@@ -159,7 +160,6 @@ test('a test file saved inside a project is re-evaluated without a search', asyn
 });
 
 test('a folder that is created or deleted is seen whatever its name, one with a dot included', async () => {
-  const names = (): string[] => discovery.projects().map(p => p.name);
   files.set(n('/w/tests/App.Tests/App.Tests.csproj'), VSTEST_CSPROJ);
   fire('create', n('/w/tests/App.Tests'));
   await vi.advanceTimersByTimeAsync(1_000);
@@ -257,4 +257,77 @@ test('a burst of events before the first discovery finishes does not trigger a s
   await vi.advanceTimersByTimeAsync(5_000);
   expect(log.filter(l => l.startsWith('Discovery finished'))).toHaveLength(1);
   fresh.dispose();
+});
+
+test('the projects are unknown until the first discovery has ended, and who listens hears of each change', async () => {
+  let open!: () => void;
+  gate = new Promise<void>(resolve => { open = resolve; });
+  const fresh = new ProjectDiscovery({
+    makeFs: memoryFs, adapters: [jestAdapter, pythonAdapter, dotnetVstestAdapter], settingsOf: () => DEFAULT_SETTINGS, log: () => {}, events, onState: () => {},
+  });
+  const heard: Array<string[] | undefined> = [];
+  const listening = fresh.projects().onDidChange(() => heard.push(names(fresh)));
+  fresh.start();
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(names(fresh)).toBeUndefined();
+  expect(heard).toEqual([]);
+  gate = undefined;
+  open();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(heard).toEqual([['T', 'web']]);
+
+  files.set(n('/w/web/b.test.js'), '');
+  fire('create', n('/w/web/b.test.js'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(heard).toHaveLength(2);
+  files.delete(n('/w/T/T.csproj'));
+  fire('delete', n('/w/T/T.csproj'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(heard.slice(2)).toEqual([['web']]);
+  listening.dispose();
+  fire('change', n('/w/web/package.json'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(heard).toHaveLength(3);
+  fresh.dispose();
+});
+
+test('a first discovery that fails ends with no projects, and a later one may find them', async () => {
+  let fails = true;
+  const heard: Array<string[] | undefined> = [];
+  const fresh = new ProjectDiscovery({
+    makeFs: () => {
+      if (fails) throw new Error('no luck');
+      return memoryFs();
+    },
+    adapters: [jestAdapter, pythonAdapter, dotnetVstestAdapter], settingsOf: () => DEFAULT_SETTINGS, log: () => {}, events, onState: () => {},
+  });
+  fresh.projects().onDidChange(() => heard.push(names(fresh)));
+  fresh.start();
+  await fresh.ready;
+  expect(heard).toEqual([[]]);
+  fire('change', n('/w/web/package.json'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(heard).toEqual([[]]);
+  fails = false;
+  fire('change', n('/w/web/package.json'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(heard).toEqual([[], ['T', 'web']]);
+  fresh.dispose();
+});
+
+test('a discovery that is disposed during its first search tells nobody', async () => {
+  let open!: () => void;
+  gate = new Promise<void>(resolve => { open = resolve; });
+  const fresh = new ProjectDiscovery({
+    makeFs: memoryFs, adapters: [jestAdapter, pythonAdapter, dotnetVstestAdapter], settingsOf: () => DEFAULT_SETTINGS, log: () => {}, events, onState: () => {},
+  });
+  const heard = vi.fn();
+  fresh.projects().onDidChange(heard);
+  fresh.start();
+  await vi.advanceTimersByTimeAsync(0);
+  fresh.dispose();
+  open();
+  await fresh.ready;
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(heard).not.toHaveBeenCalled();
 });

@@ -86,8 +86,9 @@ internal sealed class CoverageEngineSession
             Events = _fileEvents,
             Reports = services.Reports,
             Coverage = _store,
+            Move = _store.Move,
             MakeReader = services.MakeReader,
-            Projects = () => Discovery.Projects,
+            Projects = () => Discovery is { Phase: DiscoveryPhase.Ready } known ? known.Projects : null,
             IsSuppressed = _suppressions.IsSuppressed,
             Log = tell.Log,
             Clock = services.Clock,
@@ -225,6 +226,7 @@ internal sealed class CoverageEngineSession
 
     public void ClearCoverage()
     {
+        _reports.Forget();
         _store.Clear();
         _ = Task.Run(PublishCoverage);
     }
@@ -376,6 +378,7 @@ internal sealed class CoverageEngineSession
         _discovery = new DiscoveryStatus(DiscoveryPhase.Ready, state?.Projects ?? [], state?.RunnablePaths ?? PathSet.Empty);
         _ready.TrySetResult(true);
         _tell.DiscoveryChanged();
+        Do(_reports.ProjectsChanged);
     }
 
     private void OnFileEvent(FileEvent e)

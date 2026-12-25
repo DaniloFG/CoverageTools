@@ -320,6 +320,38 @@ public class CoverageStoreTests
     }
 
     [Fact]
+    public void What_one_project_holds_goes_to_another_in_one_change()
+    {
+        var store = Store();
+        store.Replace("early", [Files.Of("/w/a.ts", (1, 1))]);
+        var seen = new List<string>();
+        store.Changed += (_, _) => seen.Add(string.Join(" ", KeysOf(store)));
+
+        store.Move("early", "p");
+        store.Move("early", "p");
+
+        Assert.Equal(["p"], seen);
+        Assert.Equal(["/w/a.ts"], PathsOf(store));
+    }
+
+    [Fact]
+    public void Of_what_is_moved_to_a_project_and_a_replacement_of_it_at_work_the_one_that_started_last_stays()
+    {
+        var store = Store();
+        store.Replace("p", new Interrupted([Files.Of("/w/older.ts", (1, 1))], () =>
+        {
+            store.Replace("early", [Files.Of("/w/moved.ts", (1, 1))]);
+            store.Move("early", "p");
+        }));
+        Assert.Equal(["/w/moved.ts"], PathsOf(store));
+
+        store.Replace("early", [Files.Of("/w/moved.ts", (1, 1))]);
+        store.Replace("p", new Interrupted([Files.Of("/w/newer.ts", (1, 1))], () => store.Move("early", "p")));
+        Assert.Equal(["/w/newer.ts"], PathsOf(store));
+        Assert.Equal(["p"], KeysOf(store));
+    }
+
+    [Fact]
     public void A_replacement_takes_the_place_of_what_was_added_while_it_was_at_work()
     {
         var store = Store();

@@ -13,10 +13,15 @@ public sealed record ReportWatcherServices
 
     public required ICoverageSink Coverage { get; init; }
 
+    /// <summary>Gives what one key of <see cref="Coverage"/> holds to another, unless that one was replaced later.</summary>
+    public required Action<string, string> Move { get; init; }
+
     public required Func<IFileReader> MakeReader { get; init; }
 
-    /// <summary>The projects known now: a report belongs to the nearest one above it.</summary>
-    public required Func<IReadOnlyList<Project>> Projects { get; init; }
+    /// <summary>
+    /// The projects known now: a report belongs to the nearest one above it. Null until the first search for them has ended; none when it failed.
+    /// </summary>
+    public required Func<IReadOnlyList<Project>?> Projects { get; init; }
 
     public required Func<string, bool> IsSuppressed { get; init; }
 
@@ -34,6 +39,10 @@ public sealed record ReportWatcherServices
 /// <para>
 /// A folder that is moved in, or created faster than it can be watched, brings one event, its own. So created paths that may be folders are looked at,
 /// once it has been quiet for a while, and searched. So is a whole folder when its events were lost.
+/// </para>
+/// <para>
+/// Whose a report is, is only known once the projects are: until the first search for them has ended, reports wait. The coverage of a report that no
+/// project owned goes to its project if one is found later.
 /// </para>
 /// <para>Safe on several threads at once.</para>
 /// </remarks>
@@ -83,6 +92,13 @@ public sealed class ReportWatcher : IDisposable
     /// <summary>The folders whose events were lost, and when that began.</summary>
     private readonly Dictionary<string, DateTime> _lost;
 
+    /// <summary>The reports whose projects are not known yet, and the order in which their last events came.</summary>
+    private readonly Dictionary<string, long> _waiting;
+    private long _order;
+
+    /// <summary>By the key of coverage that no project owned, the report it was read from. Put in after the coverage, and taken out before it moves.</summary>
+    private readonly Dictionary<string, string> _unowned = new(StringComparer.Ordinal);
+
     private readonly Countdown _untilSearch;
     private volatile Watched _watched = Watched.Nothing;
 
@@ -97,6 +113,7 @@ public sealed class ReportWatcher : IDisposable
         _lastEvents = new ConcurrentDictionary<string, DateTime>(_rules.Comparer);
         _created = new Dictionary<string, (int, FileEvent)>(_rules.Comparer);
         _lost = new Dictionary<string, DateTime>(_rules.Comparer);
+        _waiting = new Dictionary<string, long>(_rules.Comparer);
         _untilSearch = new Countdown(services.Clock, services.Log);
         _batcher = new ReportBatcher(new BatcherOptions
         {
@@ -127,11 +144,25 @@ public sealed class ReportWatcher : IDisposable
             if (folders.Count == 0)
             {
                 ForgetSearches();
+                ForgetReports();
                 _lastEvents.Clear();
                 (closed, _open) = (_open, new CancellationTokenSource());
             }
         }
         closed?.Cancel();
+    }
+
+    /// <summary>To call when <see cref="ReportWatcherServices.Projects"/> are known, and each time they are other ones.</summary>
+    public void ProjectsChanged()
+    {
+        PushWaiting();
+        Adopt();
+    }
+
+    /// <summary>To call before all coverage is cleared: what was written while the projects were not known brings none any more.</summary>
+    public void Forget()
+    {
+        lock (_lock) ForgetReports();
     }
 
     public void Dispose()
@@ -143,6 +174,7 @@ public sealed class ReportWatcher : IDisposable
             _disposed = true;
             _watched = Watched.Nothing;
             ForgetSearches();
+            ForgetReports();
         }
         _batcher.Dispose();
         _open.Cancel();
@@ -172,7 +204,45 @@ public sealed class ReportWatcher : IDisposable
     {
         if (_lastEvents.Count >= MaxKnown) _lastEvents.Clear();
         _lastEvents[reportPath] = _services.Clock.UtcNow;
-        _batcher.Push(reportPath);
+        lock (_lock)
+        {
+            if (_disposed) return;
+            _waiting[reportPath] = ++_order;
+        }
+        // Asked after it waits: they may become known at any moment, and it must not miss that.
+        if (_services.Projects() is not null) PushWaiting();
+    }
+
+    private void PushWaiting()
+    {
+        string[] waiting;
+        lock (_lock)
+        {
+            waiting = _waiting.OrderBy(report => report.Value).Select(report => report.Key).ToArray();
+            _waiting.Clear();
+        }
+        // The folders and settings may be other ones, too.
+        foreach (var reportPath in waiting.Where(_watched.IsReport)) _batcher.Push(reportPath);
+    }
+
+    /// <summary>Gives what was read from reports that no project owned to those that own them now.</summary>
+    private void Adopt()
+    {
+        KeyValuePair<string, string>[] unowned;
+        lock (_lock) unowned = _unowned.ToArray();
+        foreach (var report in unowned)
+        {
+            if (OwnerKeyOf(report.Value) is not { } owner) continue;
+            lock (_lock) _unowned.Remove(report.Key);
+            _services.Move(report.Key, owner);
+        }
+    }
+
+    /// <summary>Under the lock.</summary>
+    private void ForgetReports()
+    {
+        _waiting.Clear();
+        _unowned.Clear();
     }
 
     private void SearchLater(FileEvent created)
@@ -272,7 +342,7 @@ public sealed class ReportWatcher : IDisposable
 
     private string? OwnerKeyOf(string reportPath)
     {
-        if (Attribution.OwnerOf(reportPath, _services.Projects(), _rules) is not { } owner) return null;
+        if (Attribution.OwnerOf(reportPath, _services.Projects() ?? [], _rules) is not { } owner) return null;
         if (owner.Projects.Count > 1) _sharedKeys[owner.Key] = owner.Projects;
         return owner.Key;
     }
@@ -304,9 +374,15 @@ public sealed class ReportWatcher : IDisposable
         }
         if (!IsWanted()) return IngestResult.Drop;
 
-        var key = OwnerKeyOf(reportPath) ?? Attribution.UnownedKey(reportPath, report.Signature, _rules);
-        if (ReportIngestion.Apply(_services.Coverage, key, report, reportPath, _services.Log))
-            _services.Log(FormattableString.Invariant($"Loaded {reportPath} ({report.Files.Count} file(s))."));
+        var owner = OwnerKeyOf(reportPath);
+        var key = owner ?? Attribution.UnownedKey(reportPath, report.Signature, _rules);
+        if (!ReportIngestion.Apply(_services.Coverage, key, report, reportPath, _services.Log)) return IngestResult.Ok;
+        if (owner is null)
+        {
+            lock (_lock) _unowned[key] = reportPath;
+            Adopt(); // Its project may have been found while it was read.
+        }
+        _services.Log(FormattableString.Invariant($"Loaded {reportPath} ({report.Files.Count} file(s))."));
         return IngestResult.Ok;
 
         // Reading may take long, and what is open is another thing in the end.

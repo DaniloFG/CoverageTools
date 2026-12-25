@@ -71,6 +71,27 @@ public sealed class CoverageStore : ICoverageSink
         }
     }
 
+    /// <summary>
+    /// Gives what one project holds to another, in place of what that one holds, and forgets the first. If the other was replaced later, its
+    /// coverage is the newer one and stays. One change, so that nobody sees the coverage twice.
+    /// </summary>
+    public void Move(string from, string to)
+    {
+        lock (_lock)
+        {
+            if (Find(from) is not { } moved) return;
+            var kept = _state.Projects.Where(project => project != moved).ToList();
+            var replacement = ReplacementOf(from);
+            if (replacement >= ReplacementOf(to))
+            {
+                _replacementOf[to] = replacement;
+                kept = With(kept, new Held(to, moved.Files));
+            }
+            Write(kept);
+        }
+        RaiseChanged();
+    }
+
     /// <summary>Forgets one project, or all of them when no key is given.</summary>
     public void Clear(string? key = null)
     {

@@ -21,7 +21,10 @@ public sealed class ReportWatcherTests : IDisposable
     private readonly HashSet<string> _running = [];
     private readonly ReportWatcher _watcher;
     private Func<string, ParsedReport> _load = path => Report(path + ".js");
-    private Project[] _projects = [];
+
+    /// <summary>Null while the first search is under way.</summary>
+    private Project[]? _projects = [];
+    private Action _onAsked = () => { };
     private Action<CancellationToken> _onFind = _ => { };
     private Action<CancellationToken> _onLoad = _ => { };
 
@@ -687,6 +690,108 @@ public sealed class ReportWatcherTests : IDisposable
     }
 
     [Fact]
+    public void A_report_waits_without_a_timer_until_the_projects_are_known()
+    {
+        _projects = null;
+        Written("one/web/coverage/lcov.info");
+        Advance(60_000);
+        Assert.Empty(_loaded);
+        Assert.Equal(0, _clock.Waiting);
+
+        Found(Web);
+        Advance(750);
+        Assert.Equal(["web"], Keys);
+    }
+
+    [Fact]
+    public void A_report_that_comes_at_the_moment_the_projects_become_known_is_not_left_waiting()
+    {
+        _projects = null;
+        _onAsked = () =>
+        {
+            _onAsked = () => { };
+            Found(Web);
+        };
+
+        Written("one/web/coverage/lcov.info");
+        Advance(750);
+
+        Assert.Equal(["web"], Keys);
+    }
+
+    [Fact]
+    public void Of_what_waits_for_the_projects_that_is_read_which_is_asked_for_when_they_are_known()
+    {
+        _projects = null;
+        // Of one project, the first of these would be the one to read.
+        Written("one/web/coverage/coverage-final.json");
+        Written("one/web/coverage.xml");
+        Written("two/coverage/coverage.xml");
+        Watch(Settings.Default with { WatchGlobs = ["**/coverage.xml"] }, One);
+
+        Found(Web);
+        Advance(5000);
+
+        Assert.Equal(["/w/one/web/coverage.xml"], Loaded);
+    }
+
+    [Fact]
+    public void A_project_that_is_found_while_the_coverage_of_its_report_is_stored_gets_it()
+    {
+        _coverage.Changed += (_, _) =>
+        {
+            if (_projects is []) Found(Web);
+        };
+
+        Written("one/web/coverage/lcov.info");
+        Advance(750);
+
+        Assert.Equal(["web"], Keys);
+    }
+
+    [Fact]
+    public void Nothing_that_waits_for_the_projects_outlives_the_folders_or_the_watcher()
+    {
+        _projects = null;
+        Written("one/web/coverage/lcov.info");
+        Watch(Settings.Default);
+        Watch(Settings.Default, One, Two);
+        Found(Web);
+        Advance(5000);
+
+        _projects = null;
+        Written("one/web/coverage/lcov.info");
+        _watcher.Dispose();
+        Found(Web);
+        Advance(5000);
+
+        Assert.Empty(_loaded);
+        Assert.Equal(0, _clock.Waiting);
+    }
+
+    [Fact]
+    public async Task Projects_that_are_found_while_reports_are_read_have_them_all_in_the_end()
+    {
+        _projects = null;
+        var projects = Enumerable.Range(0, 40).Select(i => WatcherProject.Of($"p{i}", $"/w/one/p{i}", "node")).ToArray();
+        var finding = Task.Run(() =>
+        {
+            for (var i = 0; i < 2000; i++) Found(projects.Take(i / 50).ToArray());
+            Found(projects);
+        });
+        while (!finding.IsCompleted)
+        {
+            for (var i = 0; i < projects.Length; i++) _events.Raise(FileEventKind.Changed, $"/w/one/p{i}/coverage/lcov.info");
+            Advance(750);
+        }
+        await finding;
+        Advance(5000);
+
+        Assert.Equal(projects.Select(project => project.Key).Order(), Keys.Order());
+        Assert.Equal(0, _clock.Waiting);
+    }
+
+    [Fact]
     public void Nothing_is_read_and_nobody_listens_after_the_end()
     {
         _files.Write("one/moved/coverage/lcov.info", "", _clock.UtcNow);
@@ -726,6 +831,7 @@ public sealed class ReportWatcherTests : IDisposable
         {
             Events = events,
             Coverage = new HookedSink(() => Free("Replace", 0)),
+            Move = (_, _) => Free("Move", 0),
             MakeReader = () => Free("MakeReader", new Reader(this)),
             Projects = () => Free("Projects", _projects),
             IsSuppressed = _ => Free("IsSuppressed", false),
@@ -740,8 +846,10 @@ public sealed class ReportWatcherTests : IDisposable
             Advance(5000);
             events.Raise(FileEventKind.Created, _files.At("one/moved"));
             Advance(5000);
+            _projects = [WatcherProject.At("/w/one/moved")];
+            watcher.ProjectsChanged();
         }
-        Assert.Equal(["Find", "IsSuppressed", "KindOnDisk", "Load", "Log", "MakeReader", "Projects", "Replace"], called.Keys.Order());
+        Assert.Equal(["Find", "IsSuppressed", "KindOnDisk", "Load", "Log", "MakeReader", "Move", "Projects", "Replace"], called.Keys.Order());
     }
 
     [Fact]
@@ -779,6 +887,8 @@ public sealed class ReportWatcherTests : IDisposable
         Assert.All(_log, line => Assert.StartsWith("Loaded", line));
     }
 
+    private static Project Web { get; } = WatcherProject.Of("web", "/w/one/web", "node");
+
     /// <summary>One of the projects that share a directory, with its ecosystem for a key.</summary>
     private static Project Sharing(string ecosystem) => WatcherProject.Of(ecosystem, "/w/one", ecosystem);
 
@@ -794,8 +904,14 @@ public sealed class ReportWatcherTests : IDisposable
         Events = _events,
         Reports = new Loader(this),
         Coverage = _coverage,
+        Move = _coverage.Move,
         MakeReader = () => new Reader(this),
-        Projects = () => _projects,
+        Projects = () =>
+        {
+            var known = _projects;
+            _onAsked();
+            return known;
+        },
         IsSuppressed = _running.Contains,
         Log = _log.Enqueue,
         Clock = _clock,
@@ -808,6 +924,13 @@ public sealed class ReportWatcherTests : IDisposable
     {
         _watcher.Watch(folders, settings);
         _events.Watch(folders, settings.ToDictionary(entry => entry.Key, entry => entry.Value.Exclude));
+    }
+
+    /// <summary>A search for projects ends with these.</summary>
+    private void Found(params Project[] projects)
+    {
+        _projects = projects;
+        _watcher.ProjectsChanged();
     }
 
     private void Written(string relative)
