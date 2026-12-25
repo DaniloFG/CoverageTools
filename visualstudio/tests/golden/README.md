@@ -71,6 +71,7 @@ Read the diff before you commit it: it is what changes for the users of both ext
 - `matchesAny`: a path, a list of globs and whether one of them matches.
 - `expandBraces`: a glob and the globs without braces it stands for.
 - `oneGlob`: a list of globs and the one that does for all of them.
+- `settings`: the `globs` of a setting, each `[text, times]`, a text so many times over. Expected: the places of those that are `used`, in order, and the line that is `told` of the others in the output, or null.
 
 ### `format.json`
 

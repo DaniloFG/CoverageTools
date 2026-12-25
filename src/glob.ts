@@ -286,6 +286,43 @@ export function matchesAny(path: string, globs: readonly string[]): boolean {
   return globs.length > 0 && compileGlobs(globs).test(path.replace(/\\/g, '/'));
 }
 
+/**
+ * The most characters the globs of a setting can have in all: hundreds of globs. The settings come with
+ * the repository, and what a path can be made to cost grows with the length of the globs.
+ */
+const MAX_CHARACTERS = 10_000;
+
+/** The different globs of a setting: those that are used, as long as there is room, and the others. */
+function byUse(globs: readonly string[]): { used: Set<string>; unused: string[] } {
+  const used = new Set<string>();
+  const unused: string[] = [];
+  let room = MAX_CHARACTERS;
+  for (const glob of new Set(globs)) {
+    if (glob.length > room) {
+      unused.push(glob);
+    } else {
+      used.add(glob);
+      room -= glob.length;
+    }
+  }
+  return { used, unused };
+}
+
+/** The globs of a setting without those there is no room for. */
+export function usedGlobs(globs: readonly string[]): string[] {
+  const { used } = byUse(globs);
+  return globs.filter(g => used.has(g));
+}
+
+/** What to say of the globs of a setting there is no room for; undefined when there is for all. */
+export function unusedGlobs(globs: readonly string[], setting: string): string | undefined {
+  const { unused } = byUse(globs);
+  if (unused.length === 0) return undefined;
+  const shown = (unused[0].length > 40 ? `${unused[0].slice(0, 40)}…` : unused[0]).replace(/[\r\n]/g, ' ');
+  const more = unused.length > 1 ? ` and ${(unused.length - 1).toLocaleString('en-US')} more` : '';
+  return `Ignored "${shown}"${more} in ${setting}: the globs of a setting can have ${MAX_CHARACTERS.toLocaleString('en-US')} characters in all.`;
+}
+
 /** The most globs written out for a list with brace groups, which multiply them. Nobody lists so many. */
 const MAX_PLAIN = 1_000;
 

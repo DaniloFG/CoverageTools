@@ -19,11 +19,7 @@ public enum RunMode
 /// <summary>The settings in effect in one folder. Immutable, and compared by value.</summary>
 public sealed record Settings
 {
-    public static Settings Default { get; } = new();
-
-    public bool WatchEnabled { get; init; } = true;
-
-    public IReadOnlyList<string> WatchGlobs { get; init; } =
+    private readonly IReadOnlyList<string> _watchGlobs =
     [
         // Not "**/.coverage", as in VS Code: it takes an interpreter to read, and nothing here runs without being asked to.
         "**/TestResults/**/*.cobertura.xml",
@@ -34,7 +30,7 @@ public sealed record Settings
         "**/coverage.lcov",
     ];
 
-    public IReadOnlyList<string> Exclude { get; init; } =
+    private readonly IReadOnlyList<string> _exclude =
     [
         "**/node_modules/**",
         "**/bin/**",
@@ -48,6 +44,24 @@ public sealed record Settings
         "**/build/lib/**",
         "**/__pycache__/**",
     ];
+
+    public static Settings Default { get; } = new();
+
+    public bool WatchEnabled { get; init; } = true;
+
+    /// <summary>Without those there is no room for.</summary>
+    public IReadOnlyList<string> WatchGlobs
+    {
+        get => _watchGlobs;
+        init => _watchGlobs = Glob.Used(value);
+    }
+
+    /// <summary>Without those there is no room for.</summary>
+    public IReadOnlyList<string> Exclude
+    {
+        get => _exclude;
+        init => _exclude = Glob.Used(value);
+    }
 
     public NestedProjects NestedProjects { get; init; } = NestedProjects.Inner;
 

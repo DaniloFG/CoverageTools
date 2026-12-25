@@ -38,8 +38,19 @@ const ONE: ReadonlyArray<readonly string[]> = [
   ['**/*.csproj'], ['**/*.csproj', '**/*.{js,ts}', '**/*.csproj'], [], ['{a,b}'], ['{a,b}', '{b,a}'], ['a', '{a}'], ['**/x{', 'y'],
 ];
 
+/** What a setting holds: each glob is a text so many times over. */
+const SETTINGS: ReadonlyArray<{ name: string; globs: ReadonlyArray<readonly [text: string, times: number]> }> = [
+  { name: 'nothing', globs: [] },
+  { name: 'all there is room for', globs: [['a', 9_990], ['b', 10], ['', 1]] },
+  { name: 'one character more', globs: [['a', 9_990], ['b', 11]] },
+  { name: 'a glob there would be no room for alone', globs: [['**/{a,b}/', 1_112], ['**/bin/**', 1]] },
+  { name: 'shorter ones after those there is no room for', globs: [['a', 9_000], ['**/b/', 400], ['c', 900], ['**/b/', 400], ['d', 101], ['e', 100], ['f', 1]] },
+  { name: 'the same one again', globs: [['a', 6_000], ['a', 6_000], ['b', 4_000]] },
+  { name: 'one with line breaks', globs: [['"a"\r\n', 2_001], ['b', 1]] },
+];
+
 export function globSuite({ posix: engine }: Engines): object {
-  const { matchesAny, expandBraces, oneGlob } = engine.glob;
+  const { matchesAny, expandBraces, oneGlob, unusedGlobs, usedGlobs } = engine.glob;
   const { watchGlobs, exclude } = engine.settings.DEFAULT_SETTINGS;
   return {
     about: 'matches: for each glob, the paths of `paths` it matches; it matches none of the others.',
@@ -48,5 +59,9 @@ export function globSuite({ posix: engine }: Engines): object {
     matchesAny: ANY.map(({ path, globs }) => ({ name: `${path} in [${globs.join(', ')}]`, path, globs, expected: matchesAny(path, globs) })),
     expandBraces: BRACES.map(glob => ({ name: glob, expected: expandBraces(glob) })),
     oneGlob: ONE.map(globs => ({ name: globs.join(' '), globs, expected: oneGlob(globs) ?? null })),
+    settings: SETTINGS.map(({ name, globs }) => {
+      const texts = globs.map(([text, times]) => text.repeat(times));
+      return { name, globs, used: usedGlobs(texts).map(g => texts.indexOf(g)), told: unusedGlobs(texts, 'coverageTools.exclude') ?? null };
+    }),
   };
 }

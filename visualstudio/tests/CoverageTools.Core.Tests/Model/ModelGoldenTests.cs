@@ -79,6 +79,8 @@ public class GlobGoldenTests
 
     public static TheoryData<string> Lists => Golden.Names(File, "matchesAny");
 
+    public static TheoryData<string> OfSettings => Golden.Names(File, "settings");
+
     [Theory]
     [MemberData(nameof(Globs))]
     public void Matches_the_same_paths(string glob)
@@ -101,6 +103,20 @@ public class GlobGoldenTests
 
         Assert.Equal((bool)@case["expected"]!, Glob.MatchesAny(path, globs));
         Assert.Equal((bool)@case["expected"]!, new GlobSet(globs).IsMatch(path.Replace('\\', '/')));
+    }
+
+    [Theory]
+    [MemberData(nameof(OfSettings))]
+    public void Uses_the_same_globs_of_a_setting(string name)
+    {
+        var @case = Golden.Case(File, "settings", name);
+        var globs = @case["globs"]!.Select(glob => string.Concat(Enumerable.Repeat((string)glob[0]!, (int)glob[1]!))).ToArray();
+        var used = @case["used"]!.Select(at => globs[(int)at]).ToArray();
+
+        Assert.Equal(used, Glob.Used(globs));
+        Assert.Equal((string?)@case["told"], Glob.Unused(globs, "coverageTools.exclude"));
+        Assert.Equal(used, (Settings.Default with { Exclude = globs }).Exclude);
+        Assert.Equal(used, (Settings.Default with { WatchGlobs = globs }).WatchGlobs);
     }
 }
 

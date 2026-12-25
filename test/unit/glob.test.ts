@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { processorSeconds } from './adapters/processorTime';
-import { compileGlob, compileGlobs, expandBraces, globCacheSize, GlobSet, matchesAny, oneGlob } from '../../src/glob';
+import { compileGlob, compileGlobs, expandBraces, globCacheSize, GlobSet, matchesAny, oneGlob, unusedGlobs, usedGlobs } from '../../src/glob';
 
 const m = (glob: string, path: string): boolean => compileGlob(glob).test(path);
 
@@ -129,6 +129,18 @@ test.each<[string, readonly string[]]>([
   const set = new GlobSet(globs);
   expect(await processorSeconds(() => paths.forEach(p => set.test(p)))).toBeLessThan(5);
 }, 60_000);
+
+test('hundreds of globs have room in a setting, and thousands of characters more than that have none', async () => {
+  const common = Array.from({ length: 400 }, (_, i) => `packages/package-${i}/**`);
+  expect(usedGlobs(common)).toEqual(common);
+  expect(unusedGlobs(common, 'x')).toBeUndefined();
+
+  const many = Array.from({ length: 50_000 }, (_, i) => `${i}`);
+  expect(await processorSeconds(() => {
+    expect(usedGlobs(many)).toEqual(many.slice(0, 2_777));
+    expect(unusedGlobs(many, 'x')).toBe('Ignored "2777" and 47,222 more in x: the globs of a setting can have 10,000 characters in all.');
+  })).toBeLessThan(5);
+});
 
 test('what is kept of a glob is limited, and it is right beyond the limit', () => {
   const glob = compileGlob(`*a${'?'.repeat(19)}`);

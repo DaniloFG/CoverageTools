@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 
 namespace CoverageTools.Core;
 
@@ -10,6 +11,12 @@ public static class Glob
 {
     /// <summary>More lists than this are never in use at once; the memo starts over instead of growing.</summary>
     private const int MaxCompiled = 512;
+
+    /// <summary>
+    /// The most characters the globs of a setting can have in all: hundreds of globs. The settings come with the repository, and what a path can
+    /// be made to cost grows with the length of the globs.
+    /// </summary>
+    private const int MaxCharacters = 10_000;
 
     private static readonly ConcurrentDictionary<IReadOnlyList<string>, GlobSet> Compiled = new(new SameGlobs());
 
@@ -27,6 +34,46 @@ public static class Glob
         if (Compiled.TryGetValue(globs, out var known)) return known;
         if (Compiled.Count >= MaxCompiled) Compiled.Clear();
         return Compiled.GetOrAdd(globs.ToArray(), static copy => new GlobSet(copy));
+    }
+
+    /// <summary>The globs of a setting without those there is no room for.</summary>
+    internal static IReadOnlyList<string> Used(IReadOnlyList<string> globs)
+    {
+        var (used, unused) = ByUse(globs);
+        return unused.Count == 0 ? globs : globs.Where(used.Contains).ToArray();
+    }
+
+    /// <summary>What to say of the globs of a setting there is no room for; null when there is for all.</summary>
+    /// <param name="setting">What it is called, and where it is.</param>
+    internal static string? Unused(IReadOnlyList<string> globs, string setting)
+    {
+        var (_, unused) = ByUse(globs);
+        if (unused.Count == 0) return null;
+        var shown = (unused[0].Length > 40 ? $"{unused[0].Substring(0, 40)}…" : unused[0]).Replace('\r', ' ').Replace('\n', ' ');
+        var more = unused.Count > 1 ? $" and {(unused.Count - 1).ToString("N0", CultureInfo.InvariantCulture)} more" : "";
+        var most = MaxCharacters.ToString("N0", CultureInfo.InvariantCulture);
+        return $"Ignored \"{shown}\"{more} in {setting}: the globs of a setting can have {most} characters in all.";
+    }
+
+    /// <summary>The different globs of a setting: those that are used, as long as there is room, and the others.</summary>
+    private static (HashSet<string> Used, List<string> Unused) ByUse(IReadOnlyList<string> globs)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var unused = new List<string>();
+        var room = MaxCharacters;
+        foreach (var glob in globs.Distinct(StringComparer.Ordinal))
+        {
+            if (glob.Length > room)
+            {
+                unused.Add(glob);
+            }
+            else
+            {
+                used.Add(glob);
+                room -= glob.Length;
+            }
+        }
+        return (used, unused);
     }
 
     private sealed class SameGlobs : IEqualityComparer<IReadOnlyList<string>>
