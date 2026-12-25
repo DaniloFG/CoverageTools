@@ -373,7 +373,9 @@ against them:
   those classes, or their folder. A class that declares no test of its own
   counts as a test class when it has a base class and its name ends in `Test`,
   `Tests`, `Spec` or `Specs`, or when the name of its base class does
-  (`StorageTestsBase` too); any other runs with the whole project only.
+  (`StorageTestsBase` too); any other runs with the whole project only. With
+  TUnit, what decides is the attribute `[InheritsTests]` on the class, whatever
+  the names.
 - **TUnit and the global namespace.** With TUnit, a partial run that includes
   a test class in the global namespace also runs same-named classes in every
   namespace.
