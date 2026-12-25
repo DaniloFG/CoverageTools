@@ -113,7 +113,7 @@ jobs:
         timeout-minutes: 1
         run: |
           if (Test-Path results\harness.log) {
-            Select-String results\harness.log -SimpleMatch 'IS OPENED AGAIN' | ForEach-Object { "::warning title=Visual Studio ${{ matrix.version }}::$($_.Line)" }
+            Select-String -Path results\harness.log -Pattern 'IS OPENED AGAIN' -SimpleMatch | ForEach-Object { "::warning title=Visual Studio ${{ matrix.version }}::$($_.Line)" }
           }
       # In the log as well as in the artifact, because it can be read where artifacts cannot be downloaded: each one is
       # base64 between two lines with its name.
