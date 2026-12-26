@@ -9,6 +9,9 @@ public class DiscoveryTests
     private const string TestProject =
         """<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Microsoft.NET.Test.Sdk" /></ItemGroup></Project>""";
 
+    private const string TUnitProject =
+        """<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="TUnit" /></ItemGroup></Project>""";
+
     private const string Tests = "public class CalcTests { [Fact] public void Adds() { } }";
     private const string NoTests = "public class Calc { }";
 
@@ -78,6 +81,33 @@ public class DiscoveryTests
         // What is known is known only to the request that carries it.
         request = RequestOf(files, ".");
         Assert.Equal([files.At("T/B.cs")], TestsAfter("T/A.cs", "T/B.cs"));
+    }
+
+    [Theory]
+    [MemberData(nameof(BothRules))]
+    public void Whether_a_source_has_tests_is_told_again_for_another_test_framework(bool isWindows)
+    {
+        // Tests that it inherits: xUnit runs them, TUnit would with [InheritsTests].
+        var files = FilesOf(isWindows, ("T/A.csproj", TUnitProject), ("T/OrderTests.cs", "public class OrderTests : RepositoryTests<Order> { }"));
+        var request = RequestOf(files, ".");
+        string[] ProjectsWithTests()
+        {
+            var state = Discovery.Discover(request, files, CancellationToken.None);
+            return state.Projects.Where(project => state.TestFiles[project.Key].Count > 0).Select(project => project.Name).ToArray();
+        }
+
+        Assert.Empty(ProjectsWithTests());
+        files.Write("T/A.csproj", TestProject);
+        Assert.Equal(["A"], ProjectsWithTests());
+        files.Write("T/A.csproj", TUnitProject);
+        Assert.Empty(ProjectsWithTests());
+
+        // Projects in one directory, each with its own framework, whichever is asked about first.
+        files.Write("T/B.csproj", TestProject);
+        files.Write("T/C.csproj", TUnitProject);
+        request = RequestOf(files, ".");
+        Assert.Equal(["B"], ProjectsWithTests());
+        Assert.Equal(["B"], ProjectsWithTests());
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { customProject } from './adapters/custom';
-import { projectsInSolution } from './adapters/dotnetShared';
+import { projectsInSolution, type ProjectFacts } from './adapters/dotnetShared';
 import type { Adapter, Ecosystem, FsReader, Project, RunTarget } from './adapters/types';
 import { compileGlobs, matchesAny } from './glob';
 import { relativeWithin } from './paths';
@@ -23,13 +23,13 @@ export interface DiscoveryState {
   solutions: ReadonlyMap<string, readonly string[]>;
 }
 
-/** Per-file "is a test file" answers of content-reading adapters (.NET), keyed by path. */
+/** Per-file "is a test file" answers of content-reading adapters (.NET), keyed by path and test framework. */
 export type TestFileCache = Map<string, { mtime: number; isTest: boolean }>;
 
 export interface DiscoverOptions {
   /**
-   * The modification time of a file, when the reader can tell. With it, the answer for each `.cs`
-   * file is cached by path and mtime; without it, every discovery reads the files again.
+   * The modification time of a file, when the reader can tell. With it, the answer for each `.cs` file is
+   * cached by path, test framework and mtime; without it, every discovery reads the files again.
    */
   statMtime?(path: string): Promise<number | undefined>;
   /** Keeps the cached answers across discoveries; a new one is used when omitted. */
@@ -281,10 +281,12 @@ async function filterTestFiles(adapter: Adapter, project: Project, files: readon
 async function cachedIsTest(adapter: Adapter, project: Project, file: string, fs: FsReader, ctx: Internals): Promise<boolean> {
   const mtime = await ctx.options.statMtime?.(file);
   if (mtime === undefined) return adapter.isTestFile(project, file, fs);
-  const hit = ctx.cache.get(file);
+  // One framework finds tests where another finds none: a project may change its own, and projects in one directory may have different ones.
+  const key = `${(project.meta.facts as ProjectFacts | undefined)?.framework}|${file}`;
+  const hit = ctx.cache.get(key);
   if (hit !== undefined && hit.mtime === mtime) return hit.isTest;
   const isTest = await adapter.isTestFile(project, file, fs);
-  ctx.cache.set(file, { mtime, isTest });
+  ctx.cache.set(key, { mtime, isTest });
   return isTest;
 }
 

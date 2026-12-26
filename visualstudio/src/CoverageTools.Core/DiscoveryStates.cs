@@ -35,7 +35,7 @@ internal static class DiscoveryStates
         var adapter = request.Adapters.First(adapter => adapter.Id == project.Adapter);
         // The other ecosystems tell a test by its name.
         return project.Ecosystem == Ecosystem.Dotnet
-            ? request.TestFiles.IsTest(file, files, () => adapter.IsTestFile(project, file, files))
+            ? request.TestFiles.IsTest(file, project.Facts?.Framework, files, () => adapter.IsTestFile(project, file, files))
             : adapter.IsTestFile(project, file, files);
     }
 

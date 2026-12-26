@@ -11,7 +11,7 @@ import { nodeGenericAdapter } from '../../src/adapters/nodeGeneric';
 import { pythonAdapter } from '../../src/adapters/python';
 import type { Adapter, FsReader, Project } from '../../src/adapters/types';
 import { vitestAdapter } from '../../src/adapters/vitest';
-import { discover, refreshFile, resolveTarget, type DiscoveryState } from '../../src/discovery';
+import { discover, refreshFile, resolveTarget, type DiscoveryState, type TestFileCache } from '../../src/discovery';
 import { matchesAny } from '../../src/glob';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings';
 import { nodeFsReader } from '../e2e/helpers';
@@ -53,6 +53,7 @@ const VSTEST_CSPROJ =
 const MTP_UNKNOWN_CSPROJ =
   '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><IsTestProject>true</IsTestProject>' +
   '<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner></PropertyGroup></Project>';
+const TUNIT_CSPROJ = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="TUnit" Version="0.6.0" /></ItemGroup></Project>';
 const LIBRARY_CSPROJ = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>';
 const TEST_CS = 'public class CalcTests { [Fact] public void Adds() { } }';
 const HELPER_CS = 'public static class Helper { /* [Fact] */ public static string S = "[Fact]"; }';
@@ -206,6 +207,27 @@ test('.cs files are read in batches with the event loop free in between, and the
   // Without statMtime every discovery reads the files again.
   await discover([root], fs, () => settings(), adapters);
   expect(csReads()).toBe(before + 1 + 45);
+});
+
+test('whether a .cs file has tests is told again for another test framework, though nobody wrote the file', async () => {
+  // Tests that it inherits: xUnit runs them, TUnit would with [InheritsTests].
+  const root = await tree({ 'T/A.csproj': TUNIT_CSPROJ, 'T/OrderTests.cs': 'public class OrderTests : RepositoryTests<Order> { }' });
+  const cache: TestFileCache = new Map();
+  const testsOf = async (): Promise<object> => {
+    const { testFiles } = await discover([root], nodeFsReader(), () => settings(), ADAPTERS, { statMtime: async () => 1, testFileCache: cache });
+    return Object.fromEntries([...testFiles].map(([key, found]) => [path.basename(key), found.map(f => path.basename(f))]));
+  };
+  expect(await testsOf()).toEqual({ 'A.csproj': [] });
+  await writeFile(at(root, 'T/A.csproj'), VSTEST_CSPROJ);
+  expect(await testsOf()).toEqual({ 'A.csproj': ['OrderTests.cs'] });
+  await writeFile(at(root, 'T/A.csproj'), TUNIT_CSPROJ);
+  expect(await testsOf()).toEqual({ 'A.csproj': [] });
+
+  // Projects in one directory, each with its own framework, whichever is asked about first.
+  await writeFile(at(root, 'T/B.csproj'), VSTEST_CSPROJ);
+  await writeFile(at(root, 'T/C.csproj'), TUNIT_CSPROJ);
+  cache.clear();
+  for (let i = 0; i < 2; i++) expect(await testsOf()).toEqual({ 'A.csproj': [], 'B.csproj': ['OrderTests.cs'], 'C.csproj': [] });
 });
 
 test('in one Node directory the order is custom, jest, vitest, node-generic', async () => {
