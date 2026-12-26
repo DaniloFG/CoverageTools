@@ -54,7 +54,8 @@ Only one publication runs at a time; a second one waits for the first instead of
 ### How the version is chosen
 
 1. The version typed in the manual run, if any.
-2. Otherwise, on a tag push, the tag without the `v` (`v0.5.1` → `0.5.1`).
+2. Otherwise, on a tag push or a manual run from a tag, the tag without the `v` (`v0.5.1` →
+   `0.5.1`).
 3. Otherwise `scripts/extension-version.mjs` picks it: the `package.json` version when it is
    above the last `v*` tag, else the last tag with its last number + 1 (`v0.1.9` → `0.1.10`).
    So every merge publishes the next patch on its own; **for a minor or major, bump the version
@@ -63,6 +64,11 @@ Only one publication runs at a time; a second one waits for the first instead of
 The version must be `x.y.z`; anything else fails the run. It is written into `package.json`
 before packaging. If that version is already on the Marketplace, the workflow ends without
 error and without a new release.
+
+A merge that is run again after its release publishes nothing: its commit is already in the
+last `v*` tag, and everyone would get the same code again with a new number. To publish a
+released version where it is still missing, such as Open VSX after a failure there, run the
+workflow manually from its tag.
 
 The release notes come from `CHANGELOG.md`: the `## [<version>]` section when there is one,
 otherwise the **Done** list under `## [Unreleased]`. With nothing to say, a patch version (last
@@ -94,8 +100,9 @@ In the GitHub repository, open *Settings → Secrets and variables → Actions* 
 
 If `VSCE_PAT` is not configured, the workflow still builds, tests and packages the extension,
 shows a warning that nothing went to the Marketplace, and only attaches the `.vsix` to the
-GitHub release `v<version>` (and to the run's artifacts). Without `OVSX_PAT`, Open VSX is
-skipped silently; with it, a failure (for example an unclaimed `DaniloFG` namespace) is only a warning.
+GitHub release `v<version>` (and to the run's artifacts). Once the secret is there, run the
+workflow manually from that tag to publish the version. Without `OVSX_PAT`, Open VSX is skipped
+silently; with it, a failure (for example an unclaimed `DaniloFG` namespace) is only a warning.
 
 ## The Visual Studio extension
 
