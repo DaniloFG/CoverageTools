@@ -29,6 +29,9 @@ public sealed class ExtensionTests(ExtensionFixture fixture) : ExtensionTest(fix
         var megabytes = new FileInfo(HarnessSettings.VsixPath).Length / 1024.0 / 1024;
         HarnessLog.Write(FormattableString.Invariant($"measured: to load, {time} A .vsix of {megabytes:0.00} MB"));
 
+        // It has 50 ms. The workflow finds this line by its words, and puts it on the page of the run.
+        if (milliseconds > 50) HarnessLog.Write($"******** LOADING IS OVER ITS BUDGET OF 50 ms: {time}");
+
         // A person begins to notice at 100 ms. Twice that, as this machine may be slow, and busy with something else: more than that is not its doing.
         Assert.InRange(milliseconds, 0, 200);
         Assert.InRange(megabytes, 0, 5);

@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using CoverageTools.Core;
 using CoverageTools.VisualStudio.Commands;
 using CoverageTools.VisualStudio.Logic.Commands;
 using CoverageTools.VisualStudio.Tests.Support;
@@ -66,6 +68,8 @@ public class SolutionExplorerSelectionTests
                 new SelectedNode(false, @"C:\w\a\Tests.cs", @"c:\w\a\tests.cs"),
             ],
             SolutionExplorerSelection.Nodes(_selection, _solution));
+        // The projects of the solution are asked for only when one of its folders is selected.
+        Assert.Equal(0, _solution.Enumerations);
     }
 
     [Fact]
@@ -87,12 +91,61 @@ public class SolutionExplorerSelectionTests
         Assert.Equal([@"C:\w\notes.md"], Paths());
 
         IEnumerable<string?> Paths() => SolutionExplorerSelection.Nodes(_selection, _solution).Select(node => node.Document).OfType<string>();
-        static string PathOf(string name) => $@"C:\w\{name}\{name}.csproj";
-        static FakeProject In(FakeProject? parent, string name) =>
-            new() { Parent = parent, Documents = { [VSConstants.VSITEMID_ROOT] = PathOf(name) } };
-        static FakeProject Folder(FakeProject? parent) =>
-            new() { Parent = parent, ClassId = VSConstants.CLSID.SolutionFolderProject_guid, Documents = { [1] = @"C:\w\notes.md" } };
     }
+
+    [Fact]
+    public async Task Several_solution_folders_come_in_their_order_with_the_projects_in_that_of_the_solution()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        const uint Root = VSConstants.VSITEMID_ROOT;
+        var folder = Folder(null);
+        var deeper = Folder(folder);
+        var other = Folder(null);
+        var project = In(deeper, "e");
+        _solution.Loaded = [In(folder, "a"), other, In(deeper, "b"), folder, In(other, "c"), In(folder, "d"), deeper, project, In(null, "f")];
+
+        Assert.Equal(["c", "b", "e"], Selected((other, Root), (deeper, Root)));
+        Assert.Equal(["b", "e", "c"], Selected((deeper, Root), (other, Root)));
+        // What is in two of them, as one is in the other, is there once: with the first.
+        Assert.Equal(["a", "b", "d", "e"], Selected((folder, Root), (deeper, Root)));
+        Assert.Equal(["b", "e", "a", "d"], Selected((deeper, Root), (folder, Root)));
+        // Among other things: a project in one of them, a file and the solution.
+        Assert.Equal(["e", "c", "Tests", "b", "App"], Selected((project, Root), (other, Root), (_project, 1), (deeper, Root), (null, Root)));
+
+        IEnumerable<string> Selected(params (FakeProject?, uint)[] items)
+        {
+            _selection.Item = VSConstants.VSITEMID_SELECTION;
+            _selection.Several = new FakeItems(items);
+            var paths = SelectedPaths.Of(SolutionExplorerSelection.Nodes(_selection, _solution), @"C:\w\App.sln", PathRules.Windows);
+            return paths.Select(path => Regex.Match(path, @"(\w+)\.\w+$").Groups[1].Value);
+        }
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_twice_however_many_solution_folders_are_selected()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var top = Folder(null);
+        var folders = Enumerable.Range(0, 50).Select(_ => Folder(top)).ToArray();
+        _solution.Loaded = [top, .. folders, .. Enumerable.Range(0, 500).Select(i => In(folders[i % folders.Length], $"p{i}"))];
+        _selection.Item = VSConstants.VSITEMID_SELECTION;
+        _selection.Several = new FakeItems(folders.Prepend(top).Select(folder => ((FakeProject?)folder, VSConstants.VSITEMID_ROOT)).ToArray());
+
+        var nodes = SolutionExplorerSelection.Nodes(_selection, _solution);
+
+        Assert.Equal(500, nodes.Select(node => node.Document).OfType<string>().Distinct().Count());
+        Assert.Equal(1, _solution.Enumerations);
+        // Its two names, what it is in and, when it is selected, what kind it is.
+        Assert.All(_solution.Loaded, project => Assert.InRange(project.Questions, 1, 4));
+    }
+
+    private static string PathOf(string name) => $@"C:\w\{name}\{name}.csproj";
+
+    private static FakeProject In(FakeProject? parent, string name) =>
+        new() { Parent = parent, Documents = { [VSConstants.VSITEMID_ROOT] = PathOf(name) } };
+
+    private static FakeProject Folder(FakeProject? parent) =>
+        new() { Parent = parent, ClassId = VSConstants.CLSID.SolutionFolderProject_guid, Documents = { [1] = @"C:\w\notes.md" } };
 
     private sealed class FakeSelection : MonitorSelectionStub
     {

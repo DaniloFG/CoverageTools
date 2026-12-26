@@ -32,6 +32,8 @@ Look for `FAILED` and its name in the log. After it come the windows that were o
 
 A Visual Studio that ends on its own fails the test that was using it, or the next one if none was, and is opened again for the others. There is one exception, once in a run: when it ends while it opens, before it begins to load the extension, no test fails. The log says so in capitals, with the cause, and the page of the run has a warning.
 
+The page also has one when loading the extension keeps the UI thread busy for more than 50 ms, which is its budget. Only above 200 ms does a test fail, as the machines of GitHub are slow and shared.
+
 In CI they are in the artifact of the version (`results-2022`, `results-2026`), with a `devenv.exe.<process>.dmp` if Visual Studio crashed, and also in the log of the job, in base64:
 
 ```sh

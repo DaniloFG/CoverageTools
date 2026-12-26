@@ -21,8 +21,9 @@ internal static class SolutionExplorerSelection
         ErrorHandler.ThrowOnFailure(selection.GetCurrentSelection(out var hierarchy, out var item, out var several, out var container));
         try
         {
-            if (item == VSConstants.VSITEMID_SELECTION && several is not null) return Nodes(several, solution);
-            return Nodes(hierarchy == IntPtr.Zero ? null : Marshal.GetObjectForIUnknown(hierarchy) as IVsHierarchy, item, solution);
+            if (item == VSConstants.VSITEMID_SELECTION && several is not null) return Nodes(ItemsOf(several), solution);
+            var only = hierarchy == IntPtr.Zero ? null : Marshal.GetObjectForIUnknown(hierarchy) as IVsHierarchy;
+            return Nodes([new VSITEMSELECTION { pHier = only, itemid = item }], solution);
         }
         finally
         {
@@ -31,44 +32,54 @@ internal static class SolutionExplorerSelection
         }
     }
 
-    private static List<SelectedNode> Nodes(IVsMultiItemSelect several, IVsSolution solution)
+    private static VSITEMSELECTION[] ItemsOf(IVsMultiItemSelect several)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         ErrorHandler.ThrowOnFailure(several.GetSelectionInfo(out var count, out _));
         var items = new VSITEMSELECTION[count];
         ErrorHandler.ThrowOnFailure(several.GetSelectedItems(0, count, items));
-        var nodes = new List<SelectedNode>();
-        foreach (var item in items) nodes.AddRange(Nodes(item.pHier, item.itemid, solution));
-        return nodes;
+        return items;
     }
 
-    /// <summary>The node; or, as a solution folder is only a name in the solution, the loaded projects in it, however deep.</summary>
-    private static List<SelectedNode> Nodes(IVsHierarchy? hierarchy, uint item, IVsSolution solution)
+    /// <summary>The node of each item; or, as a solution folder is only a name in the solution, the loaded projects in it, however deep.</summary>
+    private static List<SelectedNode> Nodes(VSITEMSELECTION[] items, IVsSolution solution)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (hierarchy is null || item != VSConstants.VSITEMID_ROOT || !IsSolutionFolder(hierarchy)) return [Node(hierarchy, item)];
-        var nodes = new List<SelectedNode>();
-        foreach (var project in SolutionRoots.ProjectsOf(solution, __VSENUMPROJFLAGS.EPF_LOADEDINSOLUTION))
+        // One for each item, in their order. That of a folder is filled afterwards.
+        var lists = new List<List<SelectedNode>>();
+        var folders = new Dictionary<IVsHierarchy, List<SelectedNode>>();
+        foreach (var item in items)
         {
-            if (IsIn(project, hierarchy)) nodes.Add(Node(project, VSConstants.VSITEMID_ROOT));
+            var isFolder = item.itemid == VSConstants.VSITEMID_ROOT && IsSolutionFolder(item.pHier);
+            lists.Add(isFolder ? folders[item.pHier] = [] : [Node(item.pHier, item.itemid)]);
         }
-        return nodes;
+        if (folders.Count > 0) AddProjects(folders, solution);
+        return lists.SelectMany(list => list).ToList();
     }
 
-    private static bool IsSolutionFolder(IVsHierarchy hierarchy)
+    private static bool IsSolutionFolder(IVsHierarchy? hierarchy)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         return hierarchy is IPersist kind && ErrorHandler.Succeeded(kind.GetClassID(out var id)) && id == VSConstants.CLSID.SolutionFolderProject_guid;
     }
 
-    private static bool IsIn(IVsHierarchy project, IVsHierarchy folder)
+    /// <summary>
+    /// Gives each folder the loaded projects in it. Nothing is asked twice, however many folders there are: a large solution has hundreds of
+    /// projects, and the menu waits for this.
+    /// </summary>
+    private static void AddProjects(Dictionary<IVsHierarchy, List<SelectedNode>> folders, IVsSolution solution)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        for (var next = project; next is not (null or IVsSolution); next = ParentOf(next))
+        var parents = new Dictionary<IVsHierarchy, IVsHierarchy?>();
+        foreach (var project in SolutionRoots.ProjectsOf(solution, __VSENUMPROJFLAGS.EPF_LOADEDINSOLUTION))
         {
-            if (next == folder) return true;
+            SelectedNode? node = null;
+            for (var next = project; next is not (null or IVsSolution); next = parents[next])
+            {
+                if (folders.TryGetValue(next, out var projects)) projects.Add(node ??= Node(project, VSConstants.VSITEMID_ROOT));
+                if (!parents.ContainsKey(next)) parents.Add(next, ParentOf(next));
+            }
         }
-        return false;
     }
 
     private static IVsHierarchy? ParentOf(IVsHierarchy hierarchy)
