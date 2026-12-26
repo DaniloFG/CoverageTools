@@ -736,6 +736,28 @@ public sealed class ReportWatcherTests : IDisposable
     }
 
     [Fact]
+    public void Of_what_a_project_wrote_during_the_first_search_the_last_report_counts_as_if_the_project_had_been_known()
+    {
+        static ParsedReport Covering(params int[] hits)
+        {
+            var file = new FileBuilder("/w/one/web/a.js");
+            for (var i = 0; i < hits.Length; i++) file.AddLine(i + 1, hits[i]);
+            return new ParsedReport([file.Build()], "", 0);
+        }
+
+        _load = path => path.Contains("lcov") ? Covering(1, 0, 0, 0) : Covering(1, 1, 1, 1);
+        _projects = null;
+        Written("one/web/coverage/coverage-final.json");
+        Advance(3000);
+        Written("one/web/coverage/lcov.info");
+        Found(Web);
+        Advance(5000);
+
+        Assert.Equal(["web"], Keys);
+        Assert.Equal(new CoverageCount(1, 4), _coverage.Snapshot().Projects[0].Summary.Statements);
+    }
+
+    [Fact]
     public void A_project_that_is_found_while_the_coverage_of_its_report_is_stored_gets_it()
     {
         _coverage.Changed += (_, _) =>

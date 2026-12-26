@@ -64,6 +64,29 @@ public class ReportBatcherTests
     }
 
     [Fact]
+    public void Of_reports_that_waited_only_what_came_in_one_burst_with_the_last_one_competes_by_format()
+    {
+        using var batcher = Batcher();
+        batcher.Push("/a/coverage/coverage-final.json", At(0));
+        batcher.Push("/a/coverage/lcov.info", At(3000));
+        batcher.Push("/a/coverage/cobertura-coverage.xml", At(3749));
+        batcher.Push("/a/coverage/lcov.info", At(4498));
+        Advance(750);
+        Assert.Equal(["/a: /a/coverage/cobertura-coverage.xml"], _ingested);
+    }
+
+    [Fact]
+    public void A_report_that_came_750_ms_after_the_last_event_of_its_group_takes_the_place_of_the_others_whatever_its_format()
+    {
+        using var batcher = Batcher();
+        batcher.Push("/a/coverage/coverage-final.json", At(0));
+        batcher.Push("/b/coverage/lcov.info", At(400)); // Of another group.
+        batcher.Push("/a/coverage/lcov.info", At(750));
+        Advance(750);
+        Assert.Equal(["/a: /a/coverage/lcov.info", "/b: /b/coverage/lcov.info"], _ingested.Order());
+    }
+
+    [Fact]
     public void Events_of_a_suppressed_group_are_dropped()
     {
         using var batcher = Batcher(suppressed: group => group == "/a");
@@ -287,6 +310,18 @@ public class ReportBatcherTests
     }
 
     [Fact]
+    public void Each_directory_gives_the_best_report_of_its_last_burst_where_the_group_allows_several()
+    {
+        using var batcher = new ReportBatcher(Options() with { GroupOf = _ => "dir:/w", IngestsMany = _ => true });
+        batcher.Push("/w/1/coverage-final.json", At(0));
+        batcher.Push("/w/2/coverage-final.json", At(0));
+        batcher.Push("/w/2/lcov.info", At(700));
+        batcher.Push("/w/1/lcov.info", At(3000));
+        Advance(750);
+        Assert.Equal(["dir:/w: /w/2/coverage-final.json", "dir:/w: /w/1/lcov.info"], _ingested);
+    }
+
+    [Fact]
     public void Only_the_report_that_failed_is_tried_again()
     {
         using var batcher = new ReportBatcher(Options(report => report.Contains("g2") && _ingested.Count < 3 ? IngestResult.Retry : IngestResult.Ok) with
@@ -506,6 +541,9 @@ public class ReportBatcherTests
     };
 
     private void Advance(int milliseconds) => _clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
+
+    /// <summary>When an event came that waited to be pushed.</summary>
+    private DateTime At(int milliseconds) => _clock.UtcNow.AddMilliseconds(milliseconds);
 
     private void AssertAtRest(ReportBatcher batcher)
     {

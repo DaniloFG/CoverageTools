@@ -92,9 +92,8 @@ public sealed class ReportWatcher : IDisposable
     /// <summary>The folders whose events were lost, and when that began.</summary>
     private readonly Dictionary<string, DateTime> _lost;
 
-    /// <summary>The reports whose projects are not known yet, and the order in which their last events came.</summary>
-    private readonly Dictionary<string, long> _waiting;
-    private long _order;
+    /// <summary>The events of reports whose projects are not known yet, as they came: the report, and when.</summary>
+    private readonly Queue<(string Path, DateTime At)> _waiting = new();
 
     /// <summary>By the key of coverage that no project owned, the report it was read from. Put in after the coverage, and taken out before it moves.</summary>
     private readonly Dictionary<string, string> _unowned = new(StringComparer.Ordinal);
@@ -113,7 +112,6 @@ public sealed class ReportWatcher : IDisposable
         _lastEvents = new ConcurrentDictionary<string, DateTime>(_rules.Comparer);
         _created = new Dictionary<string, (int, FileEvent)>(_rules.Comparer);
         _lost = new Dictionary<string, DateTime>(_rules.Comparer);
-        _waiting = new Dictionary<string, long>(_rules.Comparer);
         _untilSearch = new Countdown(services.Clock, services.Log);
         _batcher = new ReportBatcher(new BatcherOptions
         {
@@ -202,12 +200,13 @@ public sealed class ReportWatcher : IDisposable
 
     private void Push(string reportPath)
     {
+        var now = _services.Clock.UtcNow;
         if (_lastEvents.Count >= MaxKnown) _lastEvents.Clear();
-        _lastEvents[reportPath] = _services.Clock.UtcNow;
+        _lastEvents[reportPath] = now;
         lock (_lock)
         {
             if (_disposed) return;
-            _waiting[reportPath] = ++_order;
+            _waiting.Enqueue((reportPath, now));
         }
         // Asked after it waits: they may become known at any moment, and it must not miss that.
         if (_services.Projects() is not null) PushWaiting();
@@ -215,14 +214,15 @@ public sealed class ReportWatcher : IDisposable
 
     private void PushWaiting()
     {
-        string[] waiting;
+        (string Path, DateTime At)[] waiting;
         lock (_lock)
         {
-            waiting = _waiting.OrderBy(report => report.Value).Select(report => report.Key).ToArray();
+            waiting = _waiting.ToArray();
             _waiting.Clear();
         }
         // The folders and settings may be other ones, too.
-        foreach (var reportPath in waiting.Where(_watched.IsReport)) _batcher.Push(reportPath);
+        foreach (var report in waiting)
+            if (_watched.IsReport(report.Path)) _batcher.Push(report.Path, report.At);
     }
 
     /// <summary>Gives what was read from reports that no project owned to those that own them now.</summary>

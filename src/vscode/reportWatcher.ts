@@ -94,8 +94,8 @@ export class ReportWatcher {
   /** Created paths that may be folders, waiting for the quiet period to end, with their event. */
   private readonly createdDirs = new Map<string, FileEvent>();
   private scanTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The reports that wait for the first discovery, in the order of their last events, with where they are. */
-  private readonly waiting = new Map<string, { folder: string; rel: string }>();
+  /** The events of reports that wait for the first discovery: where the report is, and when it came. */
+  private waiting: Array<{ path: string; folder: string; rel: string; at: number }> = [];
   /** By `unowned:` key in the store, the report it was read from. */
   private readonly unowned = new Map<string, string>();
   /** The keys of the projects that share a group: a run of any of them may be what wrote its reports. */
@@ -140,7 +140,7 @@ export class ReportWatcher {
   }
 
   private forgetReports(): void {
-    this.waiting.clear();
+    this.waiting = [];
     this.unowned.clear();
   }
 
@@ -171,22 +171,16 @@ export class ReportWatcher {
   }
 
   private push(path: string, folder: string, rel: string): void {
-    if (this.deps.projects().known !== undefined) {
-      this.batcher.push(path);
-      return;
-    }
-    this.waiting.delete(path); // Behind the others: its last event counts.
-    this.waiting.set(path, { folder, rel });
+    if (this.deps.projects().known !== undefined) this.batcher.push(path);
+    else this.waiting.push({ path, folder, rel, at: Date.now() });
   }
 
   /** The projects are known, or are other ones. */
   private onProjects(): void {
-    const waiting = [...this.waiting];
-    this.waiting.clear();
-    for (const [path, { folder, rel }] of waiting) {
+    for (const { path, folder, rel, at } of this.waiting.splice(0)) {
       // The folders and settings may be other ones, too.
       const matcher = this.matchers.get(folder);
-      if (matcher?.globs.test(rel) && !matcher.exclude.test(rel)) this.batcher.push(path);
+      if (matcher?.globs.test(rel) && !matcher.exclude.test(rel)) this.batcher.push(path, at);
     }
     for (const [key, path] of [...this.unowned]) this.adopt(key, path);
   }

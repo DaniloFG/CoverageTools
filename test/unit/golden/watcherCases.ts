@@ -266,10 +266,25 @@ export const SEQUENCES: readonly Sequence[] = [
   {
     name: 'of the reports written during the first search, one of each project', projects: [WEB, API],
     events: [
-      wrote(0, WEB_FINAL, web(1)), wrote(0, WEB_LCOV), wrote(1_000, WEB_XML), wrote(2_000, 'one/api/TestResults/2/coverage.cobertura.xml', report(lines('one/api/1.cs', 1))),
+      wrote(0, WEB_FINAL, web(1)), wrote(0, WEB_LCOV), wrote(700, WEB_XML), wrote(2_000, 'one/api/TestResults/2/coverage.cobertura.xml', report(lines('one/api/1.cs', 1))),
       wrote(2_000, 'one/api/TestResults/1/coverage.cobertura.xml'), wrote(3_000, 'one/api/TestResults/2/coverage.cobertura.xml', report(lines('one/api/1.cs', 2))), found(5_000, 'web', 'api'),
     ],
   },
+  {
+    name: 'of the reports a project wrote one after the other during the first search, the last one, though another project never let it be quiet', projects: [WEB, API],
+    events: [
+      wrote(0, WEB_FINAL, web(1, 1, 1, 1)), wrote(700, 'one/api/coverage.xml'), wrote(1_400, 'one/api/coverage.xml', report(lines('one/api/1.cs', 1))), wrote(2_100, WEB_LCOV, web(1, 0, 0, 0)), found(5_000, 'web', 'api'),
+    ],
+  },
+  { name: 'a report that takes more than 750 ms to write during the first search came together with the one before it', projects: [WEB], events: [wrote(0, WEB_FINAL, web(1, 1)), wrote(500, WEB_LCOV), wrote(1_000, WEB_LCOV), wrote(1_500, WEB_LCOV), found(5_000, 'web')] },
+  {
+    name: 'of the reports no project owns written one after the other during the first search, the last one of each results directory',
+    events: [
+      wrote(0, 'one/TestResults/1/coverage.cobertura.xml', A), wrote(0, 'one/TestResults/2/coverage.cobertura.xml', report(lines('one/b.js', 1), { signature: 'Api' })), wrote(3_000, 'one/TestResults/1/coverage.lcov', B), found(5_000),
+    ],
+  },
+  { name: 'a report in another format right after the first search', projects: [WEB], events: [wrote(0, WEB_FINAL, web(1, 1)), found(5_000, 'web'), wrote(5_500, WEB_LCOV, web(1, 0))] },
+  { name: 'reports in two formats, right before the end of the first search and right after it', projects: [WEB], events: [wrote(4_900, WEB_FINAL, web(1, 1)), found(5_000, 'web'), wrote(5_500, WEB_LCOV)] },
   { name: 'a report that is written again after the first search', projects: [WEB], events: [wrote(0, WEB_LCOV, web(1)), found(5_000, 'web'), wrote(5_500, WEB_LCOV, web(2))] },
   { name: 'a run that starts when the first search ends', projects: [WEB], events: [wrote(0, WEB_LCOV), found(5_000, 'web'), runs(5_000, 6_000, 'web', 'full', web(1))] },
   { name: 'a folder that is created during the first search', projects: [WEB], events: [{ at: 0, folder: 'one/web/coverage', holding: { [WEB_LCOV]: { written: 0, reads: [web(1)] } } }, found(100_000, 'web')] },

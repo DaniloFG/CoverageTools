@@ -2214,7 +2214,7 @@
       "events": [
         { "at": 0, "written": "one/web/coverage/coverage-final.json", "reads": [{ "files": { "one/web/w.js": [[1, 1]] } }] },
         { "at": 0, "written": "one/web/coverage/lcov.info" },
-        { "at": 1000, "written": "one/web/coverage.xml" },
+        { "at": 700, "written": "one/web/coverage.xml" },
         { "at": 2000, "written": "one/api/TestResults/2/coverage.cobertura.xml", "reads": [{ "files": { "one/api/1.cs": [[1, 1]] } }] },
         { "at": 2000, "written": "one/api/TestResults/1/coverage.cobertura.xml" },
         { "at": 3000, "written": "one/api/TestResults/2/coverage.cobertura.xml", "reads": [{ "files": { "one/api/1.cs": [[1, 2]] } }] },
@@ -2236,6 +2236,119 @@
             "files": { "${root}/one/api/1.cs": [[1, 2]], "${root}/one/web/w.js": [[1, 1]] }
           }
         ]
+      }
+    },
+    {
+      "name": "of the reports a project wrote one after the other during the first search, the last one, though another project never let it be quiet",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }, { "key": "api", "dir": "one/api", "ecosystem": "dotnet" }],
+      "events": [
+        {
+          "at": 0,
+          "written": "one/web/coverage/coverage-final.json",
+          "reads": [{ "files": { "one/web/w.js": [[1, 1], [2, 1], [3, 1], [4, 1]] } }]
+        },
+        { "at": 700, "written": "one/api/coverage.xml" },
+        { "at": 1400, "written": "one/api/coverage.xml", "reads": [{ "files": { "one/api/1.cs": [[1, 1]] } }] },
+        {
+          "at": 2100,
+          "written": "one/web/coverage/lcov.info",
+          "reads": [{ "files": { "one/web/w.js": [[1, 1], [2, 0], [3, 0], [4, 0]] } }]
+        },
+        { "at": 5000, "found": ["web", "api"] }
+      ],
+      "expected": {
+        "reads": [{ "at": 5750, "path": "${root}/one/api/coverage.xml" }, { "at": 5750, "path": "${root}/one/web/coverage/lcov.info" }],
+        "log": [
+          { "at": 5750, "text": "Loaded ${root}/one/api/coverage.xml (1 file(s))." },
+          { "at": 5750, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 5750,
+            "projects": { "api": [1, 1], "web": [1, 4] },
+            "files": { "${root}/one/api/1.cs": [[1, 1]], "${root}/one/web/w.js": [[1, 1], [2, 0], [3, 0], [4, 0]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a report that takes more than 750 ms to write during the first search came together with the one before it",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/web/coverage/coverage-final.json", "reads": [{ "files": { "one/web/w.js": [[1, 1], [2, 1]] } }] },
+        { "at": 500, "written": "one/web/coverage/lcov.info" },
+        { "at": 1000, "written": "one/web/coverage/lcov.info" },
+        { "at": 1500, "written": "one/web/coverage/lcov.info" },
+        { "at": 5000, "found": ["web"] }
+      ],
+      "expected": {
+        "reads": [{ "at": 5750, "path": "${root}/one/web/coverage/coverage-final.json" }],
+        "log": [{ "at": 5750, "text": "Loaded ${root}/one/web/coverage/coverage-final.json (1 file(s))." }],
+        "coverage": [{ "at": 5750, "projects": { "web": [2, 2] }, "files": { "${root}/one/web/w.js": [[1, 1], [2, 1]] } }]
+      }
+    },
+    {
+      "name": "of the reports no project owns written one after the other during the first search, the last one of each results directory",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [],
+      "events": [
+        { "at": 0, "written": "one/TestResults/1/coverage.cobertura.xml", "reads": [{ "files": { "one/a.js": [[1, 1], [2, 0]] } }] },
+        {
+          "at": 0,
+          "written": "one/TestResults/2/coverage.cobertura.xml",
+          "reads": [{ "files": { "one/b.js": [[1, 1]] }, "signature": "Api" }]
+        },
+        { "at": 3000, "written": "one/TestResults/1/coverage.lcov", "reads": [{ "files": { "one/a.js": [[1, 0], [2, 2], [3, 5]] } }] },
+        { "at": 5000, "found": [] }
+      ],
+      "expected": {
+        "reads": [
+          { "at": 5750, "path": "${root}/one/TestResults/2/coverage.cobertura.xml" },
+          { "at": 5750, "path": "${root}/one/TestResults/1/coverage.lcov" }
+        ],
+        "log": [
+          { "at": 5750, "text": "Loaded ${root}/one/TestResults/2/coverage.cobertura.xml (1 file(s))." },
+          { "at": 5750, "text": "Loaded ${root}/one/TestResults/1/coverage.lcov (1 file(s))." }
+        ],
+        "coverage": [
+          {
+            "at": 5750,
+            "projects": { "unowned:${root}/one/TestResults#": [2, 3], "unowned:${root}/one/TestResults#Api": [1, 1] },
+            "files": { "${root}/one/a.js": [[1, 0], [2, 2], [3, 5]], "${root}/one/b.js": [[1, 1]] }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a report in another format right after the first search",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 0, "written": "one/web/coverage/coverage-final.json", "reads": [{ "files": { "one/web/w.js": [[1, 1], [2, 1]] } }] },
+        { "at": 5000, "found": ["web"] },
+        { "at": 5500, "written": "one/web/coverage/lcov.info", "reads": [{ "files": { "one/web/w.js": [[1, 1], [2, 0]] } }] }
+      ],
+      "expected": {
+        "reads": [{ "at": 6250, "path": "${root}/one/web/coverage/lcov.info" }],
+        "log": [{ "at": 6250, "text": "Loaded ${root}/one/web/coverage/lcov.info (1 file(s))." }],
+        "coverage": [{ "at": 6250, "projects": { "web": [1, 2] }, "files": { "${root}/one/web/w.js": [[1, 1], [2, 0]] } }]
+      }
+    },
+    {
+      "name": "reports in two formats, right before the end of the first search and right after it",
+      "folders": [{ "path": "one" }, { "path": "two" }],
+      "projects": [{ "key": "web", "dir": "one/web", "ecosystem": "node" }],
+      "events": [
+        { "at": 4900, "written": "one/web/coverage/coverage-final.json", "reads": [{ "files": { "one/web/w.js": [[1, 1], [2, 1]] } }] },
+        { "at": 5000, "found": ["web"] },
+        { "at": 5500, "written": "one/web/coverage/lcov.info" }
+      ],
+      "expected": {
+        "reads": [{ "at": 6250, "path": "${root}/one/web/coverage/coverage-final.json" }],
+        "log": [{ "at": 6250, "text": "Loaded ${root}/one/web/coverage/coverage-final.json (1 file(s))." }],
+        "coverage": [{ "at": 6250, "projects": { "web": [2, 2] }, "files": { "${root}/one/web/w.js": [[1, 1], [2, 1]] } }]
       }
     },
     {
