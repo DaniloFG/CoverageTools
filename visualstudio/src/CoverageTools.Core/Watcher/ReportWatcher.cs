@@ -95,6 +95,9 @@ public sealed class ReportWatcher : IDisposable
     /// <summary>The events of reports whose projects are not known yet, as they came: the report, and when.</summary>
     private readonly Queue<(string Path, DateTime At)> _waiting = new();
 
+    /// <summary>Whether a thread is handing them over. It takes what the others bring meanwhile, too: so they keep their order.</summary>
+    private bool _isPushing;
+
     /// <summary>By the key of coverage that no project owned, the report it was read from. Put in after the coverage, and taken out before it moves.</summary>
     private readonly Dictionary<string, string> _unowned = new(StringComparer.Ordinal);
 
@@ -212,17 +215,35 @@ public sealed class ReportWatcher : IDisposable
         if (_services.Projects() is not null) PushWaiting();
     }
 
+    /// <summary>Not under the lock: the batcher asks whose a report is, and who answers may have a lock of its own.</summary>
     private void PushWaiting()
     {
-        (string Path, DateTime At)[] waiting;
         lock (_lock)
         {
-            waiting = _waiting.ToArray();
-            _waiting.Clear();
+            if (_isPushing) return;
+            _isPushing = true;
         }
-        // The folders and settings may be other ones, too.
-        foreach (var report in waiting)
-            if (_watched.IsReport(report.Path)) _batcher.Push(report.Path, report.At);
+        try
+        {
+            // The folders and settings may be other ones, too.
+            while (NextWaiting() is { } report)
+                if (_watched.IsReport(report.Path)) _batcher.Push(report.Path, report.At);
+        }
+        catch
+        {
+            lock (_lock) _isPushing = false;
+            throw;
+        }
+    }
+
+    /// <summary>When none is left, whoever brings the next one hands it over.</summary>
+    private (string Path, DateTime At)? NextWaiting()
+    {
+        lock (_lock)
+        {
+            _isPushing = _waiting.Count > 0;
+            return _isPushing ? _waiting.Dequeue() : null;
+        }
     }
 
     /// <summary>Gives what was read from reports that no project owned to those that own them now.</summary>

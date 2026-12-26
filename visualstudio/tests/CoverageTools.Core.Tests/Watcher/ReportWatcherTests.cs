@@ -758,6 +758,43 @@ public sealed class ReportWatcherTests : IDisposable
     }
 
     [Fact]
+    public void What_waited_is_handed_over_in_the_order_it_came_also_when_another_thread_brings_a_newer_report_meanwhile()
+    {
+        _projects = null;
+        Written("one/web/b/coverage/lcov.info");
+        Written("one/web/a/coverage/lcov.info");
+        // Asked for the first of them. The other thread would wait forever for a lock that is held meanwhile.
+        _onAsked = () =>
+        {
+            _onAsked = () => { };
+            Elsewhere.Run(() => Written("one/web/c/coverage/lcov.info"));
+        };
+
+        Found(Web);
+        Advance(750);
+
+        Assert.Equal(["/w/one/web/c/coverage/lcov.info"], Loaded);
+    }
+
+    [Fact]
+    public void A_failure_while_reports_are_handed_over_does_not_keep_the_next_ones_from_being_read()
+    {
+        _projects = null;
+        Written("one/web/coverage/lcov.info");
+        _onAsked = () =>
+        {
+            _onAsked = () => { };
+            throw new InvalidOperationException("broken");
+        };
+        Assert.Throws<InvalidOperationException>(() => Found(Web));
+
+        Written("one/web/coverage/lcov.info");
+        Advance(750);
+
+        Assert.Equal(["web"], Keys);
+    }
+
+    [Fact]
     public void A_project_that_is_found_while_the_coverage_of_its_report_is_stored_gets_it()
     {
         _coverage.Changed += (_, _) =>
