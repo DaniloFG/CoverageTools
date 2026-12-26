@@ -15,7 +15,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { nextExtensionVersion } from './extension-version.mjs';
+import { isInHistoryOf, nextExtensionVersion } from './extension-version.mjs';
 import { annotation } from './visualstudio-actions.mjs';
 import { readManifest, withVersion } from './visualstudio-manifest.mjs';
 
@@ -72,12 +72,6 @@ function commitOf(name) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
-function isInHistoryOf(commit, name) {
-  const { status } = spawnSync('git', ['merge-base', '--is-ancestor', commit, name], { cwd: ROOT });
-  if (status !== 0 && status !== 1) throw new Error(`git could not compare this commit with ${name}.`);
-  return status === 0;
-}
-
 /**
  * The version of a workflow run and whether there is anything to publish. The typed version wins, then the pushed
  * tag, then the automatic one.
@@ -97,7 +91,7 @@ function versionOfRun({ typed, event, refType, refName }) {
   if (!VERSION.test(version)) throw new Error('Invalid version (expected x.y.z, e.g. 0.5.1).');
 
   // A merge that is run again is already in the last release, or is older than it.
-  if (automatic && event === 'push' && last !== undefined && isInHistoryOf('HEAD', `refs/tags/${TAG_PREFIX}${last}`)) {
+  if (automatic && event === 'push' && last !== undefined && isInHistoryOf('HEAD', TAG_PREFIX + last)) {
     const why = `This commit is already in ${last}, the last version released: nothing to publish.`;
     return { version, publish: false, why };
   }

@@ -5,7 +5,8 @@ name: Publish VS Code extension
 #  - on every merge to main that touches what goes into the extension. The version is the one in package.json
 #    when it is above the last v* tag; otherwise the last tag with its last number + 1 (see
 #    scripts/extension-version.mjs). For a minor or major, bump package.json by hand. If the version is already
-#    published, the workflow ends without error. An Open VSX failure only warns: the release is still made;
+#    published, or the merge is already in the last release (its run was started again), the workflow ends without
+#    error. An Open VSX failure only warns: the release is still made;
 #  - when a tag such as "v0.5.1" is pushed (the published version is the tag's);
 #  - manually, from Actions → Run workflow.
 on:
@@ -69,11 +70,22 @@ jobs:
         id: version
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
           VERSION="$INPUT_VERSION"
           if [ -z "$VERSION" ] && [ "$REF_TYPE" = "tag" ]; then VERSION="${REF_NAME#v}"; fi
+          # A merge that is run again is already in the last release, or is older than it. With a new number, everyone
+          # would get the same code again, or older code. A manual run is not held: a person asked for it.
+          if [ -z "$VERSION" ] && [ "$EVENT_NAME" = "push" ]; then
+            RELEASED=$(node scripts/extension-version.mjs released)
+            if [ -n "$RELEASED" ]; then
+              echo "::notice::This commit is already in $RELEASED, the last version released: nothing to publish."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           if [ -z "$VERSION" ]; then VERSION=$(node scripts/extension-version.mjs); fi
           # Validated in Node: the JS regex does not accept a line break in the middle (grep checks line by line).
           if ! node -e "process.exit(/^\d+\.\d+\.\d+$/.test(process.argv[1]) ? 0 : 1)" "$VERSION"; then
@@ -82,23 +94,27 @@ jobs:
           fi
           node -e "const fs=require('fs');const p='package.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version=process.argv[1];fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')" "$VERSION"
           echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       # The release body comes from the CHANGELOG (never from PR or commit titles) and is written BEFORE packaging
       # and publishing: a failure here stops everything after it (Marketplace, Open VSX and the release).
       # Only a minor or major version (patch number 0) must have a CHANGELOG section of its own: a patch accepts the
-      # neutral note in every trigger, so the documented recovery (pushing the tag by hand or a manual run) works for
-      # an automatic patch. The rule lives in the script ("auto" mode), never in an expression over event inputs.
+      # neutral note in every trigger, so the documented recovery of a missing release (pushing the tag by hand) works
+      # for an automatic patch. The rule lives in the script ("auto" mode), never in an expression over event inputs.
       - name: Release notes (from the CHANGELOG)
+        if: steps.version.outputs.publish == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: node scripts/release-notes.mjs "$VERSION" "$RUNNER_TEMP/release-notes.md" auto
 
       - run: npm run package
+        if: steps.version.outputs.publish == 'true'
         env:
           NODE_ENV: production
 
       - name: Publish to the VS Code Marketplace
         id: marketplace
+        if: steps.version.outputs.publish == 'true'
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -118,13 +134,14 @@ jobs:
           if [ "$CODE" -eq 0 ]; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           elif echo "$OUT" | grep -qi "already exists"; then
-            echo "::notice::Version $VERSION is already published: nothing to do. The automatic version skips published ones; check the v* tags (the checkout needs fetch-depth: 0)."
+            echo "::notice::Version $VERSION is already on the Marketplace. If it has no release, push the tag v$VERSION on the commit it came from."
             echo "published=false" >> "$GITHUB_OUTPUT"
           else
             exit "$CODE"
           fi
 
       - name: Publish to Open VSX (VSCodium, Cursor…)
+        if: steps.version.outputs.publish == 'true'
         continue-on-error: true
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
@@ -149,7 +166,8 @@ jobs:
 
       # On a tag push, attaches to that tag's release; on a new publication from main or a manual run, or when
       # VSCE_PAT is not configured (then the release is the only place the .vsix ships), creates the v<version>
-      # release. Skipped only when the version was already on the Marketplace: no new version came out.
+      # release. Skipped only when no new version came out: it was already on the Marketplace, or the merge was already
+      # in a release.
       # A manual run always uses v<version>, even when started from a tag: its version may differ from the tag's.
       - name: Attach the .vsix to the release
         if: (github.event_name == 'push' && github.ref_type == 'tag') || steps.marketplace.outputs.published == 'true' || steps.marketplace.outputs.configured == 'false'
@@ -163,6 +181,7 @@ jobs:
           body_path: ${{ runner.temp }}/release-notes.md
 
       - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.publish == 'true'
         with:
           name: coverage-tools-vsix
           path: release/*.vsix

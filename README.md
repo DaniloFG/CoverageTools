@@ -5,8 +5,7 @@
 See [What's included](#whats-included) and [CHANGELOG.md](CHANGELOG.md).
 
 There is also one for Visual Studio 2022 and 2026:
-[Coverage Tools for Visual Studio](https://marketplace.visualstudio.com/items?itemName=DaniloFG.coverage-tools-visual-studio)
-([what it does](visualstudio/README.md)).
+[Coverage Tools for Visual Studio](https://github.com/DaniloFG/CoverageTools/blob/main/visualstudio/README.md).
 
 ## The problem
 
@@ -277,7 +276,7 @@ against them:
 - **One run at a time, unless you ask.** Test runs are separate processes,
   queued so your machine stays usable. Parallel runs are opt-in and limited to
   the cores and free memory of the machine.
-- **Small.** The bundled code is about 100 KB.
+- **Small.** The bundled code is about 130 KB.
 - **No telemetry and no network access.**
 
 ## Settings

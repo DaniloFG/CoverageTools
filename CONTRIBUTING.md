@@ -40,9 +40,10 @@ The `.github/workflows/publish-extension.yml` workflow lints, builds, checks the
 tests, packages and publishes the extension to the VS Code Marketplace; users get the update
 automatically. It runs:
 
-- **on every merge to `main` that touches what goes into the extension**: `src/`, `scripts/`,
-  `media/`, `docs/images/`, `README.md`, `CHANGELOG.md`, `package.json`, `package-lock.json`
-  and the build files (`esbuild.mjs`, `tsconfig.json`, `.vscodeignore`);
+- **on every merge to `main` that touches what goes into the extension**: `src/`, `media/`,
+  `docs/images/`, `README.md`, `CHANGELOG.md`, `package.json`, `package-lock.json`, the build
+  files (`esbuild.mjs`, `tsconfig.json`, `.vscodeignore`) and `scripts/`, except for those of
+  the Visual Studio extension (`scripts/visualstudio-*` and `scripts/check-vsix.*`);
 - **when a `v*` tag is pushed** (`git tag v0.5.1 && git push origin v0.5.1`), with the version
   of the tag;
 - **manually**, from *Actions → Publish VS Code extension → Run workflow*, with an optional
@@ -54,7 +55,8 @@ Only one publication runs at a time; a second one waits for the first instead of
 ### How the version is chosen
 
 1. The version typed in the manual run, if any.
-2. Otherwise, on a tag push, the tag without the `v` (`v0.5.1` → `0.5.1`).
+2. Otherwise, on a tag push or a manual run from a tag, the tag without the `v` (`v0.5.1` →
+   `0.5.1`).
 3. Otherwise `scripts/extension-version.mjs` picks it: the `package.json` version when it is
    above the last `v*` tag, else the last tag with its last number + 1 (`v0.1.9` → `0.1.10`).
    So every merge publishes the next patch on its own; **for a minor or major, bump the version
@@ -64,6 +66,11 @@ The version must be `x.y.z`; anything else fails the run. It is written into `pa
 before packaging. If that version is already on the Marketplace, the workflow ends without
 error and without a new release.
 
+A merge that is run again after its release publishes nothing: its commit is already in the
+last `v*` tag, and everyone would get the same code again with a new number. To publish a
+released version where it is still missing, such as Open VSX after a failure there, run the
+workflow manually from its tag.
+
 The release notes come from `CHANGELOG.md`: the `## [<version>]` section when there is one,
 otherwise the **Done** list under `## [Unreleased]`. With nothing to say, a patch version (last
 number other than 0) publishes a "Maintenance release." note in every trigger (merge, tag or
@@ -72,10 +79,12 @@ manual run), while a minor or major version (last number 0) fails until the chan
 
 Every new publication creates the GitHub release `v<version>` with the `.vsix` attached, and
 the `.vsix` is also kept as the `coverage-tools-vsix` artifact of the run. If a release is
-missing after a successful Marketplace publish, push the tag `v<version>` by hand (or run the
-workflow manually with that version); this works for an automatic patch even without a
-changelog section. A failed Open VSX publication only shows a warning: it never blocks the
-release.
+missing after a successful Marketplace publish, push the tag `v<version>` by hand, on the commit
+that was published; this works for an automatic patch even without a changelog section. Running
+the workflow again, or manually with that version, does not create it. Do it **before the next
+merge**: the next version comes from the tags, and without this one a merge gets the same number
+again and publishes nothing. A failed Open VSX publication only shows a warning: it never blocks
+the release.
 
 `vsce` and `ovsx` are pinned in `devDependencies` and run with `npx --no-install`, so a
 publication never downloads a different version of either tool.
@@ -94,8 +103,9 @@ In the GitHub repository, open *Settings → Secrets and variables → Actions* 
 
 If `VSCE_PAT` is not configured, the workflow still builds, tests and packages the extension,
 shows a warning that nothing went to the Marketplace, and only attaches the `.vsix` to the
-GitHub release `v<version>` (and to the run's artifacts). Without `OVSX_PAT`, Open VSX is
-skipped silently; with it, a failure (for example an unclaimed `DaniloFG` namespace) is only a warning.
+GitHub release `v<version>` (and to the run's artifacts). Once the secret is there, run the
+workflow manually from that tag to publish the version. Without `OVSX_PAT`, Open VSX is skipped
+silently; with it, a failure (for example an unclaimed `DaniloFG` namespace) is only a warning.
 
 ## The Visual Studio extension
 
@@ -114,7 +124,8 @@ takes nothing from that folder.
 
 ### Build and test it
 
-With the .NET 10 SDK (with the .NET 8 one, the tests of the engine run on .NET 8 only):
+With the .NET 10 SDK, or the .NET 8 one from 8.0.300 on (the tests of the engine then run on .NET 8
+only):
 
 ```sh
 npm ci                                                           # c8, which the .vsix has inside
