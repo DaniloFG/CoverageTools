@@ -28,16 +28,19 @@ public sealed record DiscoveryRequest
 /// <summary>Whether each C# file has tests, for as long as it is not written again. Safe on several threads at once.</summary>
 public sealed class TestFileCache
 {
-    private readonly ConcurrentDictionary<string, (DateTime Written, bool IsTest)> _answers = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<(string Path, DotnetTestFramework? Framework), (DateTime Written, bool IsTest)> _answers = new();
 
+    /// <param name="framework">
+    /// One finds tests where another finds none: a project may change its own, and projects in one directory may have different ones.
+    /// </param>
     /// <param name="read">Reads the file; asked only when it was written since the last answer, or when that cannot be told.</param>
-    internal bool IsTest(string path, IFileReader files, Func<bool> read)
+    internal bool IsTest(string path, DotnetTestFramework? framework, IFileReader files, Func<bool> read)
     {
         // Before the file is read: when it is written in the meantime, the next one to ask reads it again.
         if (files.LastWriteTimeUtc(path) is not { } written) return read();
-        if (_answers.TryGetValue(path, out var known) && known.Written == written) return known.IsTest;
+        if (_answers.TryGetValue((path, framework), out var known) && known.Written == written) return known.IsTest;
         var isTest = read();
-        _answers[path] = (written, isTest);
+        _answers[(path, framework)] = (written, isTest);
         return isTest;
     }
 }
@@ -66,6 +69,16 @@ public sealed record DiscoveryState
 
     /// <summary>The Python tests that no project lists, as those that a command runs. They make projects, or leave others out, like any other.</summary>
     internal IReadOnlyList<string> OtherPythonTests { get; init; } = [];
+
+    /// <summary>What is known besides <see cref="RunnablePaths"/>, for <see cref="Knows"/>.</summary>
+    internal PathSet OtherKnownPaths { get; init; } = PathSet.Empty;
+
+    /// <summary>
+    /// Whether a project, a solution or a test is at a path or below it. When it is deleted, nothing changes otherwise: one look-up tells, however
+    /// many tests there are.
+    /// </summary>
+    /// <param name="path">Normalized, as that of an event is.</param>
+    internal bool Knows(string path) => RunnablePaths.Contains(path) || OtherKnownPaths.Contains(path);
 }
 
 /// <param name="State">The new state, or the same object when nothing changed.</param>

@@ -7,8 +7,8 @@ internal static class FileNames
 {
     /// <summary>The extensions of files that are certainly no folders: looking at an <c>a.ts</c> costs nothing, at an <c>Api.Tests</c> it does.</summary>
     private static readonly HashSet<string> OfFiles = new(
-        ("ts tsx js jsx mjs cjs py pyc cs csproj sln java kt go rs rb php c cc cpp h hpp md txt log yml yaml toml ini cfg lock html css scss map svg "
-            + "png jpg gif zip tgz gz sh ps1 bat dll exe pdb so o class jar tmp swp bak orig json xml info lcov sqlite db "
+        ("ts tsx js jsx mjs cjs mts cts py pyc cs csproj sln java kt go rs rb php c cc cpp h hpp md txt log yml yaml toml ini cfg lock html css scss "
+            + "map svg png jpg gif zip tgz gz sh ps1 bat dll exe pdb so o class jar tmp swp bak orig json xml info lcov sqlite db "
             + "vb fs fsx xaml razor cshtml resx props targets user suo vbproj fsproj slnx slnf nupkg snk ico").Split(' '),
         StringComparer.OrdinalIgnoreCase);
 

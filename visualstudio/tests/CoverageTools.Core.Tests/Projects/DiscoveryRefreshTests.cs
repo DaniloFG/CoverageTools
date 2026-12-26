@@ -206,6 +206,9 @@ public class DiscoveryRefreshTests
 
             var refresh = Discovery.Refresh(state, path, workspace.Files, CancellationToken.None);
 
+            // What is gone matters when it was known, and only then. The files that make projects do so by their names.
+            if (workspace.Files.KindOf(path) == PathKind.Missing && !Discovery.IsMarkerFile(workspace.Files.Rules.BaseName(path)))
+                Assert.Equal(state.Knows(path), refresh.Rediscover || !ReferenceEquals(refresh.State, state));
             if (refresh.Rediscover)
             {
                 Assert.Same(state, refresh.State);
@@ -218,6 +221,46 @@ public class DiscoveryRefreshTests
             Assert.True(JToken.DeepEquals(before, after) == ReferenceEquals(state, refresh.State), about);
             state = refresh.State;
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void What_can_be_deleted_with_a_change_in_what_a_discovery_finds_is_known_whatever_its_name(bool isWindows)
+    {
+        const string Solution = "Project(\"{1}\") = \"T\", \"..\\..\\net\\Acme.Json\\T\\T.csproj\", \"{2}\"\r\nEndProject\r\n";
+        var files = FilesOf(
+            isWindows,
+            ("web/package.json", Jest), ("web/a.test.js", ""), ("web/docs/Old.Parts/a.md", ""),
+            ("web/src/x/b.test.js", ""), ("web/src/x/b.test.js.snap", ""), ("web/src/x/util.js", ""),
+            ("net/Acme.Json/T/T.csproj", TestProject), ("net/Acme.Json/T/Calc/CalcTests.cs", Tests), ("net/Acme.Json/T/Calc/Helper.cs", ""),
+            ("sols/old/All.sln", Solution), ("sols/None.txt", ""),
+            ("py/setup.py", ""), ("py/tests/unit/test_a.py", ""), ("py/app/main.py", ""), ("empty/tox.ini", ""),
+            ("legacy/run.sh", ""), ("legacy/tests/test_l.py", ""),
+            ("more/Inner.Xml/app/package.json", Jest), ("more/Inner.Xml/app/c.test.js", ""), ("more/Inner.Xml/notes.txt", ""), ("more/notes", ""));
+        var settings = Settings.Default with { Commands = [KeyValuePair.Create("legacy", "make cov")] };
+        var state = Discover(files, ("", settings), ("more/Inner.Xml", Settings.Default));
+
+        Assert.All(
+            new[]
+            {
+                "", "web", "web/a.test.js", "web/src", "web/src/x", "web/src/x/b.test.js",
+                "net", "net/Acme.Json", "net/Acme.Json/T", "net/Acme.Json/T/Calc", "net/Acme.Json/T/Calc/CalcTests.cs",
+                "sols", "sols/old", "py", "py/tests", "py/tests/unit", "py/tests/unit/test_a.py",
+                "legacy", "legacy/tests", "legacy/tests/test_l.py",
+                "more", "more/Inner.Xml", "more/Inner.Xml/app", "more/Inner.Xml/app/c.test.js",
+            },
+            path => Assert.True(state.Knows(path.Length == 0 ? files.Root : files.At(path)), path));
+        Assert.All(
+            new[]
+            {
+                "web/docs", "web/docs/Old.Parts", "web/docs/Old.Parts/a.md", "web/sr",
+                "web/src/x/b.test.js.snap", "web/src/x/util.js", "web/src/x/other.test.js",
+                "net/Acme.Json/T/Calc/Helper.cs", "sols/None.txt", "py/app", "py/app/main.py", "empty", "legacy/run.sh",
+                "more/Inner.Xml/notes.txt", "more/notes",
+            },
+            path => Assert.False(state.Knows(files.At(path)), path));
+        Assert.Equal(isWindows, state.Knows(files.At("WEB/SRC/x/B.test.js")));
     }
 
     private static JObject Describe(DiscoveryState state) => new()

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { customProject } from './adapters/custom';
-import { projectsInSolution } from './adapters/dotnetShared';
+import { projectsInSolution, type ProjectFacts } from './adapters/dotnetShared';
 import type { Adapter, Ecosystem, FsReader, Project, RunTarget } from './adapters/types';
 import { compileGlobs, matchesAny } from './glob';
 import { relativeWithin } from './paths';
@@ -23,13 +23,13 @@ export interface DiscoveryState {
   solutions: ReadonlyMap<string, readonly string[]>;
 }
 
-/** Per-file "is a test file" answers of content-reading adapters (.NET), keyed by path. */
+/** Per-file "is a test file" answers of content-reading adapters (.NET), keyed by path and test framework. */
 export type TestFileCache = Map<string, { mtime: number; isTest: boolean }>;
 
 export interface DiscoverOptions {
   /**
-   * The modification time of a file, when the reader can tell. With it, the answer for each `.cs`
-   * file is cached by path and mtime; without it, every discovery reads the files again.
+   * The modification time of a file, when the reader can tell. With it, the answer for each `.cs` file is
+   * cached by path, test framework and mtime; without it, every discovery reads the files again.
    */
   statMtime?(path: string): Promise<number | undefined>;
   /** Keeps the cached answers across discoveries; a new one is used when omitted. */
@@ -129,6 +129,26 @@ interface Internals {
 
 /** What `refreshFile` needs and the public state does not carry. */
 const internals = new WeakMap<DiscoveryState, Internals>();
+
+/** What `isKnown` looks a path up in (as `cmp` gives it), made when it is first asked about a state. */
+const knownPaths = new WeakMap<DiscoveryState, Set<string>>();
+
+/**
+ * Whether a project, a solution or a test file of `state` is at a path or below it. When it is deleted,
+ * nothing changes otherwise: one look-up tells, however many tests there are.
+ */
+export function isKnown(state: DiscoveryState, p: string): boolean {
+  let paths = knownPaths.get(state);
+  if (paths === undefined) {
+    paths = new Set([...state.runnablePaths].map(cmp));
+    // The runnable ones end at the workspace folder of a project, which may be in another one, and have no directory of a solution.
+    for (const inside of [...state.projects.map(x => x.dir), ...state.solutions.keys()]) {
+      for (const dir of directoriesAbove(inside)) paths.add(dir);
+    }
+    knownPaths.set(state, paths);
+  }
+  return paths.has(cmp(p));
+}
 
 const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 
@@ -281,10 +301,12 @@ async function filterTestFiles(adapter: Adapter, project: Project, files: readon
 async function cachedIsTest(adapter: Adapter, project: Project, file: string, fs: FsReader, ctx: Internals): Promise<boolean> {
   const mtime = await ctx.options.statMtime?.(file);
   if (mtime === undefined) return adapter.isTestFile(project, file, fs);
-  const hit = ctx.cache.get(file);
+  // One framework finds tests where another finds none: a project may change its own, and projects in one directory may have different ones.
+  const key = `${(project.meta.facts as ProjectFacts | undefined)?.framework}|${file}`;
+  const hit = ctx.cache.get(key);
   if (hit !== undefined && hit.mtime === mtime) return hit.isTest;
   const isTest = await adapter.isTestFile(project, file, fs);
-  ctx.cache.set(file, { mtime, isTest });
+  ctx.cache.set(key, { mtime, isTest });
   return isTest;
 }
 

@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -11,7 +11,7 @@ import { nodeGenericAdapter } from '../../src/adapters/nodeGeneric';
 import { pythonAdapter } from '../../src/adapters/python';
 import type { Adapter, FsReader, Project } from '../../src/adapters/types';
 import { vitestAdapter } from '../../src/adapters/vitest';
-import { discover, refreshFile, resolveTarget, type DiscoveryState } from '../../src/discovery';
+import { discover, isKnown, MARKER_FILE, refreshFile, resolveTarget, type DiscoveryState, type TestFileCache } from '../../src/discovery';
 import { matchesAny } from '../../src/glob';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings';
 import { nodeFsReader } from '../e2e/helpers';
@@ -53,6 +53,7 @@ const VSTEST_CSPROJ =
 const MTP_UNKNOWN_CSPROJ =
   '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><IsTestProject>true</IsTestProject>' +
   '<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner></PropertyGroup></Project>';
+const TUNIT_CSPROJ = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="TUnit" Version="0.6.0" /></ItemGroup></Project>';
 const LIBRARY_CSPROJ = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>';
 const TEST_CS = 'public class CalcTests { [Fact] public void Adds() { } }';
 const HELPER_CS = 'public static class Helper { /* [Fact] */ public static string S = "[Fact]"; }';
@@ -206,6 +207,27 @@ test('.cs files are read in batches with the event loop free in between, and the
   // Without statMtime every discovery reads the files again.
   await discover([root], fs, () => settings(), adapters);
   expect(csReads()).toBe(before + 1 + 45);
+});
+
+test('whether a .cs file has tests is told again for another test framework, though nobody wrote the file', async () => {
+  // Tests that it inherits: xUnit runs them, TUnit would with [InheritsTests].
+  const root = await tree({ 'T/A.csproj': TUNIT_CSPROJ, 'T/OrderTests.cs': 'public class OrderTests : RepositoryTests<Order> { }' });
+  const cache: TestFileCache = new Map();
+  const testsOf = async (): Promise<object> => {
+    const { testFiles } = await discover([root], nodeFsReader(), () => settings(), ADAPTERS, { statMtime: async () => 1, testFileCache: cache });
+    return Object.fromEntries([...testFiles].map(([key, found]) => [path.basename(key), found.map(f => path.basename(f))]));
+  };
+  expect(await testsOf()).toEqual({ 'A.csproj': [] });
+  await writeFile(at(root, 'T/A.csproj'), VSTEST_CSPROJ);
+  expect(await testsOf()).toEqual({ 'A.csproj': ['OrderTests.cs'] });
+  await writeFile(at(root, 'T/A.csproj'), TUNIT_CSPROJ);
+  expect(await testsOf()).toEqual({ 'A.csproj': [] });
+
+  // Projects in one directory, each with its own framework, whichever is asked about first.
+  await writeFile(at(root, 'T/B.csproj'), VSTEST_CSPROJ);
+  await writeFile(at(root, 'T/C.csproj'), TUNIT_CSPROJ);
+  cache.clear();
+  for (let i = 0; i < 2; i++) expect(await testsOf()).toEqual({ 'A.csproj': [], 'B.csproj': ['OrderTests.cs'], 'C.csproj': [] });
 });
 
 test('in one Node directory the order is custom, jest, vitest, node-generic', async () => {
@@ -800,6 +822,54 @@ test('refreshFile: projects or solutions in a directory moved in or deleted ask 
   // A deleted directory that held only a solution.
   await rm(at(root, 'sols'), { recursive: true });
   expect((await refreshFile(state, at(root, 'sols'), fs)).rediscover).toBe(true);
+});
+
+test('what can be deleted with a change in what a discovery finds is known, whatever its name', async () => {
+  const root = await tree({
+    'web/package.json': JEST('web'), 'web/a.test.js': '', 'web/docs/Old.Parts/a.md': '',
+    'web/src/x/b.test.js': '', 'web/src/x/b.test.js.snap': '', 'web/src/x/util.js': '',
+    'net/Acme.Json/T/T.csproj': VSTEST_CSPROJ, 'net/Acme.Json/T/Calc/CalcTests.cs': TEST_CS, 'net/Acme.Json/T/Calc/Helper.cs': HELPER_CS,
+    'net/Acme.Json/Lib/Calc.cs': HELPER_CS,
+    'sols/old/All.sln': sln('..\\..\\net\\Acme.Json\\T\\T.csproj'), 'sols/None.sln': sln('..\\gone.csproj'),
+    'py/setup.py': '', 'py/tests/unit/test_a.py': PY_TEST, 'py/app/main.py': '', 'empty/tox.ini': '',
+    'legacy/run.sh': '', 'legacy/tests/test_l.py': PY_TEST,
+    'more/Inner.Xml/app/package.json': JEST('app'), 'more/Inner.Xml/app/c.test.js': '', 'more/Inner.Xml/notes': '', 'more/notes': '',
+  });
+  const folders = [root, at(root, 'more/Inner.Xml')];
+  const own = settings({ commands: { legacy: 'make cov' } });
+  const state = await run(folders, own);
+  const found = ({ projects, testFiles, solutions }: DiscoveryState): object => ({ projects, testFiles, solutions });
+  const known: string[] = [];
+  const paths = (await readdir(root, { recursive: true })).map(p => p.split(path.sep).join('/')).sort();
+  for (const rel of paths) {
+    const gone = at(root, rel);
+    const fs = nodeFsReader();
+    const isThere = (p: string): boolean => p !== gone && !p.startsWith(gone + path.sep);
+    const without: FsReader = {
+      readText: async p => (isThere(p) ? fs.readText(p) : undefined),
+      exists: async p => isThere(p) && fs.exists(p),
+      find: async (...search) => (await fs.find(...search)).filter(isThere),
+    };
+    const then = await run(folders, own, without);
+    if (isKnown(state, gone)) {
+      known.push(rel);
+      expect(found(then), rel).not.toEqual(found(state));
+    } else if (!MARKER_FILE.test(path.basename(rel))) {
+      // The name of a file that makes projects is enough.
+      expect(found(then), rel).toEqual(found(state));
+      expect(await refreshFile(state, gone, without), rel).toEqual({ state, rediscover: false });
+    }
+  }
+  expect(known).toEqual([
+    'legacy',
+    'more', 'more/Inner.Xml', 'more/Inner.Xml/app', 'more/Inner.Xml/app/c.test.js', 'more/Inner.Xml/app/package.json',
+    'net', 'net/Acme.Json', 'net/Acme.Json/T', 'net/Acme.Json/T/Calc', 'net/Acme.Json/T/Calc/CalcTests.cs', 'net/Acme.Json/T/T.csproj',
+    'py', 'py/setup.py', 'py/tests', 'py/tests/unit', 'py/tests/unit/test_a.py',
+    'sols', 'sols/old', 'sols/old/All.sln',
+    'web', 'web/a.test.js', 'web/package.json', 'web/src', 'web/src/x', 'web/src/x/b.test.js',
+  ]);
+  expect(isKnown(state, path.dirname(root))).toBe(true);
+  expect(isKnown(state, `${root}-more`)).toBe(false);
 });
 
 test('refreshFile stats the path once and searches it as a directory moved in only when it is one', async () => {
