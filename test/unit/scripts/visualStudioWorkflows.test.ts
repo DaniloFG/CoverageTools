@@ -108,6 +108,18 @@ describe('the tests in Visual Studio, in visualstudio.yml', () => {
     for (const folder of [env.EXTENSION, env.TESTS]) expect([folder, existsSync(path.join(ROOT, folder))]).toEqual([folder, true]);
   });
 
+  // By the words of a line of the harness. If they changed on one side only, the warning would be gone and nobody would know.
+  test('a Visual Studio that was opened again and a loading over its budget are warnings on the page of the run', () => {
+    const [warn, ...rest] = jobs.integration.steps.filter((step) => step.run?.includes('::warning'));
+    expect([warn.if, rest]).toEqual(['always()', []]);
+    const words = [...(warn.run ?? '').matchAll(/'([^']+)'/g)].map(([, text]) => text);
+    expect(words).toEqual(['IS OPENED AGAIN', 'IS OVER ITS BUDGET']);
+    const written = readdirSync(path.join(ROOT, env.TESTS), { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.cs') && !/^(bin|obj)\b/.test(name))
+      .flatMap((name) => readFileSync(path.join(ROOT, env.TESTS, name), 'utf8').match(/HarnessLog\.Write\([^;]+;/g) ?? []);
+    for (const text of words) expect([text, written.filter((call) => call.includes(text)).length]).toEqual([text, 1]);
+  });
+
   // The packager calls the file after the assembly, which has the name of the project if the project does not give another.
   test.each([env.EXTENSION, path.posix.dirname(MANIFEST_FILE)])('the package of %s has the name of its assembly', (folder) => {
     const [project] = readdirSync(path.join(ROOT, folder)).filter((name) => name.endsWith('.csproj'));

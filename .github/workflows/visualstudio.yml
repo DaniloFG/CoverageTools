@@ -108,12 +108,13 @@ jobs:
           COVERAGE_TOOLS_SOLUTIONS: C:\src
         run: dotnet test ${{ env.TESTS }} -c Release --no-build --logger "console;verbosity=normal"
       # On the page of the run: nobody reads the log of a job that passed.
-      - name: Say that Visual Studio had to be opened again
+      - name: Warn of what fails no test
         if: always()
         timeout-minutes: 1
         run: |
           if (Test-Path results\harness.log) {
-            Select-String -Path results\harness.log -Pattern 'IS OPENED AGAIN' -SimpleMatch | ForEach-Object { "::warning title=Visual Studio ${{ matrix.version }}::$($_.Line)" }
+            Select-String -Path results\harness.log -Pattern 'IS OPENED AGAIN', 'IS OVER ITS BUDGET' -SimpleMatch |
+              ForEach-Object { "::warning title=Visual Studio ${{ matrix.version }}::$($_.Line)" }
           }
       # In the log as well as in the artifact, because it can be read where artifacts cannot be downloaded: each one is
       # base64 between two lines with its name.
