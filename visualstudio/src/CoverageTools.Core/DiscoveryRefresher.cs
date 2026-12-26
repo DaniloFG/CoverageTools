@@ -23,8 +23,9 @@ internal sealed class DiscoveryRefresher(DiscoveryState state, DiscoveryRequest 
         // Nothing is asked of the disk for what is left out: installing packages writes thousands of files.
         if (IsLeftOut(path, folder) && owners.All(owner => IsLeftOut(path, FolderOf(owner)))) return _unchanged;
 
+        // A folder that held a solution: deleted, or another one has taken its place.
+        if (state.Solutions.Keys.Any(solution => _rules.IsWithin(path, solution))) return _rediscover;
         var kind = files.KindOf(path);
-        if (kind == PathKind.Missing && state.Solutions.Keys.Any(solution => _rules.IsWithin(path, solution))) return _rediscover;
         if (kind == PathKind.Directory && BringsProjects(path, folder)) return _rediscover;
 
         if (ChangesPythonProjects(path, kind, folder, owners)) return _rediscover;

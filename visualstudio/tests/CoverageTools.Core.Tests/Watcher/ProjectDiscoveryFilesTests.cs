@@ -153,6 +153,24 @@ public sealed class ProjectDiscoveryFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_solution_is_gone_once_another_folder_has_taken_the_place_of_its_own()
+    {
+        _files.Write("sols/All.sln", "Project(\"{1}\") = \"T\", \"..\\T\\T.csproj\", \"{2}\"\r\nEndProject\r\n");
+        await StartAsync();
+        Assert.Equal(["/w/sols/All.sln"], _discovery.Current!.Solutions.Keys);
+
+        // Two events, and none for what is in them.
+        _files.Remove("sols");
+        _files.Write("sols/notes.txt", "");
+        Raise(FileEventKind.Deleted, "sols");
+        Raise(FileEventKind.Created, "sols");
+        await AdvanceAsync(750);
+        Assert.Empty(_discovery.Current!.Solutions);
+        Assert.Equal(["T", "web"], Names);
+        Assert.Equal(2, Discoveries);
+    }
+
+    [Fact]
     public async Task What_is_deleted_while_a_search_that_found_it_still_runs_does_not_stay()
     {
         // The first search: until it ends nothing is known. More changes than are looked at one by one are left to it.

@@ -40,10 +40,10 @@ export interface RefreshResult {
   /** The updated state, or the same object when nothing changed. */
   state: DiscoveryState;
   /**
-   * True when the path can change which projects exist (a marker or tool configuration file, a
-   * project directory, the directory of a custom command, a Python test file no project owns or the
-   * first one below a marker, the last test file of a Python project) or the state did not come from
-   * `discover`: the caller must run `discover` again. `state` is then the one passed in.
+   * True when the path can change which projects or solutions exist (a marker or tool configuration
+   * file, the directory of a project, of a solution or of a custom command, a Python test file no
+   * project owns or the first one below a marker, the last test file of a Python project) or the state
+   * did not come from `discover`: the caller must run `discover` again. `state` is then the one passed in.
    */
   rediscover: boolean;
 }
@@ -531,10 +531,11 @@ export async function refreshFile(state: DiscoveryState, file: string, fs: Refre
   if (settings === undefined || matchesAny(posixRel(folder, file), settings.exclude)) return unchanged;
   if (state.projects.some(p => p.ecosystem === 'custom' && atOrUnder(file, p.dir))) return unchanged;
 
+  // A directory that held a solution: deleted, or another one has taken its place.
+  if ([...state.solutions.keys()].some(sln => atOrUnder(sln, file))) return rediscover;
+
   const kind = fs.kindOf === undefined ? undefined : await fs.kindOf(file);
   const exists = fs.kindOf === undefined ? await fs.exists(file) : kind !== undefined;
-  // A deleted directory that held a solution.
-  if (!exists && [...state.solutions.keys()].some(sln => atOrUnder(sln, file))) return rediscover;
   if (exists && kind !== 'file') {
     // A workspace folder or the directory of a command: it has no project yet, or this would have ended above.
     const own = [...ctx.settings].flatMap(([root, its]) => [root, ...commandsOf(root, its).map(c => c.dir)]);

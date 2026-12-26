@@ -308,6 +308,23 @@ test('a deleted folder with a solution, or with an open folder that has projects
   }
 });
 
+test('a solution is gone once another folder has taken the place of its own', async () => {
+  files.set(n('/w/sols/All.sln'), 'Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "T", "..\\T\\T.csproj", "{1}"\r\nEndProject\r\n');
+  fire('create', n('/w/sols/All.sln'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect([...discovery.current!.solutions.keys()]).toEqual([n('/w/sols/All.sln')]);
+
+  // Two events, and none for what is in them.
+  files.delete(n('/w/sols/All.sln'));
+  files.set(n('/w/sols/notes.txt'), '');
+  fire('delete', n('/w/sols'));
+  fire('create', n('/w/sols'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect([...discovery.current!.solutions.keys()]).toEqual([]);
+  expect(names()).toEqual(['T', 'web']);
+  expect(discoveries()).toBe(3);
+});
+
 test('what is deleted while a search that found it still runs does not stay', async () => {
   discovery.dispose();
   const fresh = another();
