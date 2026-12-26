@@ -25,6 +25,9 @@ internal sealed class FakeSolution : SolutionStub
 
     public bool IsUsedElsewhere { get; private set; }
 
+    /// <summary>How many times it was asked for its projects.</summary>
+    public int Enumerations { get; private set; }
+
     public int Listeners => _listeners.Count;
 
     public void Raise<TEvents>(Action<TEvents> action)
@@ -70,6 +73,7 @@ internal sealed class FakeSolution : SolutionStub
     public override int GetProjectEnum(uint grfEnumFlags, ref Guid rguidEnumOnlyThisType, out IEnumHierarchies ppenum)
     {
         NoteThread();
+        Enumerations++;
         ppenum = new FakeProjectEnumerator(grfEnumFlags == (uint)__VSENUMPROJFLAGS.EPF_LOADEDINSOLUTION ? Loaded : NotLoaded);
         return IsOpen && !IsFolder ? VSConstants.S_OK : VSConstants.VS_E_SOLUTIONNOTOPEN;
     }

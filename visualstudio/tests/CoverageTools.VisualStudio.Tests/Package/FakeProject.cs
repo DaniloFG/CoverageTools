@@ -25,6 +25,9 @@ internal sealed class FakeProject : ProjectStub, IPersist
     /// <summary>What it fails with, whatever it is asked.</summary>
     public Exception? Failure { get; init; }
 
+    /// <summary>How many times it was asked for something: its names, what it is in or what kind it is.</summary>
+    public int Questions { get; private set; }
+
     public static FakeProject At(string file, uint? unloadStatus = null) =>
         new() { UnloadStatus = unloadStatus, Documents = { [VSConstants.VSITEMID_ROOT] = file } };
 
@@ -34,18 +37,21 @@ internal sealed class FakeProject : ProjectStub, IPersist
 
     public override int GetProperty(uint itemid, int propid, out object? pvar)
     {
+        Questions++;
         pvar = propid == (int)__VSHPROPID.VSHPROPID_ParentHierarchy ? Parent : UnloadStatus;
         return pvar is null ? VSConstants.DISP_E_MEMBERNOTFOUND : VSConstants.S_OK;
     }
 
     public int GetClassID(out Guid pClassID)
     {
+        Questions++;
         pClassID = ClassId;
         return VSConstants.S_OK;
     }
 
     private int Give(Dictionary<uint, string> names, uint item, out string? name)
     {
+        Questions++;
         if (Failure is not null) throw Failure;
         return names.TryGetValue(item, out name) ? VSConstants.S_OK : VSConstants.E_FAIL;
     }
