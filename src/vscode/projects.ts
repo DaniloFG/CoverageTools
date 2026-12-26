@@ -57,8 +57,9 @@ export interface KnownProjects {
  * discovery setting change, and a `refreshFile` for a test file created, changed or deleted inside a
  * project. Events are sorted out with no file access. What was created or changed is re-evaluated by
  * its name: a path that a containing project could take as a test file (any `.cs` file of a .NET test
- * project, a name a Node or Python adapter accepts) or a Python test name anywhere. What was deleted,
- * whatever its name, only when it is known (see `isKnown`). A created path that may be a folder
+ * project, a name a Node or Python adapter accepts) or a Python test name anywhere; while a discovery
+ * runs, any source file, as it may find a project there. What was deleted, whatever its name, only
+ * when it is known (see `isKnown`), and before what was created. A created path that may be a folder
  * (moved in) is the one thing the disk is asked about, and only a folder is re-evaluated. A burst of
  * more than MAX_PENDING such paths, or of more than MAX_ASKED questions, becomes one discovery. The
  * only timer is the debounce.
@@ -223,8 +224,8 @@ export class ProjectDiscovery {
     }
     if (!CANDIDATE.test(name)) return;
     const state = this.state;
-    if (state === undefined) {
-      this.enqueue(p, e); // Sorted out once the first discovery has finished.
+    if (state === undefined || this.running) {
+      this.enqueue(p, e); // Sorted out once the discovery has finished, which may find its project for the first time.
       return;
     }
     for (const project of state.projects) {
@@ -274,8 +275,15 @@ export class ProjectDiscovery {
       while (!this.disposed && !this.running && this.state !== undefined) {
         const base = this.state;
         // Only now: what was being evaluated when they were deleted may have found them.
-        for (const p of this.deleted) if (isKnown(base, p)) this.enqueue(p);
+        const gone = [...this.deleted].filter(p => isKnown(base, p));
         this.deleted.clear();
+        if (gone.length > 0) {
+          // Before what was created since: on Windows both may be one file, renamed in letter case only, and there under either name.
+          const since = [...this.pending];
+          this.pending.clear();
+          for (const p of gone) this.enqueue(p);
+          for (const [p, e] of since) if (!this.pending.has(p)) this.enqueue(p, e);
+        }
         const next = this.pending.entries().next();
         if (next.done) break;
         const [p, event] = next.value;

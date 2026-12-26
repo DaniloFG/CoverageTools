@@ -178,6 +178,30 @@ public sealed class ProjectDiscoveryFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task What_was_deleted_while_a_search_ran_is_looked_at_before_what_was_created_since()
+    {
+        // On Windows both may be one file, renamed in letter case only: it is there under either name, and the new one has the last word.
+        await WhileSearchingAsync(() => _ = _discovery.DiscoverAsync(), () =>
+        {
+            Delete("web/a.test.js");
+            Create("web/b.test.js");
+        });
+        Assert.Equal(["/w/web/a.test.js", "/w/web/b.test.js"], _asked);
+        Assert.Equal(["b.test.js"], TestsOfWeb);
+    }
+
+    [Fact]
+    public async Task A_test_that_is_created_while_a_search_finds_its_project_for_the_first_time_is_known()
+    {
+        await StartAsync();
+        _files.Write("api/package.json", PackageOf("api"));
+        await WhileSearchingAsync(() => _ = _discovery.DiscoverAsync(), () => Create("api/a.test.js"));
+        Assert.Equal(["T", "api", "web"], Names);
+        Assert.Equal(["/w/api/a.test.js"], _discovery.Current!.TestFiles[Project.KeyOf("/w/api/package.json")]);
+        Assert.Equal(2, Discoveries);
+    }
+
+    [Fact]
     public async Task What_is_deleted_when_the_first_search_has_failed_is_forgotten()
     {
         await WhileSearchingAsync(() => _ = _discovery.DiscoverAsync(), () =>

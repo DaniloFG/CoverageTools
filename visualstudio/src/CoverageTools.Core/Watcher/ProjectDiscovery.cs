@@ -72,6 +72,7 @@ public sealed class ProjectDiscovery : IDisposable
     private TaskCompletionSource<bool>? _next;
     private DiscoveryState? _state;
     private bool _isBusy;
+    private bool _isSearching;
     private bool _isDisposed;
 
     public ProjectDiscovery(ProjectDiscoveryServices services)
@@ -179,9 +180,10 @@ public sealed class ProjectDiscovery : IDisposable
         var isCSharp = FileNames.IsCSharp(name);
         var isNode = FileNames.IsNode(name);
         if (!isCSharp && !isNode && !FileNames.IsPython(name)) return false;
-        // Whose it is will be known when the first search has ended.
-        if (Current is not { } state) return true;
-        return state.Projects.Any(project => project.SupportsPartial
+        DiscoveryState? state;
+        lock (_lock) state = _isSearching ? null : _state;
+        // Whose it is will be known when the search has ended, which may find its project for the first time.
+        return state is null || state.Projects.Any(project => project.SupportsPartial
             && _noFiles.Rules.IsWithin(project.Directory, e.Path)
             && project.Ecosystem switch
             {
@@ -205,14 +207,20 @@ public sealed class ProjectDiscovery : IDisposable
         }
     }
 
-    /// <summary>Under the lock.</summary>
+    /// <summary>
+    /// Under the lock. They come before what was created since: on Windows both may be one file, renamed in letter case only, and there under either name.
+    /// </summary>
     private void LookUpDeleted()
     {
+        if (_deleted.Count == 0) return;
+        var since = _pending.Select(path => _events[path]).ToArray();
+        ForgetPending();
         while (_deleted.Count > 0)
         {
             var e = _deleted.Dequeue();
             if (_state?.Knows(e.Path) == true) LookAt(e);
         }
+        foreach (var e in since.Where(e => !_events.ContainsKey(e.Path))) LookAt(e);
     }
 
     private void AskLater(FileEvent e)
@@ -282,7 +290,8 @@ public sealed class ProjectDiscovery : IDisposable
             lock (_lock)
             {
                 (search, _next, state) = (_next, null, _state);
-                if (search is not null) Forget(); // It sees what has happened until now.
+                _isSearching = search is not null;
+                if (_isSearching) Forget(); // It sees what has happened until now.
                 else LookUpDeleted();
                 if (state is not null && _created.Count > 0)
                 {

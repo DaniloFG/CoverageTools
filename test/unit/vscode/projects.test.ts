@@ -343,6 +343,37 @@ test('what is deleted while a search that found it still runs does not stay', as
   fresh.dispose();
 });
 
+test('what was deleted while a search ran is looked at before what was created since', async () => {
+  // On Windows both may be one file, renamed in letter case only: it is there under either name, and the new one has the last word.
+  whenFound(n('/w/web/a.test.js'), () => {
+    files.delete(n('/w/web/a.test.js'));
+    fire('delete', n('/w/web/a.test.js'));
+    files.set(n('/w/web/b.test.js'), '');
+    fire('create', n('/w/web/b.test.js'));
+    h.io.length = 0;
+  });
+  fire('change', n('/w/web/package.json'));
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(onFound).toBeUndefined();
+  expect(h.io.filter(l => l.startsWith('stat '))).toEqual([`stat ${n('/w/web/a.test.js')}`, `stat ${n('/w/web/b.test.js')}`]);
+  expect(webTests()).toEqual(['b.test.js']);
+});
+
+test('a test that is created while a discovery finds its project for the first time is known', async () => {
+  files.set(n('/w/api/package.json'), JSON.stringify({ name: 'api', scripts: { test: 'jest' } }));
+  files.set(n('/w/api/a.test.js'), '');
+  whenFound(n('/w/api/a.test.js'), () => {
+    files.set(n('/w/api/b.test.js'), '');
+    fire('create', n('/w/api/b.test.js'));
+  });
+  fire('create', n('/w/api/package.json'));
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(onFound).toBeUndefined();
+  expect(names()).toEqual(['T', 'api', 'web']);
+  expect(discovery.current!.testFiles.get(`project:${n('/w/api/package.json')}`)).toEqual([n('/w/api/a.test.js'), n('/w/api/b.test.js')]);
+  expect(discoveries()).toBe(2);
+});
+
 test('a folder that is moved in while a discovery runs is found', async () => {
   discovery.dispose();
   const fresh = another();
