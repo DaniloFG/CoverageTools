@@ -29,7 +29,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - Nothing yet.
 
-## [0.1.3] - 2026-12-25
+## [0.1.3] - 2026-12-26
 
 ### Fixed
 
