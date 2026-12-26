@@ -12,7 +12,7 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
     {
         EnsureCoverage();
 
-        var output = Runs.Run(() => ChooseOn("Run Coverage", $"tests/{Shop.Shipping}"), Shop.Shipping);
+        var output = Runs.Run(() => ChooseOn("Run Coverage", $"tests/Shipping/{Shop.Shipping}"), Shop.Shipping);
 
         Assert.Contains($"Running coverage for {Shop.Shipping} (all tests).", output);
         Assert.Matches(@"(?m)^ +total: 3\r?$", output);
@@ -34,12 +34,27 @@ public sealed class SolutionExplorerTests(ExtensionFixture fixture) : ExtensionT
         Window.Clear();
     });
 
+    /// <summary>
+    /// The folder "tests" is on the disk too, with the same projects: to run that one instead would look the same. This one, inside it, is only in
+    /// the solution.
+    /// </summary>
+    [Fact]
+    public void The_right_button_on_a_folder_that_only_the_solution_has_runs_the_project_in_it() => App.Check(() =>
+    {
+        const string Folder = "tests/Shipping";
+        Assert.False(Directory.Exists(Shop.PathOf(Folder)));
+
+        var output = Runs.Run(() => ChooseOn("Run Coverage", Folder), Shop.Shipping);
+
+        Assert.Contains($"Running coverage for {Shop.Shipping} (all tests).", output);
+    });
+
     /// <param name="file">What of the tests of the orders runs; null for all of them. Those of the shipping all do.</param>
-    /// <param name="selected">The items, selected together. A folder of the solution stands for the projects in it.</param>
+    /// <param name="selected">The items, selected together. A folder of the solution stands for the projects in it, however deep.</param>
     [Theory]
     [InlineData(null, "tests")]
     [InlineData(null, "tests", "tests/Shop.Orders.Tests")]
-    [InlineData("tests/Shop.Orders.Tests/CartTests.cs", "tests/Shop.Shipping.Tests", "tests/Shop.Orders.Tests/CartTests.cs")]
+    [InlineData("tests/Shop.Orders.Tests/CartTests.cs", "tests/Shipping/Shop.Shipping.Tests", "tests/Shop.Orders.Tests/CartTests.cs")]
     public void The_right_button_on_a_folder_of_the_solution_or_on_several_items_runs_all_that_is_in_them(string? file, params string[] selected) =>
         App.Check(() =>
         {
