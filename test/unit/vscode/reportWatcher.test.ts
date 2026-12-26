@@ -415,6 +415,22 @@ test('a report written during the first search waits for it, without a timer, an
   expect(store.keys()).toEqual([WEB.key]);
 });
 
+test('of what a project wrote during the first search, the last report counts, as if the project had been known', async () => {
+  const covering = (...hits: number[]): ParsedReport => {
+    const b = new FileBuilder(n('/w/one/web/a.js'));
+    hits.forEach((h, i) => b.addLine(i + 1, h));
+    return { files: [b.build()], signature: '', dropped: 0 };
+  };
+  parse.mockImplementation(async path => (path === WEB_LCOV ? covering(1, 0, 0, 0) : covering(1, 1, 1, 1)));
+  projects = undefined;
+  fire(n('/w/one/web/coverage/coverage-final.json'));
+  await vi.advanceTimersByTimeAsync(3_000);
+  fire(WEB_LCOV);
+  found(WEB);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(store.totalsOf(WEB.key)).toEqual({ covered: 1, total: 4 });
+});
+
 test('a report read before its project was found is that of the project from then on', async () => {
   fire(WEB_LCOV);
   await vi.advanceTimersByTimeAsync(750);

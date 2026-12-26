@@ -63,8 +63,10 @@ public sealed class ReportBatcher : IDisposable
     }
 
     /// <summary>A report was written.</summary>
-    public void Push(string reportPath)
+    /// <param name="at">When, if the event waited to be pushed: each burst takes the place of the one before it, as it would have done then.</param>
+    public void Push(string reportPath, DateTime? at = null)
     {
+        var written = at ?? _options.Clock.UtcNow;
         var key = _options.GroupOf(reportPath);
         if (_options.IsSuppressed(key)) return;
         lock (_lock)
@@ -75,7 +77,9 @@ public sealed class ReportBatcher : IDisposable
                 group = new Group(key, _options);
                 _groups.Add(key, group);
             }
-            group.Written[reportPath] = ++_pushes;
+            if (written - group.LastEvent >= _options.Debounce) group.Burst++;
+            group.LastEvent = written;
+            group.Written[reportPath] = (++_pushes, group.Burst);
             FlushAfter(_options.Debounce, group);
         }
     }
@@ -94,12 +98,15 @@ public sealed class ReportBatcher : IDisposable
         _end.Cancel();
     }
 
-    /// <summary>One report for each place: the first format by priority, and the last one written among equals.</summary>
+    /// <summary>One report for each place: of its last burst, the first format by priority, and the last one written among equals.</summary>
     private static Report[] BestOf(IEnumerable<Report> written)
     {
         var best = new Dictionary<string, Report>(StringComparer.Ordinal);
         foreach (var report in written.OrderBy(report => report.Push))
-            if (!best.TryGetValue(report.Place, out var other) || Rank(report.Path) <= Rank(other.Path)) best[report.Place] = report;
+        {
+            if (!best.TryGetValue(report.Place, out var other) || report.Burst != other.Burst || Rank(report.Path) <= Rank(other.Path))
+                best[report.Place] = report;
+        }
         return best.Values.OrderBy(report => report.Push).ToArray();
     }
 
@@ -132,7 +139,8 @@ public sealed class ReportBatcher : IDisposable
             if (!group.Wait.IsOver(run)) return;
             if (!suppressed)
             {
-                var written = BestOf(group.Written.Select(entry => new Report(many ? DirectoryOf(entry.Key) : "", entry.Key, entry.Value)));
+                var written = BestOf(group.Written.Select(
+                    entry => new Report(many ? DirectoryOf(entry.Key) : "", entry.Key, entry.Value.Push, entry.Value.Burst)));
                 group.Ready = Join(group.Ready, Join(group.Failed, written));
             }
             group.Written.Clear();
@@ -191,7 +199,8 @@ public sealed class ReportBatcher : IDisposable
 
     /// <param name="Place">Of the reports with the same one, only one is taken in: the directory where every directory gives one, "" otherwise.</param>
     /// <param name="Push">The number of its last event.</param>
-    private sealed record Report(string Place, string Path, long Push)
+    /// <param name="Burst">That of the burst of its last event.</param>
+    private sealed record Report(string Place, string Path, long Push, int Burst)
     {
         /// <summary>Whether it could not be read once.</summary>
         public bool IsSecond { get; init; }
@@ -204,8 +213,14 @@ public sealed class ReportBatcher : IDisposable
         /// <summary>For the group to be quiet, or for the time of another attempt.</summary>
         public Countdown Wait { get; } = new(options.Clock, options.Log);
 
-        /// <summary>The reports written since the group was last quiet, with the number of the last event of each.</summary>
-        public Dictionary<string, long> Written { get; } = new(StringComparer.Ordinal);
+        /// <summary>The reports written since the group was last quiet, with the numbers of the last event of each and of its burst.</summary>
+        public Dictionary<string, (long Push, int Burst)> Written { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The number of the last burst: events with less than the quiet time from each to the next.</summary>
+        public int Burst { get; set; }
+
+        /// <summary>When the last event came.</summary>
+        public DateTime LastEvent { get; set; }
 
         /// <summary>Those that could not be read and are worth another attempt.</summary>
         public Report[] Failed { get; set; } = [];

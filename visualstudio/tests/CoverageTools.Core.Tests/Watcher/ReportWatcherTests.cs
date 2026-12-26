@@ -736,6 +736,65 @@ public sealed class ReportWatcherTests : IDisposable
     }
 
     [Fact]
+    public void Of_what_a_project_wrote_during_the_first_search_the_last_report_counts_as_if_the_project_had_been_known()
+    {
+        static ParsedReport Covering(params int[] hits)
+        {
+            var file = new FileBuilder("/w/one/web/a.js");
+            for (var i = 0; i < hits.Length; i++) file.AddLine(i + 1, hits[i]);
+            return new ParsedReport([file.Build()], "", 0);
+        }
+
+        _load = path => path.Contains("lcov") ? Covering(1, 0, 0, 0) : Covering(1, 1, 1, 1);
+        _projects = null;
+        Written("one/web/coverage/coverage-final.json");
+        Advance(3000);
+        Written("one/web/coverage/lcov.info");
+        Found(Web);
+        Advance(5000);
+
+        Assert.Equal(["web"], Keys);
+        Assert.Equal(new CoverageCount(1, 4), _coverage.Snapshot().Projects[0].Summary.Statements);
+    }
+
+    [Fact]
+    public void What_waited_is_handed_over_in_the_order_it_came_also_when_another_thread_brings_a_newer_report_meanwhile()
+    {
+        _projects = null;
+        Written("one/web/b/coverage/lcov.info");
+        Written("one/web/a/coverage/lcov.info");
+        // Asked for the first of them. The other thread would wait forever for a lock that is held meanwhile.
+        _onAsked = () =>
+        {
+            _onAsked = () => { };
+            Elsewhere.Run(() => Written("one/web/c/coverage/lcov.info"));
+        };
+
+        Found(Web);
+        Advance(750);
+
+        Assert.Equal(["/w/one/web/c/coverage/lcov.info"], Loaded);
+    }
+
+    [Fact]
+    public void A_failure_while_reports_are_handed_over_does_not_keep_the_next_ones_from_being_read()
+    {
+        _projects = null;
+        Written("one/web/coverage/lcov.info");
+        _onAsked = () =>
+        {
+            _onAsked = () => { };
+            throw new InvalidOperationException("broken");
+        };
+        Assert.Throws<InvalidOperationException>(() => Found(Web));
+
+        Written("one/web/coverage/lcov.info");
+        Advance(750);
+
+        Assert.Equal(["web"], Keys);
+    }
+
+    [Fact]
     public void A_project_that_is_found_while_the_coverage_of_its_report_is_stored_gets_it()
     {
         _coverage.Changed += (_, _) =>

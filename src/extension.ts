@@ -12,7 +12,7 @@ import { runProject, type RunOutcome } from './runner/runProject';
 import { RunSuppressions } from './runner/suppression';
 import { CoverageStore } from './store';
 import { registerCommands } from './vscode/commands';
-import { readRunSettings, readSettings, writeRunMode } from './vscode/config';
+import { readRunSettings, settingsReader, writeRunMode } from './vscode/config';
 import { WorkspaceFileEvents } from './vscode/fileEvents';
 import { vscodeFsReader } from './vscode/fsReader';
 import { ProjectDiscovery } from './vscode/projects';
@@ -50,6 +50,8 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   let channel: vscode.LogOutputChannel | undefined;
   const output = (): vscode.LogOutputChannel => (channel ??= vscode.window.createOutputChannel('Coverage Tools', { log: true }));
   const log = (msg: string): void => output().info(msg);
+  // One for all who read the settings, so that the globs they do without are told once.
+  const settingsOf = settingsReader(log);
   const isTrusted = (): boolean => vscode.workspace.isTrusted;
 
   // The Python extension's selection is read when a run is planned, never at activation.
@@ -63,11 +65,11 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     value => void vscode.commands.executeCommand('setContext', 'coverageTools.runnablePaths', value),
   );
   // One watcher per workspace folder, shared by discovery and the report watcher; created after activation.
-  const fileEvents = new WorkspaceFileEvents({ settingsOf: readSettings });
+  const fileEvents = new WorkspaceFileEvents({ settingsOf });
   const discovery = new ProjectDiscovery({
     makeFs: vscodeFsReader,
     adapters,
-    settingsOf: readSettings,
+    settingsOf,
     log,
     // The message is only built at the Trace log level (`--log DaniloFG.coverage-tools:trace`).
     trace: msg => {
@@ -82,7 +84,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   const watcher = new ReportWatcher({
     store,
     parser,
-    settingsOf: readSettings,
+    settingsOf,
     projects: () => discovery.projects(),
     isSuppressed: key => suppressions.isSuppressed(key),
     isTrusted,
@@ -101,7 +103,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
       parser,
       // A fresh reader per run: adapters cache imported files per reader object.
       fs: vscodeFsReader(),
-      settings: readSettings(vscode.Uri.file(project.dir)),
+      settings: settingsOf(vscode.Uri.file(project.dir)),
       roots: (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath),
       c8Bin,
       output,
