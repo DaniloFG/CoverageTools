@@ -184,6 +184,32 @@ test('the release step runs on a tag push, after a Marketplace publish, or when 
   });
 });
 
+// The publish job runs on ubuntu-latest, so its bash scripts are only run where a POSIX shell and tools are.
+test.skipIf(process.platform === 'win32')('a release that is missing: only the push of its tag makes it, as CONTRIBUTING.md says', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'publish-marketplace-'));
+  try {
+    const npx = '#!/bin/sh\necho "ERROR  DaniloFG.coverage-tools v0.1.1 already exists."\nexit 1\n';
+    writeFileSync(path.join(folder, 'npx'), npx, { mode: 0o755 });
+    const output = path.join(folder, 'github-output');
+    const env = { PATH: `${folder}:${process.env.PATH}`, GITHUB_OUTPUT: output, VSCE_PAT: 'x', VERSION: '0.1.1' };
+    const args = ['--noprofile', '--norc', '-eo', 'pipefail', '-c', stepNamed('Marketplace').run ?? ''];
+    const { status, stdout } = spawnSync('bash', args, { env, encoding: 'utf8' });
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/^::notice::.*push the tag v0\.1\.1/m);
+    const outputs = Object.fromEntries([...readFileSync(output, 'utf8').matchAll(/^(\w+)=(.*)$/gm)].map(([, key, value]) => [key, value]));
+
+    // The operators of the condition are those of JavaScript.
+    const condition = steps.find((s) => s.uses === 'softprops/action-gh-release@v2')?.if;
+    const made = new Function('github', 'steps', `return ${condition}`) as (github: object, steps: object) => boolean;
+    const makes = (event_name: string, ref_type: string) => made({ event_name, ref_type }, { marketplace: { outputs } });
+    expect(makes('push', 'tag')).toBe(true);
+    expect(makes('push', 'branch')).toBe(false); // the merge run again, or a later one
+    expect(makes('workflow_dispatch', 'branch')).toBe(false);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('with nothing to publish, only the version is chosen', () => {
   const release = steps.find((s) => s.uses === 'softprops/action-gh-release@v2');
   // The release has a condition of its own (above): a tag push, which always publishes, or what the Marketplace step says.
@@ -197,7 +223,6 @@ test('the .vsix is kept as the coverage-tools-vsix artifact', () => {
   expect(upload?.with).toEqual({ name: 'coverage-tools-vsix', path: 'release/*.vsix' });
 });
 
-// The publish job runs on ubuntu-latest, so its bash script is only run where a POSIX shell and tools are.
 describe.skipIf(process.platform === 'win32')('the version step, run in a scratch git repository', () => {
   let repo: string;
 

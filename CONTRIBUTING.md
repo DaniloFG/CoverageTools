@@ -78,10 +78,12 @@ manual run), while a minor or major version (last number 0) fails until the chan
 
 Every new publication creates the GitHub release `v<version>` with the `.vsix` attached, and
 the `.vsix` is also kept as the `coverage-tools-vsix` artifact of the run. If a release is
-missing after a successful Marketplace publish, push the tag `v<version>` by hand (or run the
-workflow manually with that version); this works for an automatic patch even without a
-changelog section. A failed Open VSX publication only shows a warning: it never blocks the
-release.
+missing after a successful Marketplace publish, push the tag `v<version>` by hand, on the commit
+that was published; this works for an automatic patch even without a changelog section. Running
+the workflow again, or manually with that version, does not create it. Do it **before the next
+merge**: the next version comes from the tags, and without this one a merge gets the same number
+again and publishes nothing. A failed Open VSX publication only shows a warning: it never blocks
+the release.
 
 `vsce` and `ovsx` are pinned in `devDependencies` and run with `npx --no-install`, so a
 publication never downloads a different version of either tool.
