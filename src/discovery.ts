@@ -130,6 +130,26 @@ interface Internals {
 /** What `refreshFile` needs and the public state does not carry. */
 const internals = new WeakMap<DiscoveryState, Internals>();
 
+/** What `isKnown` looks a path up in (as `cmp` gives it), made when it is first asked about a state. */
+const knownPaths = new WeakMap<DiscoveryState, Set<string>>();
+
+/**
+ * Whether a project, a solution or a test file of `state` is at a path or below it. When it is deleted,
+ * nothing changes otherwise: one look-up tells, however many tests there are.
+ */
+export function isKnown(state: DiscoveryState, p: string): boolean {
+  let paths = knownPaths.get(state);
+  if (paths === undefined) {
+    paths = new Set([...state.runnablePaths].map(cmp));
+    // The runnable ones end at the workspace folder of a project, which may be in another one, and have no directory of a solution.
+    for (const inside of [...state.projects.map(x => x.dir), ...state.solutions.keys()]) {
+      for (const dir of directoriesAbove(inside)) paths.add(dir);
+    }
+    knownPaths.set(state, paths);
+  }
+  return paths.has(cmp(p));
+}
+
 const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 
 /**
