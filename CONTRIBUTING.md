@@ -124,7 +124,8 @@ takes nothing from that folder.
 
 ### Build and test it
 
-With the .NET 10 SDK (with the .NET 8 one, the tests of the engine run on .NET 8 only):
+With the .NET 10 SDK, or the .NET 8 one from 8.0.300 on (the tests of the engine then run on .NET 8
+only):
 
 ```sh
 npm ci                                                           # c8, which the .vsix has inside
