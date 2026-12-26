@@ -6,6 +6,7 @@ import {
 import { ParallelGovernor, type Machine } from '../../../src/runner/capacity';
 import { RunQueue } from '../../../src/runner/queue';
 import type { RunOutcome } from '../../../src/runner/runProject';
+import { processorSeconds } from '../adapters/processorTime';
 
 function project(name: string): Project {
   return {
@@ -228,6 +229,58 @@ test('lineLogger keeps an unfinished line until flush', () => {
   expect(logs).toEqual(['a', 'b']);
 });
 
+test('lineLogger takes lines that end in CR LF, wherever the text is cut', () => {
+  const logs: string[] = [];
+  const l = lineLogger(m => logs.push(m));
+  for (const chunk of ['a\r', '\nb\r\n\r\nc\rd', '\r', '\r\n', 'e\r']) l.write(chunk);
+  expect(logs).toEqual(['a', 'b', '', 'c\rd\r']);
+  l.flush();
+  expect(logs.slice(4)).toEqual(['e\r']);
+});
+
+test('lineLogger: a line that comes in many pieces is not searched again for each of them', async () => {
+  const logs: string[] = [];
+  const l = lineLogger(m => logs.push(m));
+  const piece = 'x'.repeat(8_192);
+  expect(await processorSeconds(() => {
+    for (let i = 0; i < 4_000; i++) l.write(piece);
+    l.write('\n');
+  })).toBeLessThan(2);
+  expect(logs.map(m => m.length)).toEqual(Array<number>(500).fill(65_536));
+}, 120_000);
+
+test.each([
+  ['x'.repeat(65_536) + '\n', [65_536]],
+  ['x'.repeat(65_537) + '\nend\n', [65_536, 1, 3]],
+  ['x'.repeat(65_536) + '\r\n', [65_536]],
+  ['x'.repeat(65_536) + '\r\r\n', [65_536, 1]],
+  ['x'.repeat(131_072) + '\n\nend', [65_536, 65_536, 0, 3]],
+  ['x'.repeat(200_000), [65_536, 65_536, 65_536, 3_392]],
+  ['x'.repeat(70_000) + '\n' + 'x'.repeat(65_536) + '\n', [65_536, 4_464, 65_536]],
+])('lineLogger logs a line of more than 65,536 characters in pieces, which are the same however it comes (%#)', (text, expected) => {
+  for (const size of [text.length, 65_536, 1_000, 7]) {
+    const logs: string[] = [];
+    const l = lineLogger(m => logs.push(m));
+    for (let i = 0; i < text.length; i += size) l.write(text.slice(i, i + size));
+    l.flush();
+    expect(logs.map(m => m.length)).toEqual(expected);
+    expect(logs.join('')).toBe(text.replace(/\r?\n/g, ''));
+  }
+});
+
+test('lineLogger does not wait for the end of a line that may never end', () => {
+  const logs: string[] = [];
+  const l = lineLogger(m => logs.push(m));
+  for (let i = 0; i < 10; i++) {
+    l.write('x'.repeat(65_536));
+    expect(logs).toHaveLength(i);
+  }
+  l.flush();
+  expect(logs).toHaveLength(10);
+  l.write('\n');
+  expect(logs.slice(10)).toEqual(['']);
+});
+
 test('an onStart that throws still releases the claim and settles the item as a spawn error', async () => {
   const inFlight = new InFlight();
   const items = inFlight.claim([item('a')]);
@@ -248,11 +301,27 @@ test('mergeRunItems: one run per project with the union of its paths, none conta
   ]);
   expect(mergeRunItems([p(a, '/w/a/t/x.test.js'), p(a, '/w/a/t'), p(a, '/w/a/t')])).toEqual([p(a, '/w/a/t')]);
   expect(mergeRunItems([p(a, '/w/a/t'), p(a, '/w/a/tt/x.test.js')])).toEqual([p(a, '/w/a/t', '/w/a/tt/x.test.js')]);
+  expect(mergeRunItems([p(a, '/w/a'), p(a, '/w/a/..t/x.test.js')])).toEqual([p(a, '/w/a')]);
   // A full run of a project covers any partial run of it.
   expect(mergeRunItems([p(a, '/w/a/t/x.test.js'), { project: a, target: full }, p(b, '/w/b/y.test.js')])).toEqual([
     { project: a, target: full }, p(b, '/w/b/y.test.js'),
   ]);
 });
+
+test('mergeRunItems: a folder with a separator at its end is the same folder', () => {
+  const p = (...paths: string[]): RunItem => ({ project: project('a'), target: { kind: 'partial', paths } });
+  expect(mergeRunItems([p('/w/a/t', '/w/a/t/')])).toEqual([p('/w/a/t')]);
+  expect(mergeRunItems([p('/w/a/t/'), p('/w/a/t', '/w/a/t/x.test.js')])).toEqual([p('/w/a/t/')]);
+  expect(mergeRunItems([p('/w/a/x.test.js', '/')])).toEqual([p('/')]);
+});
+
+test('mergeRunItems: thousands of selected files cost next to nothing', async () => {
+  const one = (path: string): RunItem => ({ project: project('a'), target: { kind: 'partial', paths: [path] } });
+  const items = [...Array.from({ length: 20_000 }, (_, i) => one(`/w/a/dir${i % 100}/sub/t${i}.test.js`)), one('/w/a/dir7')];
+  let merged: RunItem[] = [];
+  expect(await processorSeconds(() => { merged = mergeRunItems(items); })).toBeLessThan(3);
+  expect(merged.map(i => (i.target.kind === 'partial' ? i.target.paths.length : 0))).toEqual([20_000 - 200 + 1]);
+}, 120_000);
 
 test('a run that only missed its coverage threshold says so, not "Tests failed"', () => {
   expect(outcomeNotice('web', { status: 'threshold-not-met' })).toEqual({
@@ -293,6 +362,19 @@ test('on a queue that admits it, runBatch runs items at once, but never two .NET
   for (const call of runner.calls) call.settle({ status: 'ok' });
   // Results keep the order of the request, whatever order the runs ended in.
   expect((await done).map(r => r.item.project.name)).toEqual(['Api.Tests', 'Core.Tests', 'web', 'web', 'jobs']);
+});
+
+test('an onEnd that throws is reported, and costs no item its result', async () => {
+  const warnings: string[] = [];
+  const inFlight = new InFlight();
+  const results = await runBatch(inFlight.claim([item('a'), item('b')]), {
+    queue: new RunQueue(), inFlight, run: async it => ({ status: it.project.name === 'a' ? 'tests-failed' : 'ok' }),
+    onEnd: () => { throw new Error('progress is gone'); },
+    warn: message => warnings.push(message),
+  });
+  expect(results.map(r => r.outcome.status)).toEqual(['tests-failed', 'ok']);
+  expect(warnings).toEqual(Array(2).fill('The progress of the runs could not be shown: progress is gone'));
+  expect(inFlight.claim([item('a'), item('b')])).toHaveLength(2);
 });
 
 test('onEnd is told as each started item settles, and not for items cancelled before they started', async () => {

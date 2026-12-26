@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { localBin, NODE_TEST_FILE, packageManagerOf, scriptCommand, scriptCommandWords, scriptInvokes, scriptTailCalls, selectedTestFiles, workspaceFolderOf } from '../../../src/adapters/nodeShared';
+import { localBin, NODE_TEST_FILE, nodeTestLine, packageManagerOf, scriptCommand, scriptCommandWords, scriptInvokes, scriptTailCalls, selectedTestFiles, workspaceFolderOf } from '../../../src/adapters/nodeShared';
 import type { Project } from '../../../src/adapters/types';
 import { DEFAULT_SETTINGS } from '../../../src/settings';
 import { memoryFs } from './memoryFs';
+import { processorSeconds } from './processorTime';
 
 const JEST = /^(?:jest|react-scripts test)(?:\s|$)/;
 const JEST_WATCH = /\s--watch(?:All)?(?:=true)?(?:\s|$)/;
@@ -90,6 +91,27 @@ describe('scriptTailCalls', () => {
   ])('scriptTailCalls(%j) carries env %j', (scripts, env) => {
     expect(scriptTailCalls({ scripts }, JEST, JEST_WATCH)?.env).toEqual(env);
   });
+});
+
+test.each([
+  ['node --test', 'node --test --NEW'],
+  ['tsc && FOO=1 node -r x --test "a b" ; echo', 'tsc && FOO=1 node -r x --test --NEW "a b" ; echo'],
+  // `--test` in quotes, in the value of a variable or as the value of an option is not Node's own
+  ['node --import "./a --test b.mjs" --test c', 'node --import "./a --test b.mjs" --test --NEW c'],
+  ['A="x --test y" node --test', 'A="x --test y" node --test --NEW'],
+  ["env A='--test' node --test", "env A='--test' node --test --NEW"],
+  ['node -r --test --test c', 'node -r --test --test --NEW c'],
+  ['node --conditions --test --test', 'node --conditions --test --test --NEW'],
+  ['echo " --test " && node --test', 'echo " --test " && node --test --NEW'],
+  // in quotes itself: it is not known where the option ends in the line
+  ['node "--test" c', undefined],
+  ["node --te'st' c", undefined],
+  ['node "--test" --test', undefined],
+  ['node -r --test c', undefined],
+  ['node --test && node --test', undefined],
+  ['tsx --test', undefined],
+])('nodeTestLine puts the options after the --test of node in %s', (test, expected) => {
+  expect(nodeTestLine({ scripts: { test } }, () => '--NEW', [])?.line).toBe(expected);
 });
 
 test('package manager comes from the nearest lockfile at or above the project, default npm', async () => {
@@ -199,4 +221,21 @@ test.each([
   [{}, []],
 ])('scriptCommandWords(%j) is %j', (scripts, expected) => {
   expect(scriptCommandWords({ scripts })).toEqual(expected);
+});
+
+test('a script that leads to another one many times over is read in one pass', async () => {
+  const scripts = { test: 'yarn x;'.repeat(6000), x: 'a;'.repeat(6000) };
+  // Minutes when the other script is read each time.
+  expect(await processorSeconds(() => expect(scriptInvokes({ scripts }, ['nyc', 'c8'])).toBe(false))).toBeLessThan(5);
+  expect(await processorSeconds(() => scriptCommandWords({ scripts }))).toBeLessThan(5);
+}, 300_000);
+
+test('scriptCommandWords reads all the commands of the longest script there can be, and stops far beyond', () => {
+  // One argument may be as long as 131,072 characters on Linux, and a shell gets the whole line in one.
+  const longest = `${'a'.repeat(131_000)};mocha --watch`;
+  expect(scriptCommandWords({ scripts: { test: 'yarn x', x: longest } }).at(-1)).toEqual(['mocha', '--watch']);
+  const words = scriptCommandWords({ scripts: { test: `${'yarn x;'.repeat(3)}mocha`, x: `${'a'.repeat(90_000)};b` } });
+  expect(words.map(w => w[0].length)).toEqual([4, 90_000, 1, 4, 90_000, 1, 4]);
+  // Each command gets the arguments that are given to the script.
+  expect(scriptCommandWords({ scripts: { test: `yarn x ${'b'.repeat(70_000)}`, x: 'a;a;a;a' } })).toHaveLength(3);
 });

@@ -1,0 +1,138 @@
+name: Visual Studio
+
+# A branch is tested through its pull request: with both events, each push to it would run everything twice.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'visualstudio/**'
+      - '.github/workflows/visualstudio.yml'
+      - 'scripts/visualstudio-c8.mjs'
+      - 'package-lock.json'
+  pull_request:
+    paths:
+      - 'visualstudio/**'
+      - '.github/workflows/visualstudio.yml'
+      - 'scripts/visualstudio-c8.mjs'
+      - 'package-lock.json'
+  # publish-visualstudio.yml publishes the .vsix that its call makes and tests here (the artifact "vsix").
+  workflow_call:
+    inputs:
+      version:
+        description: The version to give the .vsix. When it is empty, the one in the manifest.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  EXTENSION: visualstudio/src/CoverageTools.VisualStudio
+  TESTS: visualstudio/tests/CoverageTools.VisualStudio.IntegrationTests
+  VSIX: CoverageTools.VisualStudio.vsix
+
+jobs:
+  # One .vsix, built once, is what every version of Visual Studio installs.
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+      - uses: actions/setup-node@v4
+        timeout-minutes: 3
+        with:
+          node-version: 22
+          cache: npm
+      # c8 and what it needs, which go into the .vsix.
+      - run: npm ci --omit=dev
+        timeout-minutes: 3
+      - name: Write the version
+        if: inputs.version != ''
+        timeout-minutes: 1
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/visualstudio-version.mjs set $env:VERSION
+      - name: Build the .vsix
+        timeout-minutes: 8
+        run: dotnet build ${{ env.EXTENSION }} -c Release
+      - uses: actions/upload-artifact@v4
+        timeout-minutes: 3
+        with:
+          name: vsix
+          path: ${{ env.EXTENSION }}/bin/Release/net472/${{ env.VSIX }}
+          if-no-files-found: error
+
+  integration:
+    name: Visual Studio ${{ matrix.version }}
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        # The image brings the Visual Studio: one version each.
+        include:
+          - { version: 2022, major: 17, os: windows-2022 }
+          - { version: 2026, major: 18, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 3
+      # One of the projects of the shop that the tests open runs with it.
+      - uses: actions/setup-node@v4
+        timeout-minutes: 3
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        timeout-minutes: 3
+        with:
+          name: vsix
+          path: vsix
+      - name: Build the tests
+        timeout-minutes: 8
+        run: dotnet build ${{ env.TESTS }} -c Release
+      # For the artifact: what Windows writes about a crash, which goes to the log, does not have the stack.
+      - name: Keep a dump of a Visual Studio that crashes
+        timeout-minutes: 1
+        run: |
+          $dumps = New-Item 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\devenv.exe' -Force
+          $dumps | New-ItemProperty -Name DumpFolder -PropertyType ExpandString -Value '${{ github.workspace }}\results'
+          $dumps | New-ItemProperty -Name DumpType -PropertyType DWord -Value 1
+      - name: Run the tests
+        timeout-minutes: 30
+        env:
+          COVERAGE_TOOLS_VSIX: ${{ github.workspace }}\vsix\${{ env.VSIX }}
+          COVERAGE_TOOLS_VS_MAJOR: ${{ matrix.major }}
+          COVERAGE_TOOLS_TEST_RESULTS: ${{ github.workspace }}\results
+          COVERAGE_TOOLS_SCREEN: 1920x1080
+          COVERAGE_TOOLS_SOLUTIONS: C:\src
+        run: dotnet test ${{ env.TESTS }} -c Release --no-build --logger "console;verbosity=normal"
+      # On the page of the run: nobody reads the log of a job that passed.
+      - name: Warn of what fails no test
+        if: always()
+        timeout-minutes: 1
+        run: |
+          if (Test-Path results\harness.log) {
+            Select-String -Path results\harness.log -Pattern 'IS OPENED AGAIN', 'IS OVER ITS BUDGET' -SimpleMatch |
+              ForEach-Object { "::warning title=Visual Studio ${{ matrix.version }}::$($_.Line)" }
+          }
+      # In the log as well as in the artifact, because it can be read where artifacts cannot be downloaded: each one is
+      # base64 between two lines with its name.
+      - name: Photographs
+        if: always()
+        timeout-minutes: 3
+        run: |
+          foreach ($file in Get-ChildItem results -Filter *.png | Sort-Object LastWriteTime) {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName))
+            [Console]::Out.WriteLine("-----BEGIN IMAGE $($file.Name) $($text.Length)-----")
+            for ($at = 0; $at -lt $text.Length; $at += 4000) {
+              [Console]::Out.WriteLine($text.Substring($at, [Math]::Min(4000, $text.Length - $at)))
+            }
+            [Console]::Out.WriteLine("-----END IMAGE $($file.Name)-----")
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 3
+        with:
+          name: results-${{ matrix.version }}
+          path: results

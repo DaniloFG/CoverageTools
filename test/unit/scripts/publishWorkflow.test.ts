@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -53,6 +53,8 @@ test('triggers on push to main, on v* tags and manually with a version input', (
   expect(workflow.on.push.paths).toEqual([
     'src/**',
     'scripts/**',
+    '!scripts/check-vsix.*',
+    '!scripts/visualstudio-*',
     'package.json',
     'package-lock.json',
     'esbuild.mjs',
@@ -66,6 +68,12 @@ test('triggers on push to main, on v* tags and manually with a version input', (
   expect(Object.keys(workflow.on.workflow_dispatch.inputs)).toEqual(['version']);
   expect(workflow.on.workflow_dispatch.inputs.version.required).toBe(false);
   expect(Object.keys(workflow.on).sort()).toEqual(['push', 'workflow_dispatch']);
+});
+
+test('CONTRIBUTING.md names every path that publishes, and what of scripts/ does not', () => {
+  const contributing = readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
+  const section = /^### When the workflow runs$([\s\S]*?)^### /m.exec(contributing)?.[1];
+  for (const pattern of workflow.on.push.paths) expect(section).toContain(`\`${pattern.replace(/^!|\*\*$/g, '')}\``);
 });
 
 test('top-level permissions are read-only and only the publish job can write contents', () => {
@@ -122,6 +130,7 @@ test('event inputs and secrets reach the shell only through env:', () => {
   }
   expect(stepNamed('version').env).toMatchObject({
     INPUT_VERSION: '${{ github.event.inputs.version }}',
+    EVENT_NAME: '${{ github.event_name }}',
     REF_TYPE: '${{ github.ref_type }}',
     REF_NAME: '${{ github.ref_name }}',
   });
@@ -181,31 +190,72 @@ test('the release step runs on a tag push, after a Marketplace publish, or when 
   });
 });
 
+// The publish job runs on ubuntu-latest, so its bash scripts are only run where a POSIX shell and tools are.
+test.skipIf(process.platform === 'win32')('a release that is missing: only the push of its tag makes it, as CONTRIBUTING.md says', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'publish-marketplace-'));
+  try {
+    const npx = '#!/bin/sh\necho "ERROR  DaniloFG.coverage-tools v0.1.1 already exists."\nexit 1\n';
+    writeFileSync(path.join(folder, 'npx'), npx, { mode: 0o755 });
+    const output = path.join(folder, 'github-output');
+    const env = { PATH: `${folder}:${process.env.PATH}`, GITHUB_OUTPUT: output, VSCE_PAT: 'x', VERSION: '0.1.1' };
+    const args = ['--noprofile', '--norc', '-eo', 'pipefail', '-c', stepNamed('Marketplace').run ?? ''];
+    const { status, stdout } = spawnSync('bash', args, { env, encoding: 'utf8' });
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/^::notice::.*push the tag v0\.1\.1/m);
+    const outputs = Object.fromEntries([...readFileSync(output, 'utf8').matchAll(/^(\w+)=(.*)$/gm)].map(([, key, value]) => [key, value]));
+
+    // The operators of the condition are those of JavaScript.
+    const condition = steps.find((s) => s.uses === 'softprops/action-gh-release@v2')?.if;
+    const made = new Function('github', 'steps', `return ${condition}`) as (github: object, steps: object) => boolean;
+    const makes = (event_name: string, ref_type: string) => made({ event_name, ref_type }, { marketplace: { outputs } });
+    expect(makes('push', 'tag')).toBe(true);
+    expect(makes('push', 'branch')).toBe(false); // the merge run again, or a later one
+    expect(makes('workflow_dispatch', 'branch')).toBe(false);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('with nothing to publish, only the version is chosen', () => {
+  const release = steps.find((s) => s.uses === 'softprops/action-gh-release@v2');
+  // The release has a condition of its own (above): a tag push, which always publishes, or what the Marketplace step says.
+  const after = steps.slice(steps.indexOf(stepNamed('version')) + 1).filter((step) => step !== release);
+  expect(after).toHaveLength(5);
+  for (const step of after) expect([step, step.if]).toEqual([step, "steps.version.outputs.publish == 'true'"]);
+});
+
 test('the .vsix is kept as the coverage-tools-vsix artifact', () => {
   const upload = steps.find((s) => s.uses === 'actions/upload-artifact@v4');
   expect(upload?.with).toEqual({ name: 'coverage-tools-vsix', path: 'release/*.vsix' });
 });
 
-// The publish job runs on ubuntu-latest, so its bash script is only run where a POSIX shell and tools are.
 describe.skipIf(process.platform === 'win32')('the version step, run in a scratch git repository', () => {
   let repo: string;
 
-  beforeAll(() => {
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo });
+  const commit = (message: string) => git('commit', '-q', '--allow-empty', '-m', message);
+
+  const push = { EVENT_NAME: 'push', REF_TYPE: 'branch', REF_NAME: 'main', INPUT_VERSION: '' };
+  const manual = (version: string) => ({ ...push, EVENT_NAME: 'workflow_dispatch', INPUT_VERSION: version });
+  const tag = (name: string) => ({ ...push, REF_TYPE: 'tag', REF_NAME: name });
+
+  // 0.1.0 is out, and a merge came after it.
+  beforeEach(() => {
     repo = mkdtempSync(path.join(tmpdir(), 'publish-version-'));
     mkdirSync(path.join(repo, 'scripts'));
     copyFileSync(path.join(ROOT, 'scripts/extension-version.mjs'), path.join(repo, 'scripts/extension-version.mjs'));
-    const git = (...args: string[]) =>
-      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo });
     git('init', '-q');
     writeFileSync(path.join(repo, 'package.json'), '{ "name": "x", "version": "0.1.0" }\n');
     git('add', '.');
     git('commit', '-q', '-m', 'init');
     git('tag', 'v0.1.0');
+    commit('a merge');
   });
 
-  afterAll(() => rmSync(repo, { recursive: true, force: true }));
+  afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
-  function runVersionStep(env: { INPUT_VERSION: string; REF_TYPE: string; REF_NAME: string }) {
+  function runVersionStep(env: Record<string, string>) {
     writeFileSync(path.join(repo, 'package.json'), '{ "name": "x", "version": "0.1.0" }\n');
     const output = path.join(repo, 'github-output');
     writeFileSync(output, '');
@@ -220,22 +270,62 @@ describe.skipIf(process.platform === 'win32')('the version step, run in a scratc
   }
 
   test('empty input on a branch push: the automatic version (next patch of the last tag)', () => {
-    const r = runVersionStep({ INPUT_VERSION: '', REF_TYPE: 'branch', REF_NAME: 'main' });
-    expect(r).toMatchObject({ status: 0, output: 'version=0.1.1\n', version: '0.1.1' });
+    const r = runVersionStep(push);
+    expect(r).toMatchObject({ status: 0, output: 'version=0.1.1\npublish=true\n', version: '0.1.1' });
+  });
+
+  test('before the first release: the version of package.json', () => {
+    git('tag', '-d', 'v0.1.0');
+    expect(runVersionStep(push)).toMatchObject({ status: 0, output: 'version=0.1.0\npublish=true\n' });
   });
 
   test('a manual input wins', () => {
-    const r = runVersionStep({ INPUT_VERSION: '0.3.0', REF_TYPE: 'branch', REF_NAME: 'main' });
-    expect(r).toMatchObject({ status: 0, output: 'version=0.3.0\n', version: '0.3.0' });
+    const r = runVersionStep(manual('0.3.0'));
+    expect(r).toMatchObject({ status: 0, output: 'version=0.3.0\npublish=true\n', version: '0.3.0' });
   });
 
   test('a tag push uses the tag without the v', () => {
-    const r = runVersionStep({ INPUT_VERSION: '', REF_TYPE: 'tag', REF_NAME: 'v0.5.1' });
-    expect(r).toMatchObject({ status: 0, output: 'version=0.5.1\n', version: '0.5.1' });
+    const r = runVersionStep(tag('v0.5.1'));
+    expect(r).toMatchObject({ status: 0, output: 'version=0.5.1\npublish=true\n', version: '0.5.1' });
+  });
+
+  test('the same merge run again: nothing to publish, and no new number for the same code', () => {
+    git('tag', 'v0.1.1');
+    const r = runVersionStep(push);
+    expect(r).toMatchObject({ status: 0, output: 'publish=false\n', version: '0.1.0' });
+    expect(r.stdout).toMatch(/^::notice::.*0\.1\.1/m);
+  });
+
+  test('an older merge run again after a newer release: its older code is not published over it', () => {
+    commit('the next merge');
+    git('tag', 'v0.1.1');
+    git('checkout', '-q', 'HEAD~1');
+    expect(runVersionStep(push)).toMatchObject({ status: 0, output: 'publish=false\n' });
+  });
+
+  test.each([
+    ['by hand, without a version', manual(''), '0.1.2'],
+    ['by hand, with one', manual('0.3.0'), '0.3.0'],
+    ['by hand, from its tag', { ...manual(''), REF_TYPE: 'tag', REF_NAME: 'v0.1.1' }, '0.1.1'],
+    ['by its tag', tag('v0.1.1'), '0.1.1'],
+    ['by another tag', tag('v0.5.1'), '0.5.1'],
+  ])('a commit that is released goes out again when a person asks: %s', (_how, env, version) => {
+    git('tag', 'v0.1.1');
+    expect(runVersionStep(env)).toMatchObject({ status: 0, output: `version=${version}\npublish=true\n` });
+  });
+
+  test('a merge is not held by tags that are no release of this extension, or that came from another branch', () => {
+    // The first one is what the extension for Visual Studio puts on the same merge.
+    for (const name of ['for-visual-studio-v0.1.0', 'v1', 'v9.9.9-beta']) git('tag', name);
+    git('checkout', '-q', '-b', 'hotfix', 'v0.1.0');
+    commit('a hotfix');
+    git('tag', 'v0.1.1');
+    git('checkout', '-q', '-');
+    expect(runVersionStep(push)).toMatchObject({ status: 0, output: 'version=0.1.2\npublish=true\n' });
   });
 
   test.each(['abc', '0.3.0\n0.4.0', '0.3.0; touch pwned', '1.0'])('rejects %j', (input) => {
-    const r = runVersionStep({ INPUT_VERSION: input, REF_TYPE: 'branch', REF_NAME: 'main' });
+    const r = runVersionStep(manual(input));
     expect(r.status).toBe(1);
     expect(r.stdout).toContain('::error::');
     expect(r).toMatchObject({ output: '', version: '0.1.0' });

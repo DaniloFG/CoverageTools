@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -49,6 +49,14 @@ test('loadReport reads a real file from disk and resolves against roots', () => 
   expect(report.dropped).toBe(0);
 });
 
+test('a folder that was opened through a link has the files that the report names by where they really are', () => {
+  const link = path.join(root, 'link');
+  symlinkSync(path.join(root, 'src'), link, 'junction');
+  const report = loadReport(write('coverage/lcov.info', ['a.js', 'gone.js'].map(name => `SF:${path.join(root, 'src', name)}\nDA:1,1\nend_of_record\n`).join('')), [link]);
+  expect(report.files.map(f => f.path)).toEqual([path.join(link, 'a.js'), path.join(link, 'gone.js')]);
+  expect(report.dropped).toBe(1);
+});
+
 test('loadReport strips a UTF-8 BOM', () => {
   const report = loadReport(write('coverage.xml', '\ufeff<?xml version="1.0"?>\n<coverage><sources><source>' + root +
     '</source></sources><packages><package name="p"><classes><class filename="src/a.js"><lines>' +
@@ -77,6 +85,18 @@ test('a coverage.xml whose root element is not <coverage> throws NotCoverageRepo
   expect(() => loadReport(write('coverage.xml', '<?xml version="1.0"?>\n<!-- c -->\n<project/>'), [root]))
     .toThrow(NotCoverageReportError);
   expect(() => loadReport(write('coverage.xml', 'not xml at all'), [root])).toThrow(NotCoverageReportError);
+});
+
+test.each([
+  'SYSTEM "a>b.dtd"',
+  "[ <!-- it's here --> <!ELEMENT coverage ANY> ]",
+  '[ <!-- a[1]]> --> <?tool ]>?> ]',
+])('a coverage.xml is found to be a report behind any document type: %s', type => {
+  const xml = `<?xml version="1.0"?>\n<!DOCTYPE coverage ${type}>\n<coverage><packages><package name="p"><classes><class filename="src/a.js"><lines>` +
+    '<line number="1" hits="2"/></lines></class></classes></package></packages></coverage>';
+  expect(loadReport(write('coverage.xml', xml), [root]).files.map(lines)).toEqual([[[1, 2]]]);
+  // Cut in its document type, it is still being written.
+  expect(() => loadReport(write('coverage.xml', xml.slice(0, 45)), [root])).toThrow(ReportParseError);
 });
 
 test('a .json that is not an Istanbul coverage map throws NotCoverageReportError', () => {
@@ -114,6 +134,13 @@ test('an LCOV tracefile whose last record has no end_of_record is truncated even
 
 test('a file that disappeared before it was read throws ReportParseError', () => {
   expect(() => loadReport(path.join(root, 'coverage/lcov.info'), [root])).toThrow(ReportParseError);
+});
+
+test('a file that cannot even be looked for is a missing one, not the end of the report', () => {
+  // A path in a folder of somebody else's, as `/root/app/a.py` from a container, fails the same way.
+  const report = loadReport(write('coverage/lcov.info', LCOV + 'SF:src/b\0.js\nDA:1,1\nend_of_record\n'), [root]);
+  expect(report.files.map(f => f.path)).toEqual([path.join(root, 'src/a.js'), path.join(root, 'src/b\0.js')]);
+  expect(report.dropped).toBe(1);
 });
 
 test('other read failures are plain errors', () => {

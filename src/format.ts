@@ -1,5 +1,6 @@
 import nodePath from 'node:path';
 import type { Count, FileSummary } from './model';
+import { relativeWithin } from './paths';
 
 /** The values of VS Code's `testing.displayedCoveragePercent` setting. */
 export type DisplayedPercent = 'totalCoverage' | 'statement' | 'minimum';
@@ -70,15 +71,15 @@ export interface NamedFolder { readonly name: string; readonly fsPath: string }
 /**
  * How a project location reads to the user: the name of the innermost workspace folder holding it,
  * followed by its path inside that folder (`api/Api.Tests/Api.Tests.csproj`), or the folder name
- * alone when it is the folder itself. A location outside every folder reads as itself.
+ * alone when it is the folder itself. A location outside every folder reads as itself, and so does
+ * one in the root of a disk, a folder without a name.
  */
 export function projectLabel(location: string, folders: readonly NamedFolder[], path: typeof nodePath = nodePath): string {
   let best: { name: string; rel: string } | undefined;
   for (const folder of folders) {
-    const rel = path.relative(folder.fsPath, location);
-    const inside = rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-    if (inside && (best === undefined || rel.length < best.rel.length)) best = { name: folder.name, rel };
+    const rel = relativeWithin(folder.fsPath, location, path);
+    if (rel !== undefined && (best === undefined || rel.length < best.rel.length)) best = { name: folder.name, rel };
   }
-  if (best === undefined) return location;
+  if (best === undefined || best.name === '') return location;
   return best.rel === '' ? best.name : `${best.name}/${best.rel.split(path.sep).join('/')}`;
 }

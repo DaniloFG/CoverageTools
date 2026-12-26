@@ -37,6 +37,13 @@ test('with projects in several workspace folders, each folder heads its projects
   ]);
 });
 
+test('the root of a disk, a folder without a name, heads its projects under its path', () => {
+  const cli = project('/', 'cli', 'jest', 'cli', 'package.json');
+  const headings = (open: typeof folders) => pickerRows([web, cli], open, [], P).flatMap(r => (r.kind === 'folder' ? [r.label] : []));
+  expect(headings([folders[1], { name: '', fsPath: '/' }])).toEqual(['Web (front)', '/']);
+  expect(headings([folders[1]])).toEqual(['Web (front)', '/']);
+});
+
 test('the projects run last time come picked; a remembered project that no longer exists is ignored', () => {
   const rows = pickerRows([api, core, web], folders, [core.key, 'project:/w/gone', web.key], P);
   expect(rows.flatMap(r => (r.kind === 'project' && r.picked ? [r.label] : []))).toEqual(['Core.Tests', 'web-app']);

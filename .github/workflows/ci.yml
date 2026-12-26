@@ -1,8 +1,15 @@
 name: CI
 
+# A branch is tested through its pull request: with both events, each push to it would run everything twice.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A push makes the run of the one before it useless. On main every commit keeps its own.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # Lint, build, bundle size and unit tests on every OS the extension supports: the unit tests cover the
@@ -11,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-latest is an arm64 Mac, and GitHub has had too few of them: jobs waited a quarter of an hour and were given up.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -92,6 +100,39 @@ jobs:
       - run: npm run build
       - run: node scripts/setup-samples.mjs
       - run: npm run test:e2e
+
+  # The extension for Visual Studio, in C#. visualstudio.yml tests it in Visual Studio itself.
+  visual-studio:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # The tests run on both.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: npm ci
+      - run: node scripts/setup-samples.mjs
+      - run: dotnet test visualstudio/tests/CoverageTools.Core.Tests -c Release
+      # What needs Visual Studio's assemblies only runs on Windows, where its build makes the .vsix too. A test of the
+      # engine that fails says nothing of these.
+      - if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: dotnet test visualstudio/tests/CoverageTools.VisualStudio.Tests -c Release
+      - if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: node scripts/check-vsix.mjs visualstudio/src/CoverageTools.VisualStudio/bin/Release/net472/CoverageTools.VisualStudio.vsix
 
   # The .vsix as a release builds it (release/coverage-tools-<version>.vsix), kept as an artifact.
   package:

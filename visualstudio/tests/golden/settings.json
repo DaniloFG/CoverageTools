@@ -1,0 +1,79 @@
+{
+  "about": "The defaults, and the run settings made from raw values: a member that is absent is not set, { \"number\": \"NaN\" } is a number JSON cannot hold.",
+  "defaults": {
+    "settings": {
+      "watchEnabled": true,
+      "watchGlobs": [
+        "**/TestResults/**/*.cobertura.xml",
+        "**/coverage/coverage-final.json",
+        "**/coverage/lcov.info",
+        "**/coverage/cobertura-coverage.xml",
+        "**/coverage.xml",
+        "**/coverage.lcov",
+        "**/.coverage"
+      ],
+      "exclude": [
+        "**/node_modules/**",
+        "**/bin/**",
+        "**/obj/**",
+        "**/.venv/**",
+        "**/venv/**",
+        "**/.tox/**",
+        "**/.nox/**",
+        "**/.conda/**",
+        "**/site-packages/**",
+        "**/build/lib/**",
+        "**/__pycache__/**"
+      ],
+      "nestedProjects": "inner",
+      "dotnetCollector": "",
+      "dotnetExtraArgs": [],
+      "nodeExtraArgs": [],
+      "pythonInterpreter": "",
+      "pythonExtraArgs": [],
+      "commands": {}
+    },
+    "run": { "mode": "sequential", "maxParallel": 0 }
+  },
+  "runSettings": [
+    { "name": "unset, unset", "expected": { "mode": "sequential", "maxParallel": 0 } },
+    { "name": "\"parallel\", 3", "mode": "parallel", "maxParallel": 3, "expected": { "mode": "parallel", "maxParallel": 3 } },
+    { "name": "\"sequential\", 5", "mode": "sequential", "maxParallel": 5, "expected": { "mode": "sequential", "maxParallel": 5 } },
+    { "name": "\"fast\", \"4\"", "mode": "fast", "maxParallel": "4", "expected": { "mode": "sequential", "maxParallel": 0 } },
+    { "name": "\"Parallel\", 2", "mode": "Parallel", "maxParallel": 2, "expected": { "mode": "sequential", "maxParallel": 2 } },
+    { "name": "\"parallel\", unset", "mode": "parallel", "expected": { "mode": "parallel", "maxParallel": 0 } },
+    { "name": "\"parallel\", 0", "mode": "parallel", "maxParallel": 0, "expected": { "mode": "parallel", "maxParallel": 0 } },
+    { "name": "\"parallel\", -2", "mode": "parallel", "maxParallel": -2, "expected": { "mode": "parallel", "maxParallel": 0 } },
+    { "name": "\"parallel\", 0.5", "mode": "parallel", "maxParallel": 0.5, "expected": { "mode": "parallel", "maxParallel": 0 } },
+    { "name": "\"parallel\", 1", "mode": "parallel", "maxParallel": 1, "expected": { "mode": "parallel", "maxParallel": 1 } },
+    { "name": "\"parallel\", 2.9", "mode": "parallel", "maxParallel": 2.9, "expected": { "mode": "parallel", "maxParallel": 2 } },
+    {
+      "name": "\"parallel\", 1000000000",
+      "mode": "parallel",
+      "maxParallel": 1000000000,
+      "expected": { "mode": "parallel", "maxParallel": 1000000000 }
+    },
+    { "name": "null, null", "mode": null, "maxParallel": null, "expected": { "mode": "sequential", "maxParallel": 0 } },
+    { "name": "true, true", "mode": true, "maxParallel": true, "expected": { "mode": "sequential", "maxParallel": 0 } },
+    { "name": "[\"parallel\"], [2]", "mode": ["parallel"], "maxParallel": [2], "expected": { "mode": "sequential", "maxParallel": 0 } },
+    {
+      "name": "\"parallel\", NaN",
+      "mode": "parallel",
+      "maxParallel": { "number": "NaN" },
+      "expected": { "mode": "parallel", "maxParallel": 0 }
+    },
+    {
+      "name": "\"parallel\", Infinity",
+      "mode": "parallel",
+      "maxParallel": { "number": "Infinity" },
+      "expected": { "mode": "parallel", "maxParallel": 0 }
+    },
+    {
+      "name": "\"parallel\", -Infinity",
+      "mode": "parallel",
+      "maxParallel": { "number": "-Infinity" },
+      "expected": { "mode": "parallel", "maxParallel": 0 }
+    },
+    { "name": "\"\", \"\"", "mode": "", "maxParallel": "", "expected": { "mode": "sequential", "maxParallel": 0 } }
+  ]
+}

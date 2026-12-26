@@ -1,9 +1,11 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import nodePath from 'node:path';
 import { parseCobertura } from './cobertura';
 import { parseIstanbul } from './istanbul';
 import { parseLcov } from './lcov';
+import { shortForm } from './paths';
 import { NotCoverageReportError, ReportParseError, type ParseContext, type ParsedReport, type ReportFormat } from './types';
+import { endOfDeclaration } from './xml';
 
 export { FORMAT_PRIORITY } from './types';
 
@@ -44,17 +46,9 @@ function rootElementName(text: string): string | undefined {
       continue;
     }
     if (text.startsWith('<!', i)) {
-      // A DOCTYPE, possibly with an internal subset in brackets.
-      let depth = 0;
-      let j = i + 2;
-      for (; j < text.length; j++) {
-        const c = text.charCodeAt(j);
-        if (c === 91 /* [ */) depth++;
-        else if (c === 93 /* ] */) depth--;
-        else if (c === 62 /* > */ && depth <= 0) break;
-      }
-      if (j >= text.length) return undefined;
-      i = skipSpace(text, j + 1);
+      const end = endOfDeclaration(text, i + 2);
+      if (end < 0) return undefined;
+      i = skipSpace(text, end);
       continue;
     }
     let j = i + 1;
@@ -108,6 +102,32 @@ function readReport(reportPath: string): string {
   }
 }
 
+function isFile(p: string): boolean {
+  try {
+    return statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
+  } catch {
+    return false; // In a folder that may not be opened, or no path at all.
+  }
+}
+
+/** The server of a normalized `\\server\share\…`; undefined for a path on a drive, and for every POSIX path. */
+function serverOf(p: string): string | undefined {
+  const short = shortForm(p);
+  if (!short.startsWith('\\\\')) return undefined;
+  const parts = short.toLowerCase().split('\\');
+  // What is left of `\\?\` and `\\.\` are the devices, `\\.\pipe\name`, and one of them has the servers: `\\.\UNC\server\share`.
+  return parts[2] === '?' || parts[2] === '.' ? parts.slice(2, 5).join('\\') : parts[2];
+}
+
+/** Where a folder really is, or the folder as it was given when that cannot be told. */
+function realPathOf(folder: string): string {
+  try {
+    return realpathSync.native(folder);
+  } catch {
+    return folder;
+  }
+}
+
 /**
  * Reads and parses a coverage report synchronously (it runs in the worker thread).
  * Throws ReportParseError for empty, truncated or vanished reports (worth retrying), NotCoverageReportError
@@ -124,10 +144,20 @@ export function loadReport(reportPath: string, roots: readonly string[]): Parsed
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   if (skipSpace(text, 0) === text.length) throw new ReportParseError(`The report is empty: ${reportPath}`);
 
+  const reportDir = nodePath.dirname(reportPath);
+  // On Windows, to ask a server for a file is to tell it who is asking, and a report can name any server (or device):
+  // only one where the report itself or a root is will do.
+  const servers = new Set([reportDir, ...roots].map(p => serverOf(nodePath.normalize(p))));
+  let real: readonly string[] | undefined;
+  const realRoots = (): readonly string[] => (real ??= roots.map(realPathOf));
   const ctx: ParseContext = {
-    reportDir: nodePath.dirname(reportPath),
+    reportDir,
     roots,
-    fileExists: p => statSync(p, { throwIfNoEntry: false })?.isFile() ?? false,
+    realRoots,
+    fileExists: p => {
+      const server = serverOf(p);
+      return (server === undefined || servers.has(server) || realRoots().some(root => serverOf(root) === server)) && isFile(p);
+    },
   };
   switch (format) {
     case 'istanbul':

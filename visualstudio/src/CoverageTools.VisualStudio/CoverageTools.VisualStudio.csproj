@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <Description>Coverage Tools for Visual Studio: the package, its window and what it draws in the editor.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CoverageTools.Core/CoverageTools.Core.csproj" />
+    <!-- .NET Framework lacks these attributes, and those of the engine are internal to it. -->
+    <Compile Include="../CoverageTools.Core/Shared/Polyfills.cs" Link="Polyfills.cs" />
+    <InternalsVisibleTo Include="CoverageTools.VisualStudio.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="$(NetFrameworkReferencesVersion)" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="$(VisualStudioSdkVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Design" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="UIAutomationProvider" />
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- Said once, in the manifest of the package. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/source.extension.vsixmanifest')), '&lt;Identity [^&gt;]*Version=&quot;([^&quot;]+)').Groups[1].Value)</Version>
+  </PropertyGroup>
+
+  <!-- The tools that compile the command table and make the .vsix only run on Windows. Elsewhere this project is its C#. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <VSSDKBuildToolsAutoSetup>true</VSSDKBuildToolsAutoSetup>
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="$(VssdkBuildToolsVersion)" PrivateAssets="all" />
+    <VSCTCompile Include="**/*.vsct" ResourceName="Menus.ctmenu" />
+    <!-- What the manifest names. The installer shows a license only when it is .txt or .rtf. -->
+    <VSIXSourceItem Include="../../../LICENSE" TargetPath="LICENSE.txt" />
+    <VSIXSourceItem Include="../../images/icon.png;../../images/preview.png" />
+  </ItemGroup>
+
+  <!-- c8, for the Node projects without a coverage tool of their own, with all it needs: "npm ci" brings it. And no debug symbols:
+       those of the engine come along with its assembly. -->
+  <Target Name="CompleteVsix" AfterTargets="GetVsixSourceItems" Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="node ../../../scripts/visualstudio-c8.mjs &quot;$(IntermediateOutputPath)c8&quot;" />
+    <ItemGroup>
+      <C8File Include="$(IntermediateOutputPath)c8/**/*" />
+      <VSIXSourceItem Include="@(C8File)" VSIXSubPath="%(RecursiveDir)" />
+      <VSIXSourceItem Remove="@(VSIXSourceItem)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

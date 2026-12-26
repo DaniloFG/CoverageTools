@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { lstatSync } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import type { CommandSpec } from '../adapters/types';
@@ -44,6 +45,34 @@ export function cmdCommandLine(command: string, args: readonly string[]): string
   return [normalized.replace(CMD_META, '^$1'), ...args.map(a => quoteForCmd(a, doubleEscape))].join(' ');
 }
 
+/**
+ * The program a name stands for on Windows: the first in the PATH of `env`, in the order Node looks for it. But Node
+ * looks in `cwd` before, which is the project's: a `python.exe` that lies there would run instead of the installed one.
+ * Undefined for a path, and for what the PATH does not have.
+ */
+export function programOnPath(command: string, cwd: string, env: NodeJS.ProcessEnv, isFile: (p: string) => boolean): string | undefined {
+  if (command === '' || /[\\/:]/.test(command)) return undefined;
+  const names = [...(/\../.test(command) ? [command] : []), `${command}.com`, `${command}.exe`];
+  const variable = Object.keys(env).sort().find(name => name.toUpperCase() === 'PATH');
+  // Quotes let a folder have a semicolon, and are no part of it.
+  for (const folder of (variable && env[variable]?.match(/(?:"[^"]*"|[^";])+/g)) || []) {
+    for (const name of names) {
+      const p = path.win32.resolve(cwd, folder.replaceAll('"', ''), name);
+      if (isFile(p)) return p;
+    }
+  }
+  return undefined;
+}
+
+/** `lstat`, because a Python from the Microsoft Store is a link that `stat` cannot follow. */
+function isFile(p: string): boolean {
+  try {
+    return lstatSync(p, { throwIfNoEntry: false })?.isDirectory() === false;
+  } catch {
+    return false;
+  }
+}
+
 function start(spec: CommandSpec): ChildProcess {
   const options = {
     cwd: spec.cwd,
@@ -57,7 +86,8 @@ function start(spec: CommandSpec): ChildProcess {
     const line = cmdCommandLine(spec.command, spec.args);
     return spawn(process.env.comspec ?? 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], { ...options, windowsVerbatimArguments: true });
   }
-  return spawn(spec.command, [...spec.args], options);
+  const program = IS_WINDOWS ? programOnPath(spec.command, spec.cwd, options.env, isFile) : undefined;
+  return spawn(program ?? spec.command, [...spec.args], { ...options, argv0: spec.command });
 }
 
 function signalGroup(pid: number, signal: NodeJS.Signals): void {

@@ -1,0 +1,2643 @@
+{
+  "about": "What is read from .NET projects, C# sources and solutions, as text. facts: the project is `project`, `files` are all the files there are. testFiles and selections are about the files of `tree`.",
+  "project": "tests/Calc.Tests/Calc.Tests.csproj",
+  "facts": [
+    {
+      "name": "the project file is missing",
+      "files": {},
+      "expected": { "isTest": false, "usesMtp": false, "sdk": "", "targetFrameworks": [], "framework": null, "packages": [] }
+    },
+    {
+      "name": "a library",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": ["net8.0"],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "the project and the files MSBuild imports for it",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TargetFrameworks>net8.0;net9.0</TargetFrameworks></PropertyGroup><ItemGroup><PackageReference Include=\"coverlet.collector\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "Directory.Packages.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageVersion Include=\"xunit\" Version=\"2.9.2\" /><PackageVersion Include=\"NUnit\" Version=\"4.2.2\" /><GlobalPackageReference Include=\"Microsoft.NET.Test.Sdk\" Version=\"17.11.1\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "Directory.Build.targets": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"Extra.Package\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": ["net8.0", "net9.0"],
+        "framework": "xunit",
+        "packages": ["coverlet.collector", "extra.package", "microsoft.net.test.sdk", "xunit"]
+      }
+    },
+    {
+      "name": "the project overrides what is imported before it, comments do not count",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TargetFramework>net8.0</TargetFramework><IsTestProject>true</IsTestProject></PropertyGroup>",
+          "<!-- <PackageReference Include=\"coverlet.msbuild\" />",
+          " -->",
+          "</Project>",
+          ""
+        ],
+        "tests/Calc.Tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TargetFramework>net6.0</TargetFramework></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": ["net8.0"],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "what is imported after the project overrides it",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><IsTestProject>true</IsTestProject><TargetFramework>net8.0</TargetFramework></PropertyGroup>",
+          "</Project>",
+          ""
+        ],
+        "Directory.Build.targets": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><IsTestProject>false</IsTestProject></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": ["net8.0"],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "elements with a condition are left out of the imported files",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": ["<Project Sdk=\"Microsoft.NET.Sdk\">", "", "</Project>", ""],
+        "Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup Condition=\"'$(IsTestProject)' == 'true'\"><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup><ItemGroup><PackageReference Include=\"coverlet.collector\" Condition=\"'$(IsTestProject)' == 'true'\" /><PackageReference Include=\"Kept\" /></ItemGroup><PropertyGroup><IsTestProject Condition='$(X) > 1'>true</IsTestProject><Nullable>enable</Nullable></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["kept"]
+      }
+    },
+    {
+      "name": "elements with a condition count in the project itself",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup Condition=\"'$(X)' == ''\"><TargetFrameworks>net9.0</TargetFrameworks></PropertyGroup><ItemGroup Condition=\"'$(X)' == ''\"><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": ["net9.0"],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "only the nearest file of each name counts",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport></PropertyGroup><ItemGroup><PackageReference Include=\"coverlet.collector\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><Nullable>enable</Nullable></PropertyGroup>",
+          "</Project>",
+          ""
+        ],
+        "Directory.Build.targets": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"From.Outer.Targets\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Calc.Tests/Directory.Build.targets": ["<Project Sdk=\"Microsoft.NET.Sdk\">", "", "</Project>", ""]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "a file that imports the one above it with GetPathOfFileAbove",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport></PropertyGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<Import Project=\"$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))\" /><ItemGroup><PackageReference Include=\"Inner\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["inner", "microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "a file that imports another one above it with GetPathOfFileAbove",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": ["<Project Sdk=\"Microsoft.NET.Sdk\">", "", "</Project>", ""],
+        "Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport></PropertyGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<Import Project=\"$([MSBuild]::GetPathOfFileAbove('Other.props', '$(MSBuildThisFileDirectory)../'))\" />",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "a file that imports the one above it with GetDirectoryNameOfFileAbove",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport></PropertyGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<Import Project=\"$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildThisFileDirectory).., Directory.Build.props))/Directory.Build.props\" Condition=\"Exists('$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildThisFileDirectory).., Directory.Build.props))/Directory.Build.props')\" /><ItemGroup><PackageReference Include=\"Inner\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["inner", "microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "a file that imports another one above it with GetDirectoryNameOfFileAbove",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": ["<Project Sdk=\"Microsoft.NET.Sdk\">", "", "</Project>", ""],
+        "Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport></PropertyGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<Import Project=\"$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildThisFileDirectory).., Other.props))/Other.props\" Condition=\"Exists('$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildThisFileDirectory).., Other.props))/Other.props')\" />",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "an import of the file above in a comment",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": ["<Project Sdk=\"Microsoft.NET.Sdk\">", "", "</Project>", ""],
+        "Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport></PropertyGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<!-- <Import Project=\"$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))\" /> -->",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "three files in a chain: the nearest overrides",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TargetFramework>net6.0</TargetFramework><OutputType>Library</OutputType></PropertyGroup><ItemGroup><PackageReference Include=\"Outer\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<Import Project=\"$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))\" /><PropertyGroup><TargetFramework>net7.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include=\"Middle\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "tests/Calc.Tests/Directory.Build.props": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<Import Project=\"$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))\" /><PropertyGroup><targetframework> net8.0 </targetframework></PropertyGroup><ItemGroup><PackageReference Include=\"Inner\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": ["net8.0"],
+        "framework": "xunit",
+        "packages": ["inner", "middle", "outer", "xunit"]
+      }
+    },
+    {
+      "name": "IsTestProject false wins over the test SDK",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><IsTestProject>false</IsTestProject></PropertyGroup><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "names in any case, lists, quotes and unknown names",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<packagereference include='Coverlet.MSBuild' /><PackageReference Include=\" microsoft.net.test.SDK ; xunit;$(Extra);; \" Version=\"1.0\" /><PackageReference",
+          "  Version=\"1\"",
+          "  Include=\"Two.Lines\" /><PackageReference Update=\"Updated\" /><PackageReference Remove=\"Removed\" /><ProjectReference Include=\"..\\Calc\\Calc.csproj\" />",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit",
+        "packages": ["coverlet.msbuild", "microsoft.net.test.sdk", "two.lines", "xunit"]
+      }
+    },
+    {
+      "name": "frameworks in a list, with blanks and an unknown one",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TargetFramework>net6.0</TargetFramework><TargetFrameworks> net8.0 ; $(More);net9.0;</TargetFrameworks></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": ["net8.0", "net9.0"],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "a framework that is not known",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TargetFramework>$(TheFramework)</TargetFramework></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "several SDKs, with versions",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": ["<Project Sdk=\"Aspire.AppHost.Sdk/9.0.0;MSTest.Sdk/3.6.4\">", "", "</Project>", ""]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Aspire.AppHost.Sdk",
+        "targetFrameworks": [],
+        "framework": "mstest",
+        "packages": []
+      }
+    },
+    {
+      "name": "an SDK element",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project>",
+          "  <Sdk Name=\"MSTest.Sdk\" Version=\"3.6.4\" />",
+          "  <PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>",
+          "</Project>"
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "MSTest.Sdk",
+        "targetFrameworks": ["net8.0"],
+        "framework": "mstest",
+        "packages": []
+      }
+    },
+    {
+      "name": "single quotes around the SDK, after another attribute",
+      "files": { "tests/Calc.Tests/Calc.Tests.csproj": ["<Project ToolsVersion=\"15.0\"", "  Sdk='Microsoft.NET.Sdk.Web'></Project>"] },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk.Web",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "no SDK",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": "<Project ToolsVersion=\"15.0\" xmlns=\"http://schemas.microsoft.com/developer/msbuild/2003\"><Import Project=\"x.props\" /></Project>"
+      },
+      "expected": { "isTest": false, "usesMtp": false, "sdk": "", "targetFrameworks": [], "framework": null, "packages": [] }
+    },
+    {
+      "name": "MSTest.Sdk",
+      "files": { "tests/Calc.Tests/Calc.Tests.csproj": ["<Project Sdk=\"MSTest.Sdk/3.6.4\">", "", "</Project>", ""] },
+      "expected": { "isTest": true, "usesMtp": true, "sdk": "MSTest.Sdk", "targetFrameworks": [], "framework": "mstest", "packages": [] }
+    },
+    {
+      "name": "MSTest.Sdk with VSTest",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"MSTest.Sdk\">",
+          "<PropertyGroup><UseVSTest>true</UseVSTest></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": { "isTest": true, "usesMtp": false, "sdk": "MSTest.Sdk", "targetFrameworks": [], "framework": "mstest", "packages": [] }
+    },
+    {
+      "name": "MSTest.Sdk, a library",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"MSTest.Sdk\">",
+          "<PropertyGroup><OutputType>Library</OutputType></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": { "isTest": false, "usesMtp": true, "sdk": "MSTest.Sdk", "targetFrameworks": [], "framework": "mstest", "packages": [] }
+    },
+    {
+      "name": "EnableMSTestRunner true",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><EnableMSTestRunner>True</EnableMSTestRunner></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "EnableMSTestRunner false",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><EnableMSTestRunner>false</EnableMSTestRunner></PropertyGroup><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "EnableNUnitRunner true",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><EnableNUnitRunner>True</EnableNUnitRunner></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "EnableNUnitRunner false",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><EnableNUnitRunner>false</EnableNUnitRunner></PropertyGroup><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "UseMicrosoftTestingPlatformRunner true",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><UseMicrosoftTestingPlatformRunner>True</UseMicrosoftTestingPlatformRunner></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "UseMicrosoftTestingPlatformRunner false",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><UseMicrosoftTestingPlatformRunner>false</UseMicrosoftTestingPlatformRunner></PropertyGroup><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "TestingPlatformDotnetTestSupport true",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TestingPlatformDotnetTestSupport>True</TestingPlatformDotnetTestSupport></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "TestingPlatformDotnetTestSupport false",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><TestingPlatformDotnetTestSupport>false</TestingPlatformDotnetTestSupport></PropertyGroup><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "packages MSTest.TestFramework and MSTest.TestAdapter",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"MSTest.TestFramework\" /><PackageReference Include=\"MSTest.TestAdapter\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "mstest",
+        "packages": ["mstest.testadapter", "mstest.testframework"]
+      }
+    },
+    {
+      "name": "packages MSTest",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"MSTest\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "mstest",
+        "packages": ["mstest"]
+      }
+    },
+    {
+      "name": "packages NUnit and NUnit3TestAdapter",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"NUnit\" /><PackageReference Include=\"NUnit3TestAdapter\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "nunit",
+        "packages": ["nunit", "nunit3testadapter"]
+      }
+    },
+    {
+      "name": "packages xunit.v3",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.v3\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3"]
+      }
+    },
+    {
+      "name": "packages xunit.v3.mtp-v2",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.v3.mtp-v2\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3.mtp-v2"]
+      }
+    },
+    {
+      "name": "packages xunit.v3.assert",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.v3.assert\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3.assert"]
+      }
+    },
+    {
+      "name": "packages xunit",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit",
+        "packages": ["xunit"]
+      }
+    },
+    {
+      "name": "packages xunit.core",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.core\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit",
+        "packages": ["xunit.core"]
+      }
+    },
+    {
+      "name": "packages xunit.assert",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.assert\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["xunit.assert"]
+      }
+    },
+    {
+      "name": "packages TUnit",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"TUnit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "tunit",
+        "packages": ["tunit"]
+      }
+    },
+    {
+      "name": "packages Microsoft.NET.Test.Sdk",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "packages xunit and NUnit",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit\" /><PackageReference Include=\"NUnit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "nunit",
+        "packages": ["nunit", "xunit"]
+      }
+    },
+    {
+      "name": "packages MSTest and NUnit and TUnit",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"MSTest\" /><PackageReference Include=\"NUnit\" /><PackageReference Include=\"TUnit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "tunit",
+        "packages": ["mstest", "nunit", "tunit"]
+      }
+    },
+    {
+      "name": "packages NUnit.Analyzers",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"NUnit.Analyzers\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["nunit.analyzers"]
+      }
+    },
+    {
+      "name": "packages MSTestX",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"MSTestX\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["mstestx"]
+      }
+    },
+    {
+      "name": "IsTestProject true",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": []
+      }
+    },
+    {
+      "name": "the platform's runner with a test framework",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner></PropertyGroup><ItemGroup><PackageReference Include=\"xunit.v3\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3"]
+      }
+    },
+    {
+      "name": "NUnit's runner, but no test project",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><IsTestProject>false</IsTestProject><EnableNUnitRunner>true</EnableNUnitRunner></PropertyGroup><ItemGroup><PackageReference Include=\"NUnit\" /><PackageReference Include=\"NUnit3TestAdapter\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ]
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "nunit",
+        "packages": ["nunit", "nunit3testadapter"]
+      }
+    },
+    {
+      "name": "global.json with comments",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": [
+          "{",
+          "  // comments are allowed",
+          "  \"sdk\": { \"version\": \"10.0.100\" },",
+          "  \"test\": { \"runner\": \"Microsoft.Testing.Platform\" }",
+          "}"
+        ]
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "only the nearest global.json counts",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }",
+        "tests/global.json": "{ \"test\": { \"runner\": \"VSTest\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "a nearer global.json without a runner",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }",
+        "tests/global.json": "{ \"sdk\": { \"version\": \"8.0.100\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": false,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    },
+    {
+      "name": "a runner in small letters",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"NUnit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{\"TEST\":{\"other\":1,\"Runner\":\"microsoft.testing.platform\"}}"
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "nunit",
+        "packages": ["nunit"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: assertions of xunit.v3 only",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.v3.assert\" /><PackageReference Include=\"xunit.v3.extensibility.core\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3.assert", "xunit.v3.extensibility.core"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: NUnit only",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"NUnit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "nunit",
+        "packages": ["nunit"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: NUnit and its adapter, without its runner",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"NUnit\" /><PackageReference Include=\"NUnit3TestAdapter\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "nunit",
+        "packages": ["nunit", "nunit3testadapter"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: MSTest.TestFramework only",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"MSTest.TestFramework\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "mstest",
+        "packages": ["mstest.testframework"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: xunit.v3",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.v3\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: xunit.v3.mtp-v1",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.v3.mtp-v1\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3.mtp-v1"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: xunit.v3.core.mtp-v2",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<ItemGroup><PackageReference Include=\"xunit.v3.core.mtp-v2\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3.core.mtp-v2"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: NUnit, its adapter and its runner",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><EnableNUnitRunner>true</EnableNUnitRunner></PropertyGroup><ItemGroup><PackageReference Include=\"NUnit\" /><PackageReference Include=\"NUnit3TestAdapter\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "nunit",
+        "packages": ["nunit", "nunit3testadapter"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: MSTest and its runner",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><EnableMSTestRunner>true</EnableMSTestRunner></PropertyGroup><ItemGroup><PackageReference Include=\"MSTest\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "mstest",
+        "packages": ["mstest"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: MSTest.TestAdapter and its runner",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><EnableMSTestRunner>true</EnableMSTestRunner></PropertyGroup><ItemGroup><PackageReference Include=\"MSTest.TestAdapter\" /><PackageReference Include=\"MSTest.TestFramework\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "mstest",
+        "packages": ["mstest.testadapter", "mstest.testframework"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: xunit.v3, a library",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><OutputType>Library</OutputType></PropertyGroup><ItemGroup><PackageReference Include=\"xunit.v3\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "xunit3",
+        "packages": ["xunit.v3"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: TUnit, a library",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><OutputType> library </OutputType></PropertyGroup><ItemGroup><PackageReference Include=\"TUnit\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": false,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": "tunit",
+        "packages": ["tunit"]
+      }
+    },
+    {
+      "name": "global.json selects Microsoft.Testing.Platform: the test SDK, a library",
+      "files": {
+        "tests/Calc.Tests/Calc.Tests.csproj": [
+          "<Project Sdk=\"Microsoft.NET.Sdk\">",
+          "<PropertyGroup><OutputType>Library</OutputType></PropertyGroup><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>",
+          "</Project>",
+          ""
+        ],
+        "global.json": "{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }"
+      },
+      "expected": {
+        "isTest": true,
+        "usesMtp": true,
+        "sdk": "Microsoft.NET.Sdk",
+        "targetFrameworks": [],
+        "framework": null,
+        "packages": ["microsoft.net.test.sdk"]
+      }
+    }
+  ],
+  "testTypes": [
+    {
+      "name": "a file-scoped namespace",
+      "source": ["namespace A.B;", "public class CalcTests { [Fact] public void T() {} }"],
+      "expected": [{ "name": "A.B.CalcTests", "generic": false }]
+    },
+    {
+      "name": "namespaces in blocks, braces in texts and characters, a class outside them",
+      "source": [
+        "",
+        "namespace A",
+        "{",
+        "    namespace B.C",
+        "    {",
+        "        public sealed class First { [Test] public void T() { if (true) { } } }",
+        "    }",
+        "    internal partial class Second",
+        "    {",
+        "        [TestMethod]",
+        "        public void T() { var s = \"}\"; var c = '{'; }",
+        "    }",
+        "}",
+        "public static class Helpers { public static void H() {} }",
+        "[TestClass]",
+        "public abstract class Global { [TestMethod] public void T() {} }",
+        ""
+      ],
+      "expected": [{ "name": "A.B.C.First", "generic": false }, { "name": "A.Second", "generic": false }]
+    },
+    {
+      "name": "nested, partial and generic classes, comments, interpolated and verbatim texts",
+      "source": [
+        "",
+        "using Xunit;",
+        "namespace Calc.Tests;",
+        "",
+        "// public class Commented { [Fact] public void T() {} }",
+        "public partial class Outer",
+        "{",
+        "    public class Fixture { public int Value => 1; }",
+        "",
+        "    public class Inner",
+        "    {",
+        "        [Theory, InlineData(1)]",
+        "        public void T(int x) { var s = $\"{x} {{ \\\" }}\"; var v = @\"a \"\" }\"; }",
+        "    }",
+        "",
+        "    [Fact] public void Top() {}",
+        "}",
+        "",
+        "public partial class Outer { [Fact] public void More() {} }",
+        "",
+        "public record Data(int X);",
+        "public class Generic<T> where T : class { [Fact] public void T1() {} }",
+        ""
+      ],
+      "expected": [
+        { "name": "Calc.Tests.Outer", "generic": false },
+        { "name": "Calc.Tests.Outer+Inner", "generic": false },
+        { "name": "Calc.Tests.Generic", "generic": true }
+      ]
+    },
+    {
+      "name": "raw texts with braces, quotes and code in them",
+      "source": [
+        "",
+        "namespace N;",
+        "public class Raw",
+        "{",
+        "    const string A = \"\"\"{ \"a\": 1 \"\"\";",
+        "    const string B = \"\"\"\"",
+        "        class NotOne { [Fact] void T() { \"\"\" } }",
+        "        \"\"\"\";",
+        "    string C(int x) => $$\"\"\"",
+        "        { \"x\": {{x}} }}}",
+        "        \"\"\";",
+        "    [Fact] public void T() {}",
+        "}",
+        "public class After { [Fact] public void T() {} }",
+        ""
+      ],
+      "expected": [{ "name": "N.Raw", "generic": false }, { "name": "N.After", "generic": false }]
+    },
+    {
+      "name": "every kind of text and character",
+      "source": [
+        "",
+        "namespace N;",
+        "class Texts",
+        "{",
+        "    string a = \"\", b = @\"\", c = $\"\", d = $@\"C:\\{1}\\\", e = $@\"\"\"}\"\"\", f = \"\\\\\", g = \"\\\"}\", h = @\"\\\", i = $\"{(true ? \"{\" : \"}\")}\";",
+        "    char q = '\"', r = '\\'', s = '\\\\', t = '{', u = '\\u007b';",
+        "    // it's a comment with a \" quote and a {",
+        "    /* and another: \" ' { */",
+        "    int slash = 4 / 2; // }",
+        "    [Test] void T() { }",
+        "}",
+        "class Later { [Test] void T() { } }",
+        ""
+      ],
+      "expected": [{ "name": "N.Texts", "generic": false }, { "name": "N.Later", "generic": false }]
+    },
+    {
+      "name": "verbatim interpolated texts, the prefix in either order",
+      "source": [
+        "",
+        "namespace N;",
+        "class A { [Fact] void T() { var s = @$\"c:\\{1} \"\"}\"\" {{\\\"; } }",
+        "class B { [Fact] void T() { var s = $@\"c:\\{1} \"\"}\"\" {{\\\"; var e = @$\"\"; } }",
+        "class C { [Fact] void T() { } }",
+        ""
+      ],
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "N.B", "generic": false }, { "name": "N.C", "generic": false }]
+    },
+    {
+      "name": "verbatim texts that begin with a quote",
+      "source": [
+        "",
+        "namespace N;",
+        "class A { [Fact] void T() { var s = @\"\"\"\"; } }",
+        "class B { [Fact] void T() { var s = @\"\"\"x\"\" {\"; } }",
+        "class C { [Fact] void T() { var s = $@\"\"\"\"; } }",
+        "class D { [Fact] void T() { var s = $@\"\"\"x\"\" {{\"; } }",
+        "class E { [Fact] void T() { var s = @$\"\"\"\"; } }",
+        "class F { [Fact] void T() { var s = @$\"\"\"x\"\" {{\"; } }",
+        "class G { [Fact] void T() { } }",
+        ""
+      ],
+      "expected": [
+        { "name": "N.A", "generic": false },
+        { "name": "N.B", "generic": false },
+        { "name": "N.C", "generic": false },
+        { "name": "N.D", "generic": false },
+        { "name": "N.E", "generic": false },
+        { "name": "N.F", "generic": false },
+        { "name": "N.G", "generic": false }
+      ]
+    },
+    {
+      "name": "raw texts with a quote in them, and any number of dollars",
+      "source": [
+        "",
+        "namespace N;",
+        "class A { [Fact] void T() { var s = \"\"\"{ \" \"\"\"; } }",
+        "class B { [Fact] void T() { var s = $\"\"\"{x} \" \"\"\"; } }",
+        "class C { [Fact] void T() { var s = $$\"\"\"{ {{x}} \" \"\"\"; } }",
+        "class D { [Fact] void T() { } }",
+        ""
+      ],
+      "expected": [
+        { "name": "N.A", "generic": false },
+        { "name": "N.B", "generic": false },
+        { "name": "N.C", "generic": false },
+        { "name": "N.D", "generic": false }
+      ]
+    },
+    {
+      "name": "a text that is not closed ends with its line",
+      "source": [
+        "namespace N;",
+        "class A {",
+        "  string s = \"open {",
+        "  ;",
+        "  char c = '{",
+        "  ;",
+        "  [Fact] void T() { }",
+        "}",
+        "class B { [Fact] void T() { } }"
+      ],
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "N.B", "generic": false }]
+    },
+    {
+      "name": "a comment that is not closed",
+      "source": ["namespace N;", "class A { [Fact] void T() { } }", "/* class B { [Fact] void T() { } }"],
+      "expected": [{ "name": "N.A", "generic": false }]
+    },
+    {
+      "name": "records, structs, interfaces and primary constructors",
+      "source": [
+        "",
+        "namespace N;",
+        "public record class RecordClass(int X) { [Fact] public void T() {} }",
+        "public readonly record struct RecordStruct(int X) { [Fact] public void T() {} }",
+        "public record Plain { [Fact] public void T() {} }",
+        "public struct Value { [Fact] public void T() {} }",
+        "public interface IContract { [Fact] void T() {} }",
+        "public class Primary(Fixture fixture) : Base<int>(fixture), IClassFixture<Fixture> { [Fact] public void T() {} }",
+        "public record Empty;",
+        "public class Semicolon;",
+        "public class Last { [Fact] public void T() {} }",
+        ""
+      ],
+      "expected": [
+        { "name": "N.RecordClass", "generic": false },
+        { "name": "N.RecordStruct", "generic": false },
+        { "name": "N.Plain", "generic": false },
+        { "name": "N.Value", "generic": false },
+        { "name": "N.IContract", "generic": false },
+        { "name": "N.Primary", "generic": false },
+        { "name": "N.Last", "generic": false }
+      ]
+    },
+    {
+      "name": "words that look like declarations",
+      "source": [
+        "",
+        "namespace N;",
+        "public class Words",
+        "{",
+        "    int éclass = 0; string @class = \"x\"; int record = 1;",
+        "    void M<T>() where T : class, new() { foreach (var record in new[] { 1 }) { } }",
+        "    T Get<T>() where T : struct { return default; }",
+        "    [Fact] public void T() { var type = typeof(Words); }",
+        "}",
+        "public class @event { [Fact] public void T() {} }",
+        ""
+      ],
+      "expected": [{ "name": "N.Words", "generic": false }, { "name": "N.event", "generic": false }]
+    },
+    {
+      "name": "names that are not ASCII",
+      "source": [
+        "",
+        "namespace Ünï.Çödé",
+        "{",
+        "    public class Äußere",
+        "    {",
+        "        public class 内部Tests { [Test] public void T() {} }",
+        "    }",
+        "    public class @Δοκιμή_1 { [Test] public void T() {} }",
+        "}",
+        ""
+      ],
+      "expected": [{ "name": "Ünï.Çödé.Äußere+内部Tests", "generic": false }, { "name": "Ünï.Çödé.Δοκιμή_1", "generic": false }]
+    },
+    {
+      "name": "a file-scoped namespace that is not ASCII",
+      "source": ["namespace Cálculo.Testes;", "public class CálculoTests { [Fact] public void Soma() {} }"],
+      "expected": [{ "name": "Cálculo.Testes.CálculoTests", "generic": false }]
+    },
+    {
+      "name": "blanks inside a namespace",
+      "source": ["namespace A . B", "  .C", "{ class T1 { [Test] void T() { } } }"],
+      "expected": [{ "name": "A.B.C.T1", "generic": false }]
+    },
+    {
+      "name": "generic classes, and classes nested in them",
+      "source": [
+        "",
+        "namespace N;",
+        "public class G<T> { [Test] public void T1() {} public class Inner { [Test] public void T2() {} public class Deep { [Test] public void T3() {} } } }",
+        "public class Pair <A, B> { [Test] public void T4() {} }",
+        "public class Plain { [Test] public void T5() {} class Open<T> { [Test] public void T6() {} } }",
+        ""
+      ],
+      "expected": [
+        { "name": "N.G", "generic": true },
+        { "name": "N.G+Inner", "generic": true },
+        { "name": "N.G+Inner+Deep", "generic": true },
+        { "name": "N.Pair", "generic": true },
+        { "name": "N.Plain", "generic": false },
+        { "name": "N.Plain+Open", "generic": true }
+      ]
+    },
+    {
+      "name": "the attribute is in no class: every class",
+      "source": ["[Fact]", "namespace N;", "public class A {}", "public class B {}", "public class A {}"],
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "N.B", "generic": false }]
+    },
+    { "name": "no attribute", "source": "namespace N; public class A { [Obsolete] void T() { } }", "expected": [] },
+    {
+      "name": "only the class that has the attribute",
+      "source": "namespace N; class A { class B { [Fact] void T() { } } void H() { } } class C { }",
+      "expected": [{ "name": "N.A+B", "generic": false }]
+    },
+    {
+      "name": "one class in two files' worth of namespaces",
+      "source": [
+        "namespace N { class A { [Fact] void T() { } } }",
+        "namespace M { class A { [Fact] void T() { } } }",
+        "namespace N { class A { [Fact] void U() { } } }"
+      ],
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "M.A", "generic": false }]
+    },
+    {
+      "name": "Windows line ends and directives",
+      "source": [
+        "namespace N;\r",
+        "#region [Fact] }\r",
+        "#if DEBUG\r",
+        "class A\r",
+        "{\r",
+        "#endif\r",
+        "  [Fact]\r",
+        "#pragma warning disable\r",
+        "  void T() { }\r",
+        "}\r",
+        "#endregion\r",
+        ""
+      ],
+      "expected": [{ "name": "N.A", "generic": false }]
+    },
+    {
+      "name": "too many closing braces",
+      "source": "namespace N { class A { [Fact] void T() { } } } } } class B { [Fact] void T() { } }",
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    { "name": "nothing", "source": "", "expected": [] },
+    {
+      "name": "a text in a hole",
+      "source": ["class A { [Fact] public void T() { var s = $\"{(on ? \"{\" : \"a\")}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a verbatim text in the hole of a verbatim one",
+      "source": ["class A { [Fact] public void T() { var s = $@\"{F(@\"{\"\"\")}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a raw text in the hole of a raw one",
+      "source": [
+        "class A { [Fact] public void T() { var s = $\"\"\"{F(\"\"\"{\"\"\")}\"\"\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a raw text in a hole of two braces",
+      "source": [
+        "class A { [Fact] public void T() { var s = $$\"\"\"{ {{F(\"\"\"}} {\"\"\")}} \"\"\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "fewer braces than dollars open no hole",
+      "source": [
+        "class A { [Fact] public void T() { var s = $$$$\"\"\"{{{ \" {{{{F(\"\"\"{\"\"\")}}}} \"\"\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "two braces open no hole, a third one does",
+      "source": [
+        "class A { [Fact] public void T() { var s = $\"{{ \"; var t = $\"{{{F(\"{\")}}}\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "texts in the holes of texts in holes",
+      "source": ["class A { [Fact] public void T() { var s = $\"{F($\"{F(\"{\")}\")}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "more braces than dollars: the last ones open a hole",
+      "source": [
+        "class A { [Fact] public void T() { var s = $$\"\"\"{{{F(\"\"\"{\"\"\")}}}\"\"\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a character in a hole",
+      "source": ["class A { [Fact] public void T() { var s = $\"{(c == '\"' ? 1 : 2)}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "comments and a line end in a hole",
+      "source": [
+        "class A { [Fact] public void T() { var s = $\"{x /* \" { */ + // \" {",
+        " 1}\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "brackets in a hole",
+      "source": [
+        "class A { [Fact] public void T() { var s = $\"{F(new { X = \"a\" }, \"{\")}\"; } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a format in a hole",
+      "source": ["class A { [Fact] public void T() { var s = $\"{d:HH\\\"h\\\"mm}\"; } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "every line end of C#",
+      "source": [
+        "class A0 { [Fact] public void T() { } } // {",
+        "class A1 { [Fact] public void T() { } } // {\rclass A2 { [Fact] public void T() { } } // {\u0085class A3 { [Fact] public void T() { } } // {\u2028class A4 { [Fact] public void T() { } } // {\u2029class A5 { [Fact] public void T() { } } // {"
+      ],
+      "expected": [
+        { "name": "A0", "generic": false },
+        { "name": "A1", "generic": false },
+        { "name": "A2", "generic": false },
+        { "name": "A3", "generic": false },
+        { "name": "A4", "generic": false },
+        { "name": "A5", "generic": false }
+      ]
+    },
+    {
+      "name": "every kind of character in a name",
+      "source": "class AⅣ٣́ः‿ { [Fact] public void T() { } }",
+      "expected": [{ "name": "AⅣ٣́ः‿", "generic": false }]
+    },
+    {
+      "name": "an escape that cannot be in a name",
+      "source": "class A\\u007cB { [Fact] public void T() { } }",
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "escapes, an at sign and an invisible character in names",
+      "source": "namespace N.\\u0041 { class Tes\\U00000074s { [Fact] public void T() { } } class @where { [Fact] public void T() { } } class C\u00adD { [Fact] public void T() { } class wh\\u0065re { [Fact] public void T() { } } } }",
+      "expected": [
+        { "name": "N.A.Tests", "generic": false },
+        { "name": "N.A.where", "generic": false },
+        { "name": "N.A.CD", "generic": false },
+        { "name": "N.A.CD+where", "generic": false }
+      ]
+    },
+    {
+      "name": "blanks that are not ASCII",
+      "source": "class\u00a0A　{ \ufeff[Fact] public void T() { } }",
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "a region whose name looks like code",
+      "source": ["namespace N {", "  #region } /* \"", "class A { [Fact] public void T() { } }", "# endregion", "}"],
+      "expected": [{ "name": "N.A", "generic": false }]
+    },
+    {
+      "name": "a comment that begins with a slash",
+      "source": "/*/ class Not { [Fact] public void T() { } } */ class A { [Fact] public void T() { } }",
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "text that is never compiled",
+      "source": [
+        "#if false // for now",
+        "It's } not \"\"\" code /*",
+        "#if X",
+        "#else",
+        "#endif",
+        "class Not { [Fact] public void T() { }",
+        "#endif",
+        "class A { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "code beside text that is never compiled",
+      "source": [
+        "#if false",
+        "/*",
+        "#else",
+        "class A { [Fact] public void T() { } }",
+        "#endif",
+        "#if X",
+        "class B { [Fact] public void T() { } }",
+        "#elif (false)",
+        "/*",
+        "#endif",
+        "class C { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }, { "name": "C", "generic": false }]
+    },
+    {
+      "name": "blanks around the mark of a directive",
+      "source": [
+        "  # if false",
+        "class Not { [Fact] public void T() { }",
+        "    #if X",
+        "    #  else",
+        "    # endif",
+        "  #\tendif",
+        "class A { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "text that is never compiled, before another condition",
+      "source": ["#if false", "\"\"\"", "#elif X", "class A { [Fact] public void T() { } }", "#endif"],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "a condition that only begins with false",
+      "source": ["#if false || X", "class A { [Fact] public void T() { } }", "#endif"],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "a class that every branch opens",
+      "source": [
+        "#if X",
+        "class A : One {",
+        "#elif Y",
+        "class A : Two {",
+        "#else",
+        "class A {",
+        "#endif",
+        "[Fact] public void T() { } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a class that each of two branches opens",
+      "source": [
+        "#if X",
+        "class A : One {",
+        "#elif Y",
+        "class A : Two {",
+        "#endif",
+        "[Fact] public void T() { } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "branches in a branch",
+      "source": [
+        "#if X",
+        "class A : One {",
+        "#if Y",
+        "void M() { }",
+        "#endif",
+        "#else",
+        "class A {",
+        "#endif",
+        "[Fact] public void T() { } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a namespace under each of two conditions: the last one counts",
+      "source": ["#if X", "namespace N.X;", "#endif", "#if !X", "namespace N.Y;", "#endif", "class A { [Fact] public void T() { } }"],
+      "expected": [{ "name": "N.Y.A", "generic": false }]
+    },
+    {
+      "name": "a class that every branch closes",
+      "source": [
+        "namespace N {",
+        "class A {",
+        "#if X",
+        "[Fact] public void T() { } }",
+        "#else",
+        "}",
+        "#endif",
+        "class B { [Fact] public void T() { } }",
+        "}"
+      ],
+      "expected": [{ "name": "N.A", "generic": false }, { "name": "N.B", "generic": false }]
+    },
+    {
+      "name": "a class that every branch names: the last one counts",
+      "source": ["#if X", "class A<T>", "#elif Y", "abstract class B", "#else", "class C", "#endif", "{ [Fact] public void T() { } }"],
+      "expected": [{ "name": "C", "generic": false }]
+    },
+    {
+      "name": "an attribute that every branch ends",
+      "source": ["class A {", "[Fact", "#if X", "(Skip = \"x\")]", "#else", "]", "#endif", "public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "branches of no condition",
+      "source": ["#else", "class A { [Fact] public void T() { } }", "#endif", "#elif X", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "braces and semicolons in the header of a class",
+      "source": [
+        "class A(int x) : Base(new[] { x }, () => { F(); }) { [Fact] public void T() { } }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "a bracket closed after a word that can begin a declaration",
+      "source": ["class A { void M() { F(record as B); } [Fact] public void T() { } }", "class C { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": false }, { "name": "C", "generic": false }]
+    },
+    {
+      "name": "a class with two constraints",
+      "source": ["class A<T, U> where T : class where U : struct { [Fact] public void T() { } }", "class B { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": true }, { "name": "B", "generic": false }]
+    },
+    {
+      "name": "words that declare no class that inherits tests",
+      "source": [
+        "class A",
+        "{",
+        "    void M<T, U>() where T : class where U : XTests { var record = on ? new Other() : new XTests(); }",
+        "    bool N => record.On ? new Other() : new XTests();",
+        "    void O() { F(record as Other); using var x = a < b ? c : new XTests { }; }",
+        "    string P => @class A : XTests;",
+        "}",
+        "class BTests : X { }"
+      ],
+      "expected": [{ "name": "BTests", "generic": false }]
+    },
+    {
+      "name": "another name for a test attribute",
+      "source": [
+        "using Caso = Xunit.FactAttribute;",
+        "using Outro = System.ObsoleteAttribute;",
+        "class A { [Caso] void T() { } }",
+        "class B { [Outro] void T() { } }"
+      ],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "classes named like test classes, with a base class",
+      "source": "class ATest : X { } class BTests : X { } class CSpec : X { } class DSpecs : X { } class Contest : X { } class TestsOf : X { } class Tests { }",
+      "expected": [
+        { "name": "ATest", "generic": false },
+        { "name": "BTests", "generic": false },
+        { "name": "CSpec", "generic": false },
+        { "name": "DSpecs", "generic": false }
+      ]
+    },
+    {
+      "name": "base classes named like test classes",
+      "source": "class A : XTest { } class B : XTests { } class C : XSpec { } class D : XSpecs { } class E : TestsBase { } class F : XSpecBase { } class G : Contest { } class H : Base { } class I : TestsOf { }",
+      "expected": [
+        { "name": "A", "generic": false },
+        { "name": "B", "generic": false },
+        { "name": "C", "generic": false },
+        { "name": "D", "generic": false },
+        { "name": "E", "generic": false },
+        { "name": "F", "generic": false }
+      ]
+    },
+    {
+      "name": "the ways to write a base class",
+      "source": "namespace N; class A : M.XTests<int, Other> { } class B : global::M.XTests { } class C(int x) : XTests(x), IOther { } class D<T> : XTests<T> where T : Other { } record E : XTests; class F() : XTests; record class G : @XTests { } class H : Outer<int>.XTests { }",
+      "expected": [
+        { "name": "N.A", "generic": false },
+        { "name": "N.B", "generic": false },
+        { "name": "N.C", "generic": false },
+        { "name": "N.D", "generic": true },
+        { "name": "N.E", "generic": false },
+        { "name": "N.F", "generic": false },
+        { "name": "N.G", "generic": false },
+        { "name": "N.H", "generic": false }
+      ]
+    },
+    {
+      "name": "a lambda between the base class and an interface",
+      "source": "class A() : XTests(x => x.Y), IDisposable { }",
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "test classes that are not the base class",
+      "source": "class A : Other<XTests> { } class B : Other(new XTests()) { } class C : Other, XTests { } class D<T> where T : XTests { } class E<T> : Other where T : XTests { } class F(XTests x) { }",
+      "expected": []
+    },
+    {
+      "name": "an interface is not a base class",
+      "source": "class ATests : IDisposable { } class B : IStorageTests { } class CTests : IÁrvore { } class D : IOTests { } class E : IntegrationTests { }",
+      "expected": [{ "name": "D", "generic": false }, { "name": "E", "generic": false }]
+    },
+    {
+      "name": "only classes inherit tests, and not the abstract and the static ones",
+      "source": "public abstract class ATests : XTests { } static class BTests : XTests { } struct CTests : X { } record struct DTests : X { } interface ETests : X { }",
+      "expected": []
+    },
+    {
+      "name": "nested classes that inherit tests",
+      "source": "class Outer { abstract class ATests : XTests { } class BTests : XTests { } }",
+      "expected": [{ "name": "Outer+BTests", "generic": false }]
+    },
+    {
+      "name": "an abstract class leaves its tests to the classes that derive from it",
+      "source": ["abstract class XTests { [Fact] public void T() { } public abstract int X { get; } }", "class A : XTests { }"],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "only an abstract class",
+      "source": ["public abstract class XTests { [Fact] public void T() { } }", "class Helper { }"],
+      "expected": []
+    },
+    {
+      "name": "a class that is abstract in one of its parts",
+      "source": [
+        "partial class A { [Fact] public void T() { } }",
+        "abstract partial class A { }",
+        "class B { [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "B", "generic": false }]
+    },
+    {
+      "name": "a generic abstract class, and a class of the same name",
+      "source": ["abstract class XTests<T> { [Fact] public void T() { } }", "class XTests : XTests<int> { }"],
+      "expected": [{ "name": "XTests", "generic": false }]
+    },
+    {
+      "name": "an abstract class with fewer type parameters",
+      "source": ["abstract class XTests<T> { [Fact] public void T() { } }", "class XTests<T, U> : XTests<T> { }"],
+      "expected": [{ "name": "XTests", "generic": true }]
+    },
+    {
+      "name": "an abstract member does not make the next class abstract",
+      "source": "abstract class X { public abstract void M(); class A { [Fact] public void T() { } } }",
+      "expected": [{ "name": "X+A", "generic": false }]
+    },
+    {
+      "name": "a static class runs its own tests",
+      "source": "static class A { [Fact] public void T() { } }",
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "a class and a generic one of the same name",
+      "source": ["class A { [Fact] public void T() { } }", "class A<T> { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": true }]
+    },
+    {
+      "name": "a generic class and another one of the same name",
+      "source": ["class A<T> { [Fact] public void T() { } }", "class A { [Fact] public void T() { } }"],
+      "expected": [{ "name": "A", "generic": true }]
+    },
+    {
+      "name": "a generic class in a generic class",
+      "source": "class A<T> { class B<U> { [Fact] public void T() { } } }",
+      "expected": [{ "name": "A+B", "generic": true }]
+    },
+    {
+      "name": "only one part of a class has what makes it a test class",
+      "source": [
+        "partial class A { [Fact] public void T() { } }",
+        "partial class A { }",
+        "partial class BTests : X { }",
+        "partial class BTests { }",
+        "abstract partial class C { [Fact] public void T() { } }",
+        "partial class C { }"
+      ],
+      "expected": [{ "name": "A", "generic": false }, { "name": "BTests", "generic": false }]
+    },
+    {
+      "name": "an attribute in a method is one of its class",
+      "source": ["class A { void M() { [LongTest] void F() { } } }", "class B { }"],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "an attribute in no class, and a variable that is disposed of",
+      "source": ["[assembly: LongTest]", "class A { void M() { using var x = new X { }; } }"],
+      "expected": [{ "name": "A", "generic": false }]
+    },
+    {
+      "name": "a class without tests that names one in brackets, and a class with a test after such brackets",
+      "source": [
+        "class A { object x = new() { [Kind.Test] = 1 }; int M(int[] x) => x switch { [Test] => 1, _ => 2 }; }",
+        "class B { int[][] x = { [Test] }; int N => new[] { 1 }[Test]; [Fact] public void T() { } }"
+      ],
+      "expected": [{ "name": "B", "generic": false }]
+    },
+    {
+      "name": "TUnit: a class inherits tests only when it says so, whatever its name",
+      "framework": "tunit",
+      "source": [
+        "abstract class XTests { [Fact] public void T() { } }",
+        "class ATests : XTests { }",
+        "[InheritsTests] class BTests : XTests { }",
+        "[InheritsTests] class C : X { }",
+        "class D : XTests { [Fact] public void T() { } }",
+        "class ETests : BTests { }"
+      ],
+      "expected": [{ "name": "BTests", "generic": false }, { "name": "C", "generic": false }, { "name": "D", "generic": false }]
+    },
+    {
+      "name": "TUnit: the ways to say so",
+      "framework": "tunit",
+      "source": [
+        "[InheritsTestsAttribute] class A : X { }",
+        "[global::TUnit.Core.InheritsTests()] public sealed class B : X { }",
+        "[Category(\"x\"), InheritsTests] class C : X { }",
+        "[InheritsTests]",
+        "[Category(\"x\")] class D<T> : X<T> { }",
+        "[InheritsTests] partial class E;",
+        "partial class E : X { }",
+        "class F { [InheritsTests] class G : X { } class HTests : X { } }",
+        "[InheritsTests] record I : X;",
+        "#if X",
+        "[InheritsTests]",
+        "#endif",
+        "class J : X { }"
+      ],
+      "expected": [
+        { "name": "A", "generic": false },
+        { "name": "B", "generic": false },
+        { "name": "C", "generic": false },
+        { "name": "D", "generic": true },
+        { "name": "E", "generic": false },
+        { "name": "F+G", "generic": false },
+        { "name": "I", "generic": false },
+        { "name": "J", "generic": false }
+      ]
+    },
+    {
+      "name": "TUnit: what does not say so",
+      "framework": "tunit",
+      "source": [
+        "[InheritsTests] abstract class ATests : X { }",
+        "[InheritsTests] class B : X { }",
+        "class CTests : X { }",
+        "[NeverInheritsTests, InheritsTestsLater] class DTests : X { }",
+        "[Other(typeof(InheritsTests))] class ETests : X { }",
+        "class FTests : X { object x = new() { [Kind.InheritsTests] = 1 }; }"
+      ],
+      "expected": [{ "name": "B", "generic": false }]
+    },
+    {
+      "name": "an attribute that only TUnit has",
+      "framework": "nunit",
+      "source": "[InheritsTests] class A : X { } class BTests : X { }",
+      "expected": [{ "name": "BTests", "generic": false }]
+    }
+  ],
+  "hasTestAttributes": [
+    { "name": "public class C { [Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [Theory] public void T() {} }", "expected": true },
+    { "name": "public class C { [Test] public void T() {} }", "expected": true },
+    { "name": "public class C { [TestCase(1, 2)] public void T() {} }", "expected": true },
+    { "name": "public class C { [TestMethod] public void T() {} }", "expected": true },
+    { "name": "public class C { [DataTestMethod] public void T() {} }", "expected": true },
+    { "name": "public class C { [TestCaseSource(nameof(Cases))] public void T() {} }", "expected": true },
+    { "name": "public class C { [Xunit.Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [FactAttribute] public void T() {} }", "expected": true },
+    { "name": "public class C { [global::Xunit.FactAttribute] public void T() {} }", "expected": true },
+    { "name": "public class C { [global :: NUnit . Framework . Test] public void T() {} }", "expected": true },
+    { "name": "public class C { [Category(\"x\"), Test] public void T() {} }", "expected": true },
+    { "name": "public class C { [ Test ] public void T() {} }", "expected": true },
+    { "name": "public class C { [Test, Category(\"x\")] public void T() {} }", "expected": true },
+    { "name": "public class C { [Obsolete][Test] public void T() {} }", "expected": true },
+    { "name": "public class C { [Obsolete] /* c */ [Test] public void T() {} }", "expected": true },
+    { "name": "public class C { [method: Test] public void T() {} }", "expected": true },
+    { "name": "public class C { [method: Obsolete, Test] public void T() {} }", "expected": true },
+    { "name": "public class C { [TestCase(new[] { 1, 2 }, \"a]b\")] public void T() {} }", "expected": true },
+    { "name": "public class C { [InlineData(\"x\"), Theory] public void T() {} }", "expected": true },
+    { "name": "public class C { [Category(\"x\"),\n   Test] public void T() {} }", "expected": true },
+    { "name": "public class C { \n#if DEBUG\n  [Test]\n#endif\n  public void T() {} }", "expected": true },
+    { "name": "public class C { [Fact(Skip = \"no\")] public void T() {} }", "expected": true },
+    { "name": "public class C { [Fact<int>] public void T() {} }", "expected": true },
+    { "name": "public class C { [fact] public void T() {} }", "expected": false },
+    { "name": "public class C { [Facts] public void T() {} }", "expected": false },
+    { "name": "public class C { [TestFixture] public void T() {} }", "expected": false },
+    { "name": "public class C { [TestClass] public void T() {} }", "expected": false },
+    { "name": "public class C { [Testing] public void T() {} }", "expected": false },
+    { "name": "public class C { [InlineData(\"x, Test\")] public void T() {} }", "expected": false },
+    { "name": "public class C { [InlineData(1, Test)] public void T() {} }", "expected": false },
+    { "name": "public class C { [Test.Other] public void T() {} }", "expected": false },
+    { "name": "public class C { [Obsolete(\"[Test]\")] public void T() {} }", "expected": false },
+    { "name": "public class C { [MyFact] public void T() {} }", "expected": true },
+    { "name": "public class C { [My_Test] public void T() {} }", "expected": true },
+    { "name": "public class C { [Test1] public void T() {} }", "expected": false },
+    { "name": "public class C { [ÉTest] public void T() {} }", "expected": true },
+    { "name": "public class C { [return: NotNull] public void T() {} }", "expected": false },
+    { "name": "public class C { [] public void T() {} }", "expected": false },
+    { "name": "public class C { [SkippableFact] public void T() {} }", "expected": true },
+    { "name": "public class C { [StaFactAttribute] public void T() {} }", "expected": true },
+    { "name": "public class C { [Wpf.WpfTheory] public void T() {} }", "expected": true },
+    { "name": "public class C { [RetryFact(3)] public void T() {} }", "expected": true },
+    { "name": "public class C { [STATestMethod] public void T() {} }", "expected": true },
+    { "name": "public class C { [TestCase<int>(1)] public void T() {} }", "expected": true },
+    { "name": "public class C { [TestCase<(int, List<string>)>(1), Other] public void T() {} }", "expected": true },
+    { "name": "public class C { [X::Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [@Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [F\\u0061ct] public void T() {} }", "expected": true },
+    { "name": "public class C { [Other(1 < 2), Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [Other<int[]>, Fact] public void T() {} }", "expected": true },
+    { "name": "public class C { [Latest] public void T() {} }", "expected": false },
+    { "name": "public class C { [Contest] public void T() {} }", "expected": false },
+    { "name": "public class C { [Protest(1)] public void T() {} }", "expected": false },
+    { "name": "public class C { [Artifact] public void T() {} }", "expected": false },
+    { "name": "public class C { [Other<Fact>] public void T() {} }", "expected": false },
+    { "name": "public class C { [Other(typeof(Fact))] public void T() {} }", "expected": false },
+    { "name": "public class C { [Attribute] public void T() {} }", "expected": false },
+    { "name": "public class C { [FactAttributes] public void T() {} }", "expected": false },
+    { "name": "// [Fact]\npublic class C {}", "expected": false },
+    { "name": "/* [Test] */ class C {}", "expected": false },
+    { "name": "class C { string s = \"[Fact]\"; }", "expected": false },
+    { "name": "class C { string s = @\"\n[Fact]\"; }", "expected": false },
+    { "name": "class C { string s = @\"\"\"\"; [Fact] void T() { } }", "expected": true },
+    { "name": "[Testing] class C {}", "expected": false },
+    { "name": "[Fact] class C {}", "expected": true },
+    { "name": "#region [Fact]\n", "expected": false },
+    { "name": "class C { void T() { var a = new[] { x, Test, y }; } }", "expected": false },
+    { "name": "class C { void T() { M(a, Test); } }", "expected": false },
+    { "name": "class C { void T() { var v = grid[x, Test]; } }", "expected": false },
+    { "name": "class C { void T() { grid[Test] = 1; } }", "expected": false },
+    { "name": "class C { object o = new Dictionary<Kind, string> { [Kind.Other] = \"a\", [Kind.UnitTest] = \"b\" }; }", "expected": false },
+    { "name": "class C { void T() { var t = (x, Test); } }", "expected": false },
+    { "name": "class C { int[] a = [Test]; }", "expected": false },
+    { "name": "class C { void M([Test] int x) { } }", "expected": false },
+    { "name": "class C { void T() { var f = [Fact] () => 1; } }", "expected": false },
+    { "name": "class C { void T() { M([Fact]); } }", "expected": false },
+    { "name": "", "expected": false },
+    { "name": "class A { object x = new() { [Kind.Test] = 1 }; }", "expected": false },
+    { "name": "class A { object x = new X(1) { [Kind.Test, 1] = { 1 } }; }", "expected": false },
+    { "name": "class A { object x = new X { Y = { [Kind.Test] = 1 } }; }", "expected": false },
+    { "name": "class A { object x = new X { { [Test], 1 } }; }", "expected": false },
+    { "name": "class A { object x = new() { [Kind.Test] /* c */\n#pragma warning disable X\n= 1 }; }", "expected": false },
+    { "name": "class A { int[][] x = { [Test], [Test] }; }", "expected": false },
+    { "name": "class A { int[][] x = { [Test] }; }", "expected": false },
+    { "name": "class A { int[][] x = new int[][] { [Test] }; }", "expected": false },
+    { "name": "class A { int N => new[] { 1, 2 }[Test]; }", "expected": false },
+    { "name": "class A { int N => new[] { \"a\", \"b\" }[Test].Length; }", "expected": false },
+    { "name": "class A { void M() { N(new[] { 1, 2 }[Test]); } }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test, Fact] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] when x.Length > 1 => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] or [2] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] and [_] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test] y => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch { [Test, ..] y when y.Length > 1 => 1, _ => 2 }; }", "expected": false },
+    { "name": "class A { int M(int[] x) => x switch // {\n#nullable disable\n{ [Test] => 1, _ => 2 }; }", "expected": false },
+    { "name": "class C { [Test] (int, int) T() => (1, 2); }", "expected": true },
+    { "name": "class C { [Test][Other] void T() { } }", "expected": true },
+    { "name": "class C { [Test]\n#region X\nvoid T() { } }", "expected": true },
+    { "name": "class C { int @switch { [Test] get; } }", "expected": true },
+    { "name": "class C { void M(int x) { switch (x) { case 1: { [LongTest] void F() { } break; } } } }", "expected": true },
+    { "name": "class C { void M() { N(() => { [LongTest] void F() { } }); } }", "expected": true }
+  ],
+  "tree": {
+    "projectDir": "tests/Calc.Tests",
+    "files": {
+      "tests/Calc.Tests/AddTests.cs": ["namespace N;", "public class AddTests { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Upper.CS": ["namespace N;", "public class Upper { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Helper.cs": ["namespace N;", "// [Fact]", "public class Helper { }", ""],
+      "tests/Calc.Tests/Notes.txt": ["namespace N;", "public class Notes { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Deep/SubTests.cs": ["namespace N;", "public class SubTests { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Deep/AddTests.cs": ["namespace N;", "public class AddTests { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Deep/Generated/GeneratedTests.cs": [
+        "namespace N;",
+        "public class GeneratedTests { [Fact] public void T() { } }",
+        ""
+      ],
+      "tests/Calc.Tests/bin/Debug/OldTests.cs": ["namespace N;", "public class OldTests { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Deep/OBJ/OldTests.cs": ["namespace N;", "public class UpperObj { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/obj/OldTests.cs": ["namespace N;", "public class OldObj { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/bin.cs": ["namespace N;", "public class Bin { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests.Other/OtherTests.cs": ["namespace N;", "public class OtherTests { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Contracts/StorageContract.cs": [
+        "namespace N;",
+        "public abstract class StorageContract { [Fact] public void Reads() { } }",
+        ""
+      ],
+      "tests/Calc.Tests/Contracts/SqlStorageTests.cs": ["namespace N;", "public class SqlStorageTests : StorageContract { }", ""],
+      "tests/Calc.Tests/Contracts/SqlStorage.cs": ["namespace N;", "public class SqlStorage : Storage { }", ""],
+      "tests/Calc.Tests/Generic/ListTests.cs": ["namespace N;", "public class ListTests { [Fact] public void T() { } }", ""],
+      "tests/Calc.Tests/Generic/ListTestsOfT.cs": ["namespace N;", "public class ListTests<T> { [Fact] public void T() { } }", ""]
+    }
+  },
+  "testFiles": [
+    { "name": "tests/Calc.Tests/AddTests.cs", "expected": true },
+    { "name": "tests/Calc.Tests/Upper.CS", "expected": true },
+    { "name": "tests/Calc.Tests/Helper.cs", "expected": false },
+    { "name": "tests/Calc.Tests/Notes.txt", "expected": false },
+    { "name": "tests/Calc.Tests/Deep/SubTests.cs", "expected": true },
+    { "name": "tests/Calc.Tests/bin/Debug/OldTests.cs", "expected": false },
+    { "name": "tests/Calc.Tests/Deep/OBJ/OldTests.cs", "expected": false },
+    { "name": "tests/Calc.Tests/obj/OldTests.cs", "expected": false },
+    { "name": "tests/Calc.Tests/bin.cs", "expected": true },
+    { "name": "tests/Calc.Tests.Other/OtherTests.cs", "expected": false },
+    { "name": "tests/Calc.Tests/Gone.cs", "expected": false },
+    { "name": "tests/Calc.Tests", "expected": false },
+    { "name": "tests/Calc.Tests/Deep", "expected": false },
+    { "name": "tests/Calc.Tests/Contracts/StorageContract.cs", "expected": true },
+    { "name": "tests/Calc.Tests/Contracts/SqlStorageTests.cs", "expected": true },
+    { "name": "tests/Calc.Tests/Contracts/SqlStorage.cs", "expected": false }
+  ],
+  "selections": [
+    {
+      "name": "one file",
+      "paths": ["tests/Calc.Tests/AddTests.cs"],
+      "exclude": [],
+      "expected": [{ "name": "N.AddTests", "generic": false }]
+    },
+    {
+      "name": "a directory",
+      "paths": ["tests/Calc.Tests/Deep"],
+      "exclude": [],
+      "expected": [
+        { "name": "N.AddTests", "generic": false },
+        { "name": "N.GeneratedTests", "generic": false },
+        { "name": "N.UpperObj", "generic": false },
+        { "name": "N.SubTests", "generic": false }
+      ]
+    },
+    {
+      "name": "a directory, with an exclusion",
+      "paths": ["tests/Calc.Tests/Deep"],
+      "exclude": ["**/Generated/**"],
+      "expected": [
+        { "name": "N.AddTests", "generic": false },
+        { "name": "N.UpperObj", "generic": false },
+        { "name": "N.SubTests", "generic": false }
+      ]
+    },
+    {
+      "name": "the project, without build output",
+      "paths": ["tests/Calc.Tests"],
+      "exclude": [],
+      "expected": [
+        { "name": "N.AddTests", "generic": false },
+        { "name": "N.SqlStorageTests", "generic": false },
+        { "name": "N.GeneratedTests", "generic": false },
+        { "name": "N.UpperObj", "generic": false },
+        { "name": "N.SubTests", "generic": false },
+        { "name": "N.ListTests", "generic": true },
+        { "name": "N.Bin", "generic": false }
+      ]
+    },
+    {
+      "name": "a file and the directory that holds it, in the order given",
+      "paths": ["tests/Calc.Tests/Deep/SubTests.cs", "tests/Calc.Tests/Deep", "tests/Calc.Tests/AddTests.cs"],
+      "exclude": [],
+      "expected": [
+        { "name": "N.SubTests", "generic": false },
+        { "name": "N.AddTests", "generic": false },
+        { "name": "N.GeneratedTests", "generic": false },
+        { "name": "N.UpperObj", "generic": false }
+      ]
+    },
+    {
+      "name": "a file without tests and one that is gone",
+      "paths": ["tests/Calc.Tests/Helper.cs", "tests/Calc.Tests/Gone.cs"],
+      "exclude": [],
+      "expected": []
+    },
+    { "name": "nothing", "paths": [], "exclude": [], "expected": [] },
+    {
+      "name": "a class and a generic one of the same name, each in a file",
+      "paths": ["tests/Calc.Tests/Generic/ListTests.cs", "tests/Calc.Tests/Generic/ListTestsOfT.cs"],
+      "exclude": [],
+      "expected": [{ "name": "N.ListTests", "generic": true }]
+    },
+    {
+      "name": "an abstract class: its tests run with the classes that derive from it",
+      "paths": ["tests/Calc.Tests/Contracts/StorageContract.cs"],
+      "exclude": [],
+      "expected": []
+    },
+    {
+      "name": "a class that inherits its tests",
+      "paths": ["tests/Calc.Tests/Contracts/SqlStorageTests.cs"],
+      "exclude": [],
+      "expected": [{ "name": "N.SqlStorageTests", "generic": false }]
+    },
+    {
+      "name": "the directory of an abstract class and of one that derives from it",
+      "paths": ["tests/Calc.Tests/Contracts"],
+      "exclude": [],
+      "expected": [{ "name": "N.SqlStorageTests", "generic": false }]
+    }
+  ],
+  "filters": [
+    {
+      "name": "one class",
+      "types": [{ "name": "A.B.CalcTests", "generic": false }],
+      "expected": {
+        "vstest": "FullyQualifiedName~A.B.CalcTests.",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~A.B.CalcTests."],
+          "nunit": ["--filter", "FullyQualifiedName~A.B.CalcTests."],
+          "xunit3": ["--filter-class", "A.B.CalcTests"],
+          "tunit": ["--treenode-filter", "/*/A.B/CalcTests/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    },
+    {
+      "name": "two classes of one namespace",
+      "types": [{ "name": "A.B.C", "generic": false }, { "name": "A.B.D", "generic": false }],
+      "expected": {
+        "vstest": "FullyQualifiedName~A.B.C.|FullyQualifiedName~A.B.D.",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~A.B.C.|FullyQualifiedName~A.B.D."],
+          "nunit": ["--filter", "FullyQualifiedName~A.B.C.|FullyQualifiedName~A.B.D."],
+          "xunit3": ["--filter-class", "A.B.C", "--filter-class", "A.B.D"],
+          "tunit": ["--treenode-filter", "/*/A.B/(C|D)/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    },
+    {
+      "name": "classes of two namespaces",
+      "types": [{ "name": "A.B.C", "generic": false }, { "name": "A.D", "generic": false }, { "name": "A.B.E", "generic": false }],
+      "expected": {
+        "vstest": "FullyQualifiedName~A.B.C.|FullyQualifiedName~A.D.|FullyQualifiedName~A.B.E.",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~A.B.C.|FullyQualifiedName~A.D.|FullyQualifiedName~A.B.E."],
+          "nunit": ["--filter", "FullyQualifiedName~A.B.C.|FullyQualifiedName~A.D.|FullyQualifiedName~A.B.E."],
+          "xunit3": ["--filter-class", "A.B.C", "--filter-class", "A.D", "--filter-class", "A.B.E"],
+          "tunit": ["--treenode-filter", "/*/(A.B|A)/(C|D|E)/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    },
+    {
+      "name": "a nested class",
+      "types": [{ "name": "A.B.C+Inner", "generic": false }, { "name": "A.B.C+Inner+Deep", "generic": false }],
+      "expected": {
+        "vstest": "FullyQualifiedName~A.B.C+Inner.|FullyQualifiedName~A.B.C+Inner+Deep.",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~A.B.C+Inner.|FullyQualifiedName~A.B.C+Inner+Deep."],
+          "nunit": ["--filter", "FullyQualifiedName~A.B.C+Inner.|FullyQualifiedName~A.B.C+Inner+Deep."],
+          "xunit3": ["--filter-class", "A.B.C+Inner", "--filter-class", "A.B.C+Inner+Deep"],
+          "tunit": ["--treenode-filter", "/*/A.B/(C+Inner|C+Inner+Deep)/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    },
+    {
+      "name": "a class without a namespace",
+      "types": [{ "name": "Global", "generic": false }],
+      "expected": {
+        "vstest": "FullyQualifiedName~Global.",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~Global."],
+          "nunit": ["--filter", "FullyQualifiedName~Global."],
+          "xunit3": ["--filter-class", "Global"],
+          "tunit": ["--treenode-filter", "/*/*/Global/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    },
+    {
+      "name": "a class without a namespace next to another",
+      "types": [{ "name": "Global", "generic": false }, { "name": "A.B.C", "generic": false }],
+      "expected": {
+        "vstest": "FullyQualifiedName~Global.|FullyQualifiedName~A.B.C.",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~Global.|FullyQualifiedName~A.B.C."],
+          "nunit": ["--filter", "FullyQualifiedName~Global.|FullyQualifiedName~A.B.C."],
+          "xunit3": ["--filter-class", "Global", "--filter-class", "A.B.C"],
+          "tunit": ["--treenode-filter", "/*/*/(Global|C)/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    },
+    {
+      "name": "a generic class",
+      "types": [{ "name": "A.G", "generic": true }],
+      "expected": {
+        "vstest": "FullyQualifiedName~A.G",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~A.G"],
+          "nunit": ["--filter", "FullyQualifiedName~A.G"],
+          "xunit3": ["--filter-class", "A.G"],
+          "tunit": ["--treenode-filter", "/*/A/G/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    },
+    {
+      "name": "a class nested in a generic one, next to a plain one",
+      "types": [{ "name": "A.G+Inner", "generic": true }, { "name": "A.C", "generic": false }],
+      "expected": {
+        "vstest": "FullyQualifiedName~A.G+Inner|FullyQualifiedName~A.C.",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~A.G+Inner|FullyQualifiedName~A.C."],
+          "nunit": ["--filter", "FullyQualifiedName~A.G+Inner|FullyQualifiedName~A.C."],
+          "xunit3": ["--filter-class", "A.G+Inner", "--filter-class", "A.C"],
+          "tunit": ["--treenode-filter", "/*/A/(G+Inner|C)/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    },
+    {
+      "name": "names that are not ASCII",
+      "types": [{ "name": "Cálculo.Testes.CálculoTests", "generic": false }],
+      "expected": {
+        "vstest": "FullyQualifiedName~Cálculo.Testes.CálculoTests.",
+        "mtp": {
+          "mstest": ["--filter", "FullyQualifiedName~Cálculo.Testes.CálculoTests."],
+          "nunit": ["--filter", "FullyQualifiedName~Cálculo.Testes.CálculoTests."],
+          "xunit3": ["--filter-class", "Cálculo.Testes.CálculoTests"],
+          "tunit": ["--treenode-filter", "/*/Cálculo.Testes/CálculoTests/*"],
+          "xunit": null,
+          "none": null
+        }
+      }
+    }
+  ],
+  "solutions": [
+    {
+      "name": ".sln",
+      "path": "Calc.sln",
+      "text": [
+        "\r",
+        "Microsoft Visual Studio Solution File, Format Version 12.00\r",
+        "# Visual Studio Version 17\r",
+        "Project(\"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}\") = \"Calc\", \"src\\Calc\\Calc.csproj\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"\r",
+        "EndProject\r",
+        "Project(\"{2150E333-8FDC-42A3-9474-1A3956D46DE8}\") = \"tests\", \"tests\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"\r",
+        "EndProject\r",
+        "Project(\"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}\") = \"Calc.Tests\", \"tests\\Calc.Tests\\Calc.Tests.csproj\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"\r",
+        "\tProjectSection(ProjectDependencies) = postProject\r",
+        "\t\t{195BA372-0D4F-47FF-B623-DC02915BBF73} = {195BA372-0D4F-47FF-B623-DC02915BBF73}\r",
+        "\tEndProjectSection\r",
+        "EndProject\r",
+        "Project(\"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}\") = \"Native\", \"native\\Native.vcxproj\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"\r",
+        "EndProject\r",
+        "Project(\"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}\") = \"Web\", \"web\\Web.CSPROJ\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"\r",
+        "EndProject\r",
+        "  Project(\"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}\") = \"Indented\", \"lib\\Shared Code\\Shared.csproj\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"\r",
+        "EndProject\r",
+        "# Project(\"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}\") = \"Off\", \"off\\Off.csproj\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"\r",
+        "Global\r",
+        "EndGlobal\r",
+        ""
+      ],
+      "expected": [
+        "${root}/src/Calc/Calc.csproj",
+        "${root}/tests/Calc.Tests/Calc.Tests.csproj",
+        "${root}/web/Web.CSPROJ",
+        "${root}/lib/Shared Code/Shared.csproj"
+      ]
+    },
+    {
+      "name": ".sln with slashes and Unix line ends, in a directory",
+      "path": "build/All.sln",
+      "text": [
+        "Project(\"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}\") = \"A\", \"../src/A/A.csproj\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"",
+        "EndProject",
+        "Project(\"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}\") = \"B\", \"./B.csproj\", \"{590483DE-DC0C-431E-B238-1F53888B84AF}\"",
+        "EndProject",
+        ""
+      ],
+      "expected": ["${root}/src/A/A.csproj", "${root}/build/B.csproj"]
+    },
+    {
+      "name": ".slnx",
+      "path": "Calc.slnx",
+      "text": [
+        "<Solution>",
+        "  <Folder Name=\"/tests/\">",
+        "    <Project Path=\"tests/Calc.Tests/Calc.Tests.csproj\" />",
+        "  </Folder>",
+        "  <Project Path=\"src\\Calc\\Calc.csproj\" Type=\"Classic C#\" />",
+        "  <Project Type='x'",
+        "           Path='src/Two Lines/T.csproj' />",
+        "  <Project Path=\"docs/docs.shproj\" />",
+        "  <!-- <Project Path=\"old/Old.csproj\" /> -->",
+        "</Solution>"
+      ],
+      "expected": ["${root}/tests/Calc.Tests/Calc.Tests.csproj", "${root}/src/Calc/Calc.csproj", "${root}/src/Two Lines/T.csproj"]
+    },
+    {
+      "name": ".sln that is XML",
+      "path": "Calc.sln",
+      "text": "  <Solution><Project Path=\"a/A.csproj\" /></Solution>",
+      "expected": ["${root}/a/A.csproj"]
+    },
+    { "name": "an empty .sln", "path": "Calc.sln", "text": "", "expected": [] }
+  ]
+}

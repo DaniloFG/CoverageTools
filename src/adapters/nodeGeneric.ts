@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { jestAdapter } from './jest';
 import {
-  localBin, nodeTestLine, packageManagerOf, readPackageJson, scriptCommand, scriptCommandWords, scriptInvokes, shellQuote, toolName, workspaceFolderOf,
+  localBin, nodeTestLine, packageManagerOf, readPackageJson, scriptCommand, scriptCommandWords, scriptInvokes, scriptLine, shellQuote, toolName, workspaceFolderOf,
   type PackageJson,
 } from './nodeShared';
 import type { Adapter, CommandSpec, FsReader, PlanContext, Project } from './types';
@@ -158,7 +158,7 @@ export const nodeGenericAdapter: Adapter = {
       ecosystem: 'node',
       dir,
       definingFile: pkgFile,
-      name: typeof pkg.name === 'string' && pkg.name !== '' ? pkg.name : path.basename(dir),
+      name: typeof pkg.name === 'string' && pkg.name !== '' ? pkg.name : path.basename(dir) || dir,
       supportsPartial: false,
       meta: {},
     } satisfies Project;
@@ -186,7 +186,7 @@ export const nodeGenericAdapter: Adapter = {
       // The line runs through the shell as the package manager would run it, with its pre and post scripts.
       const hooks = (prefix: string): CommandSpec[] => native.scripts
         .map(name => prefix + name)
-        .filter(name => pm !== 'pnpm' && Object.hasOwn(pkg.scripts ?? {}, name))
+        .filter(name => pm !== 'pnpm' && scriptLine(pkg, name) !== undefined)
         .map(name => ({ ...scriptCommand(pm, name, []), cwd: project.dir }));
       return {
         steps: [

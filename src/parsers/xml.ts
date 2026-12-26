@@ -91,7 +91,8 @@ export function scanXml(xml: string, h: XmlHandler): void {
         if (stack.length > 0 && end > i + 8) h.text(xml.slice(i + 8, end));
         i = end + 3;
       } else {
-        i = skipDeclaration(xml, i);
+        i = endOfDeclaration(xml, i);
+        if (i < 0) truncated('declaration');
       }
     } else if (c === 47 /* / */) {
       const gt = xml.indexOf('>', i);
@@ -110,20 +111,29 @@ export function scanXml(xml: string, h: XmlHandler): void {
   if (!sawRoot) truncated('no root element');
 }
 
-/** Skips `<!DOCTYPE ...>` (and other `<!` declarations), including quoted strings and an internal subset. */
-function skipDeclaration(xml: string, i: number): number {
+/**
+ * The index after the `<!DOCTYPE ...>` (or another `<!` declaration) that `i` is inside of, and -1 when the text ends before it does.
+ * Its quoted strings and its internal subset, with the comments and the processing instructions there, are passed over.
+ */
+export function endOfDeclaration(xml: string, i: number): number {
+  const past = (end: string, from: number): number => {
+    const at = xml.indexOf(end, from);
+    return at < 0 ? xml.length : at + end.length;
+  };
   let bracket = 0;
-  for (; i < xml.length; i++) {
+  while (i < xml.length) {
     const c = xml.charCodeAt(i);
-    if (c === 34 || c === 39) {
-      const close = xml.indexOf(xml[i], i + 1);
-      if (close < 0) break;
-      i = close;
-    } else if (c === 91 /* [ */) bracket++;
-    else if (c === 93 /* ] */) bracket--;
-    else if (c === 62 /* > */ && bracket <= 0) return i + 1;
+    if (c === 34 || c === 39) i = past(xml[i], i + 1);
+    else if (xml.startsWith('<!--', i)) i = past('-->', i + 4);
+    else if (xml.startsWith('<?', i)) i = past('?>', i + 2);
+    else {
+      i++;
+      if (c === 91 /* [ */) bracket++;
+      else if (c === 93 /* ] */) bracket--;
+      else if (c === 62 /* > */ && bracket <= 0) return i;
+    }
   }
-  return truncated('declaration');
+  return -1;
 }
 
 /** Scans an opening tag starting at its name; returns the index after `>`. */

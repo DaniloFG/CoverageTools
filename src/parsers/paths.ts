@@ -1,4 +1,5 @@
 import nodePath from 'node:path';
+import { pathKey, relativeWithin } from '../paths';
 import type { ParseContext } from './types';
 
 type PathImpl = Pick<typeof nodePath, 'dirname' | 'isAbsolute' | 'join' | 'normalize' | 'relative' | 'resolve' | 'sep'>;
@@ -29,10 +30,27 @@ function normalize(p: string, pathImpl: PathImpl): string {
   return n;
 }
 
-/** True when `dir` is `root` or lies below it. */
-function isWithin(dir: string, root: string, pathImpl: PathImpl): boolean {
-  const rel = pathImpl.relative(root, dir);
-  return rel === '' || (!rel.startsWith('..') && !pathImpl.isAbsolute(rel));
+/**
+ * A normalized Windows path in one of the two long forms that have a short one, in that one: `\\?\C:\w` and `\\?\UNC\server\share`.
+ * Anything else that begins with `\\?\` or `\\.\` is a device.
+ */
+export function shortForm(p: string): string {
+  if (/^\\\\\?\\[a-z]:\\/i.test(p)) return p.slice(4);
+  return /^\\\\\?\\UNC\\/i.test(p) ? `\\\\${p.slice(8)}` : p;
+}
+
+/** An absolute path that a tool wrote, as the workspace names it: some tools write where the folder really is. */
+function asOpened(p: string, ctx: ParseContext, pathImpl: PathImpl): string {
+  const n = normalize(shortForm(pathImpl.normalize(p)), pathImpl);
+  const key = pathKey(n, pathImpl);
+  // By the text alone: this runs for each file of a report.
+  const isIn = (root: string): boolean => key.startsWith(pathKey(root.endsWith(pathImpl.sep) ? root : root + pathImpl.sep, pathImpl));
+  if (ctx.realRoots === undefined || ctx.roots.some(isIn)) return n;
+  for (const [i, real] of ctx.realRoots().entries()) {
+    const rel = relativeWithin(real, n, pathImpl);
+    if (rel !== undefined) return normalize(pathImpl.join(ctx.roots[i], rel), pathImpl);
+  }
+  return n;
 }
 
 const searchDirCache = new WeakMap<ParseContext, { pathImpl: PathImpl; dirs: readonly string[] }>();
@@ -49,7 +67,7 @@ function searchDirs(ctx: ParseContext, pathImpl: PathImpl): readonly string[] {
 
   const dirs: string[] = [];
   const outsideAncestors: string[] = [];
-  const inside = ctx.roots.some(root => isWithin(ctx.reportDir, root, pathImpl));
+  const inside = ctx.roots.some(root => relativeWithin(root, ctx.reportDir, pathImpl) !== undefined);
   let dir = pathImpl.normalize(ctx.reportDir);
   for (let up = 0; ; up++) {
     (inside || up === 0 ? dirs : outsideAncestors).push(dir);
@@ -70,7 +88,8 @@ function searchDirs(ctx: ParseContext, pathImpl: PathImpl): readonly string[] {
 
 /**
  * Resolves a path written in a coverage report to an existing file, or undefined. Tries, in order:
- * 1. an absolute path as it is;
+ * 1. an absolute path as it is (on Windows, one without a drive is on the drive of the report), under the root as it was
+ *    opened when the path is where the root really is;
  * 2. for a relative path, each `<source>` + path (a relative source is taken from the report directory);
  * 3. for a relative path, the report directory and each of its ancestors + path, walking upward and
  *    stopping at (and including) the innermost workspace root that contains the report directory;
@@ -97,10 +116,11 @@ export function resolveReportPath(
   if (rawRest !== undefined) deterministic.push(rawRest);
 
   if (pathImpl.isAbsolute(raw)) {
-    if ((found = exists(raw))) return found;
+    // On Windows it may lack a drive, and the one of the process has nothing to do with the report.
+    if ((found = exists(asOpened(pathImpl.resolve(ctx.reportDir, raw), ctx, pathImpl)))) return found;
   } else {
     for (const source of sources) {
-      if ((found = exists(pathImpl.resolve(ctx.reportDir, source, raw)))) return found;
+      if ((found = exists(asOpened(pathImpl.resolve(ctx.reportDir, source, raw), ctx, pathImpl)))) return found;
       const sourceRest = deterministicRest(source);
       if (sourceRest !== undefined) deterministic.push(pathImpl.join(sourceRest, raw));
     }
@@ -118,7 +138,7 @@ export function resolveReportPath(
 
 /** Where a report path that names no existing file would be: as it is, or under the first `<source>` or the nearest root. */
 export function expectedPath(raw: string, sources: readonly string[], ctx: ParseContext, pathImpl: PathImpl = ctx.path ?? nodePath): string {
-  if (pathImpl.isAbsolute(raw)) return normalize(raw, pathImpl);
+  if (pathImpl.isAbsolute(raw)) return asOpened(raw, ctx, pathImpl);
   const base = sources.length > 0 ? pathImpl.resolve(ctx.reportDir, sources[0]) : (ctx.roots[0] ?? ctx.reportDir);
-  return normalize(pathImpl.join(base, raw), pathImpl);
+  return asOpened(pathImpl.join(base, raw), ctx, pathImpl);
 }

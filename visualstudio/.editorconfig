@@ -1,0 +1,37 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,vsct}]
+indent_style = space
+indent_size = 4
+max_line_length = 160
+
+[*.{csproj,props,targets,vsixmanifest,resx,json,md,yml}]
+indent_style = space
+indent_size = 2
+
+[*.sln]
+end_of_line = crlf
+indent_style = tab
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped
+csharp_using_directive_placement = outside_namespace
+dotnet_sort_system_directives_first = true
+
+# The engine never goes back to the thread it was called on: in Visual Studio that is often the UI thread.
+[src/CoverageTools.Core/**.cs]
+dotnet_diagnostic.CA2007.severity = error
+
+# Tests wait for each other and call Visual Studio from where the extension must not, and their names are sentences.
+[tests/**.cs]
+dotnet_diagnostic.VSTHRD002.severity = none
+dotnet_diagnostic.VSTHRD003.severity = none
+dotnet_diagnostic.VSTHRD010.severity = none
+dotnet_diagnostic.VSTHRD103.severity = none
+dotnet_diagnostic.VSTHRD200.severity = none

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Project } from '../../../src/adapters/types';
 import { FileBuilder } from '../../../src/model';
 import { NotCoverageReportError, ReportParseError, type ParsedReport } from '../../../src/parsers/types';
-import { DEFAULT_SETTINGS } from '../../../src/settings';
+import { DEFAULT_SETTINGS, type Settings } from '../../../src/settings';
 import { CoverageStore } from '../../../src/store';
 import { nativePath as n } from '../helpers';
 
@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   mtimes: new Map<string, number>(),
   finds: [] as Array<{ base: string; pattern: string; maxResults: number | undefined }>,
   stats: [] as string[],
+  foldersChanged: new Set<() => void>(),
 }));
 
 vi.mock('vscode', () => {
@@ -44,7 +45,10 @@ vi.mock('vscode', () => {
         return (h.dirs.get(pattern.base.fsPath) ?? []).slice(0, maxResults).map(p => ({ scheme: 'file', fsPath: p }));
       },
       onDidChangeConfiguration: () => disposable,
-      onDidChangeWorkspaceFolders: () => disposable,
+      onDidChangeWorkspaceFolders: (fn: () => void) => {
+        h.foldersChanged.add(fn);
+        return { dispose: () => { h.foldersChanged.delete(fn); } };
+      },
       createFileSystemWatcher: (pattern: FakeWatcher['pattern']) => {
         const w: FakeWatcher = { pattern };
         h.watchers.push(w);
@@ -58,6 +62,9 @@ vi.mock('vscode', () => {
     },
   };
 });
+
+/** What converts a coverage.py data file ends well at once. */
+vi.mock('../../../src/runner/exec', async original => ({ ...(await original<object>()), exec: async () => ({ code: 0 }) }));
 
 const { ReportWatcher } = await import('../../../src/vscode/reportWatcher');
 const { WorkspaceFileEvents } = await import('../../../src/vscode/fileEvents');
@@ -74,7 +81,12 @@ function report(path: string): ParsedReport {
 let store: CoverageStore;
 let logs: string[];
 let parse: ReturnType<typeof vi.fn<(reportPath: string, roots: readonly string[]) => Promise<ParsedReport>>>;
-let projects: Project[];
+/** The projects that are known; undefined while the first search is under way. */
+let projects: Project[] | undefined;
+let projectsChanged: Set<() => void>;
+let folders: typeof FOLDERS;
+let settings: Settings;
+let isTrusted: boolean;
 let suppressed: Set<string>;
 let watcher: InstanceType<typeof ReportWatcher>;
 let events: InstanceType<typeof WorkspaceFileEvents>;
@@ -86,24 +98,35 @@ beforeEach(() => {
   h.mtimes.clear();
   h.finds.length = 0;
   h.stats.length = 0;
-  events = new WorkspaceFileEvents({ settingsOf: () => DEFAULT_SETTINGS, folders: () => FOLDERS as never });
+  h.foldersChanged.clear();
+  folders = FOLDERS;
+  settings = DEFAULT_SETTINGS;
+  events = new WorkspaceFileEvents({ settingsOf: () => settings, folders: () => folders as never });
   store = new CoverageStore();
   logs = [];
   projects = [];
+  projectsChanged = new Set();
+  isTrusted = false;
   suppressed = new Set();
   parse = vi.fn(async () => report(n('/w/one/a.js')));
   watcher = new ReportWatcher({
     store,
     parser: { parse },
-    settingsOf: () => DEFAULT_SETTINGS,
-    projects: () => projects,
+    settingsOf: () => settings,
+    projects: () => ({
+      known: projects,
+      onDidChange: listener => {
+        projectsChanged.add(listener);
+        return { dispose: () => { projectsChanged.delete(listener); } };
+      },
+    }),
     isSuppressed: key => suppressed.has(key),
-    isTrusted: () => false,
+    isTrusted: () => isTrusted,
     pythonSelection: () => undefined,
     fs: { readText: async () => undefined, exists: async () => false, find: async () => [] },
     log: msg => logs.push(msg),
     events,
-    folders: () => FOLDERS as never,
+    folders: () => folders as never,
   });
   events.start();
 });
@@ -122,6 +145,12 @@ function fire(path: string): void {
 function fireCreate(path: string): void {
   const w = h.watchers.find(x => path.startsWith(`${x.pattern.base.uri.fsPath}${nodePath.sep}`)) ?? h.watchers[0];
   w.create?.({ scheme: 'file', fsPath: path });
+}
+
+/** A search ends with these projects. */
+function found(...now: Project[]): void {
+  projects = now;
+  for (const tell of projectsChanged) tell();
 }
 
 /** A file written now (its modification time). */
@@ -213,17 +242,48 @@ test('a report whose paths are all unresolvable keeps the earlier coverage and s
   expect(logs.filter(l => l.includes('4 file(s)'))).toHaveLength(1);
 });
 
-test('Node and Python projects at one root keep separate coverage for an ambiguous report format', async () => {
-  const mk = (file: string, ecosystem: Project['ecosystem']): Project => ({
-    key: `project:${n('/w/one/' + file)}`, adapter: 'custom', ecosystem, dir: n('/w/one'), definingFile: n('/w/one/' + file), name: file, supportsPartial: false, meta: {},
-  });
-  projects = [mk('pyproject.toml', 'python'), mk('package.json', 'node')];
-  fire(n('/w/one/coverage/lcov.info'));
+/** Projects that share the folder `/w/one`. */
+const sharing = (file: string, ecosystem: Project['ecosystem']): Project => ({
+  key: `project:${n('/w/one/' + file)}`, adapter: 'custom', ecosystem, dir: n('/w/one'), definingFile: n('/w/one/' + file), name: file, supportsPartial: false, meta: {},
+});
+const NET = sharing('Api.csproj', 'dotnet');
+const NODE = sharing('package.json', 'node');
+const PYTHON = sharing('pyproject.toml', 'python');
+
+test.each([
+  ['TestResults/1/coverage.cobertura.xml', NET], ['coverage/coverage-final.json', NODE], ['coverage/lcov.info', NODE], ['coverage/cobertura-coverage.xml', NODE], ['coverage.xml', PYTHON], ['coverage.lcov', PYTHON],
+])('with projects of three ecosystems at one root, %s is left alone only while its own project is run, and then takes the place of what that run gave', async (file, owner) => {
+  projects = [NET, NODE, PYTHON];
+  store.replace(owner.key, report(n('/w/one/a.js')).files);
+  suppressed.add(owner.key);
+  fire(n(`/w/one/${file}`));
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(parse).not.toHaveBeenCalled();
+  suppressed = new Set(projects.map(p => p.key).filter(key => key !== owner.key));
+  fire(n(`/w/one/${file}`));
   await vi.advanceTimersByTimeAsync(750);
-  expect(store.keys()).toEqual([`project:${n('/w/one/package.json')}`]);
-  fire(n('/w/one/coverage.xml'));
-  await vi.advanceTimersByTimeAsync(750);
-  expect(store.keys()).toHaveLength(2);
+  expect(parse).toHaveBeenCalledTimes(1);
+  expect(store.keys()).toEqual([owner.key]);
+});
+
+test.each([
+  ['Jest with three reporters', ['coverage/coverage-final.json', 'coverage/lcov.info', 'coverage/cobertura-coverage.xml'], ['coverage/coverage-final.json']],
+  ['pytest with an XML report', ['.coverage', 'coverage.xml'], ['coverage.xml']],
+  ['Jest and pytest, both with a Cobertura report', ['coverage/cobertura-coverage.xml', 'coverage.xml'], ['coverage/cobertura-coverage.xml', 'coverage.xml']],
+])('Node and Python projects at one root, %s: one report of each project is read', async (_what, writtenNow, read) => {
+  projects = [NODE, PYTHON];
+  for (const file of writtenNow) fire(n(`/w/one/${file}`));
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(logs).toEqual(read.map(file => `Loaded ${n(`/w/one/${file}`)} (1 file(s)).`));
+});
+
+test('a report takes the place of the earlier one of its project when other projects come to the root or leave it', async () => {
+  for (const found of [[PYTHON], [NODE, PYTHON], [PYTHON, NODE], [NET, NODE, PYTHON], [PYTHON]]) {
+    projects = found;
+    fire(n('/w/one/coverage.xml'));
+    await vi.advanceTimersByTimeAsync(750);
+    expect(store.keys(), found.map(p => p.name).join()).toEqual([PYTHON.key]);
+  }
 });
 
 test('a report inside a discovered project is stored under its key, and ignored while the project is suppressed', async () => {
@@ -241,6 +301,24 @@ test('a report inside a discovered project is stored under its key, and ignored 
   expect(parse).toHaveBeenCalledTimes(1);
   expect(store.keys()).toEqual([`project:${n(n('/w/one/web/package.json'))}`]);
   expect(logs).toEqual([`Loaded ${n('/w/one/web/coverage/lcov.info')} (1 file(s)).`]);
+});
+
+test.each([
+  ['a name that no tool of theirs gives', 'coverage.xml', [NODE, NET]],
+  ['two .NET projects', 'TestResults/1/coverage.cobertura.xml', [NET, sharing('Web.csproj', 'dotnet')]],
+])('a report that may be of either of two projects at one root (%s) is ignored while the extension runs one of them', async (_why, file, either) => {
+  projects = [...either];
+  for (const project of projects) {
+    suppressed.add(project.key);
+    fire(n(`/w/one/${file}`));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(parse, project.name).not.toHaveBeenCalled();
+    suppressed.clear();
+  }
+  fire(n(`/w/one/${file}`));
+  await vi.advanceTimersByTimeAsync(750);
+  expect(parse).toHaveBeenCalledTimes(1);
+  expect(store.keys()).toEqual([`${either[0].key}#cobertura`]);
 });
 
 test('a file that matches no report glob is not read; a created extension-less path costs one stat and no search', async () => {
@@ -317,4 +395,91 @@ test('a long stream of created paths is bounded: at most 200 are looked at', asy
   for (let i = 0; i < 3_000; i++) fire(n(`/w/one/gen/d${i}`));
   await vi.advanceTimersByTimeAsync(5_000);
   expect(h.stats.length).toBeLessThanOrEqual(200);
+});
+
+const WEB: Project = {
+  key: 'project:web', adapter: 'jest', ecosystem: 'node', dir: n('/w/one/web'), definingFile: n('/w/one/web/package.json'), name: 'web', supportsPartial: true, meta: {},
+};
+const WEB_LCOV = n('/w/one/web/coverage/lcov.info');
+
+test('a report written during the first search waits for it, without a timer, and is of its project', async () => {
+  projects = undefined;
+  fire(WEB_LCOV);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(parse).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+  found(WEB);
+  await vi.advanceTimersByTimeAsync(749);
+  expect(parse).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(store.keys()).toEqual([WEB.key]);
+});
+
+test('of what a project wrote during the first search, the last report counts, as if the project had been known', async () => {
+  const covering = (...hits: number[]): ParsedReport => {
+    const b = new FileBuilder(n('/w/one/web/a.js'));
+    hits.forEach((h, i) => b.addLine(i + 1, h));
+    return { files: [b.build()], signature: '', dropped: 0 };
+  };
+  parse.mockImplementation(async path => (path === WEB_LCOV ? covering(1, 0, 0, 0) : covering(1, 1, 1, 1)));
+  projects = undefined;
+  fire(n('/w/one/web/coverage/coverage-final.json'));
+  await vi.advanceTimersByTimeAsync(3_000);
+  fire(WEB_LCOV);
+  found(WEB);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(store.totalsOf(WEB.key)).toEqual({ covered: 1, total: 4 });
+});
+
+test('a report read before its project was found is that of the project from then on', async () => {
+  fire(WEB_LCOV);
+  await vi.advanceTimersByTimeAsync(750);
+  expect(store.keys()).toEqual([`unowned:${n('/w/one/web/coverage')}#`]);
+  found(WEB);
+  expect(store.keys()).toEqual([WEB.key]);
+  fire(WEB_LCOV);
+  await vi.advanceTimersByTimeAsync(750);
+  expect(store.keys()).toEqual([WEB.key]);
+});
+
+test('and also when it is found while the coverage of the report is being stored', async () => {
+  store.onDidChange(() => {
+    if (projects?.length === 0) found(WEB);
+  });
+  fire(WEB_LCOV);
+  await vi.advanceTimersByTimeAsync(750);
+  expect(store.keys()).toEqual([WEB.key]);
+});
+
+test('so is what a .coverage file gave', async () => {
+  isTrusted = true;
+  fire(n('/w/one/api/.coverage'));
+  await vi.advanceTimersByTimeAsync(750);
+  await vi.waitFor(() => expect(logs).toEqual([`Loaded ${n('/w/one/api/.coverage')} (converted with coverage.py).`]));
+  expect(store.keys()).toEqual([`unowned:${n('/w/one/api')}#`]);
+  const api: Project = { ...WEB, key: 'project:api', adapter: 'python', ecosystem: 'python', dir: n('/w/one/api') };
+  found(api);
+  expect(store.keys()).toEqual([api.key]);
+});
+
+test('what waits for the first search is read only if the folders and settings of then ask for it', async () => {
+  projects = undefined;
+  const kept = n('/w/two/coverage/lcov.info');
+  for (const path of [n('/w/one/coverage/lcov.info'), n('/w/two/out/coverage/lcov.info'), kept]) fire(path);
+  folders = [FOLDERS[1]];
+  settings = { ...DEFAULT_SETTINGS, exclude: ['out/**'] };
+  for (const tell of h.foldersChanged) tell();
+  found();
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(parse.mock.calls.map(c => c[0])).toEqual([kept]);
+});
+
+test('nothing that waits for the first search outlives the watcher', async () => {
+  projects = undefined;
+  fire(WEB_LCOV);
+  watcher.dispose();
+  expect(projectsChanged.size).toBe(0);
+  found(WEB);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(parse).not.toHaveBeenCalled();
 });

@@ -39,6 +39,16 @@ test('a DOCTYPE with an internal subset is skipped', () => {
   expect(events('<!DOCTYPE a [ <!ENTITY e "v>"> ]><a/>')).toEqual([['open', 'a', {}], ['close', 'a']]);
 });
 
+test.each([
+  '<!DOCTYPE a [ <!-- it\'s here --> <!ELEMENT a ANY> ]>',
+  '<!DOCTYPE a [ <!-- a[1]]> --> ]>',
+  '<!DOCTYPE a [ <?tool it\'s ]> here?> ]>',
+  '<!DOCTYPE a SYSTEM "a>b">',
+  '<!DOCTYPE a PUBLIC \'-//x//["\' "it\'s.dtd" [ <!ATTLIST a b CDATA "<!-- ]> <?"> ]>',
+])('what a DOCTYPE has in comments, instructions and quotes does not end it: %s', type => {
+  expect(events(`${type}<a/>`)).toEqual([['open', 'a', {}], ['close', 'a']]);
+});
+
 test('decoding a long run of ampersands stays linear', () => {
   // Quadratic decoding takes tens of seconds at this size; linear decoding takes milliseconds.
   const s = '&'.repeat(2_000_000);
@@ -54,7 +64,8 @@ test('a reference too long to be valid stays as written', () => {
 });
 
 test('throws ReportParseError on truncated input', () => {
-  for (const xml of ['<a><b', '<a><b>', '<a x="1', '<a><!-- c', '', '<?xml version="1.0"?>', '<a></b>']) {
+  const types = ['<!DOCTYPE a [ <!-- c ]><a/>', '<!DOCTYPE a [ <?x ]><a/>', '<!DOCTYPE a SYSTEM "x><a/>', '<!DOCTYPE a [ ><a/>', '<!DOCTYPE a [ <!ELEMENT a ANY> '];
+  for (const xml of ['<a><b', '<a><b>', '<a x="1', '<a><!-- c', '', '<?xml version="1.0"?>', '<a></b>', ...types]) {
     expect(() => events(xml), xml).toThrow(ReportParseError);
   }
 });
