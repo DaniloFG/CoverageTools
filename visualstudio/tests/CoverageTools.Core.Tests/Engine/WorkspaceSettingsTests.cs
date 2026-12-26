@@ -247,12 +247,17 @@ public class WorkspaceSettingsTests
     [Theory]
     [InlineData("coverageTools.exclude")]
     [InlineData("coverageTools.watch.globs")]
-    public void The_globs_there_is_no_room_for_are_not_used(string key)
+    public void The_globs_there_is_no_room_for_are_not_used_and_are_told_in_one_line(string key)
     {
         var globs = new[] { "**/dist/**", $"**/{{{string.Join(",", Enumerable.Range(0, 5_000).Select(i => $"*{i}"))}}}", "**/out/**" };
-        var settings = WorkspaceSettings.Apply(new JObject(new JProperty(key, new JArray(globs))).ToString(), User).Settings;
+        var json = new JObject(new JProperty(key, new JArray(globs))).ToString();
+        var (settings, log) = Read(json);
 
-        Assert.Equal(["**/dist/**", "**/out/**"], key == "coverageTools.exclude" ? settings.Exclude : settings.WatchGlobs);
+        var used = key == "coverageTools.exclude" ? settings!.Settings.Exclude : settings!.Settings.WatchGlobs;
+        Assert.Equal(["**/dist/**", "**/out/**"], used);
+        Assert.Equal(
+            [$"Ignored \"{globs[1].Substring(0, 40)}…\" in {key} in {Path}: the globs of a setting can have 10,000 characters in all."], log);
+        Assert.Equal(settings, WorkspaceSettings.Apply(json, User));
     }
 
     [Fact]

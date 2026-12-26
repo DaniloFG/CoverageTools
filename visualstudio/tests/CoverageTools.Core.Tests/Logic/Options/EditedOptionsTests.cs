@@ -91,6 +91,26 @@ public class EditedOptionsTests
     }
 
     [Fact]
+    public void The_globs_there_is_no_room_for_are_not_used_and_are_told_once_for_each_list()
+    {
+        static string Line(string glob, string setting) =>
+            $"Ignored \"{glob}\" in coverageTools.{setting} in Tools > Options: the globs of a setting can have 10,000 characters in all.";
+        var most = new string('x', 10_000);
+        Assert.Empty(_options.NewProblems());
+
+        _options.WatchGlobs = [most, "a.xml"];
+        _options.Exclude = [most, "**/gen/**"];
+        Assert.Equal([Line("a.xml", "watch.globs"), Line("**/gen/**", "exclude")], _options.NewProblems());
+        Assert.Equal([most], _options.ToOptions().Engine.Settings.Exclude);
+
+        // They are asked for each time that the options are read or kept, and what is wrong is still there.
+        _options.Exclude = [most, "**/gen/**"];
+        Assert.Empty(_options.NewProblems());
+        _options.Exclude = [most, "**/out/**"];
+        Assert.Equal([Line("**/out/**", "exclude")], _options.NewProblems());
+    }
+
+    [Fact]
     public void A_list_belongs_to_nobody_else()
     {
         string[] mine = ["a"];

@@ -20,6 +20,9 @@ internal sealed class EditedOptions
     private string _dotnetCollector = Settings.Default.DotnetCollector;
     private string _pythonInterpreter = Settings.Default.PythonInterpreter;
 
+    /// <summary>What <see cref="NewProblems"/> gave before.</summary>
+    private readonly HashSet<string> _told = new(StringComparer.Ordinal);
+
     public RunMode RunMode
     {
         get => _runMode;
@@ -117,6 +120,17 @@ internal sealed class EditedOptions
             Commands = CommandLines.Parse(_commandLines),
         };
         return new ExtensionOptions(new EngineSettings(settings, new RunSettings(RunMode, MaxParallel)), ShowMarks, ShowBackgrounds);
+    }
+
+    /// <summary>What the output has to say of the globs there is no room for: each line once, however often the options are read and kept.</summary>
+    public IReadOnlyList<string> NewProblems()
+    {
+        string?[] problems =
+        [
+            Glob.Unused(_watchGlobs, "coverageTools.watch.globs in Tools > Options"),
+            Glob.Unused(_exclude, "coverageTools.exclude in Tools > Options"),
+        ];
+        lock (_told) return problems.OfType<string>().Where(_told.Add).ToArray();
     }
 
     private static string[] Items(string[]? lines) => (lines ?? []).Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();

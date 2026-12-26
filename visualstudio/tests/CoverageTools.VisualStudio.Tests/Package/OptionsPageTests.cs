@@ -99,6 +99,28 @@ public class OptionsPageTests
     }
 
     [Fact]
+    public async Task The_globs_there_is_no_room_for_are_kept_and_told_once_however_often_the_page_is_read_and_kept()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        string[] exclude = [new string('x', 10_000), "**/gen/**"];
+        var page = Page();
+        page.Exclude = exclude;
+        page.SaveSettingsToStorage();
+        await page.FinishPendingWorkAsync();
+
+        var next = Page();
+        next.LoadSettingsFromStorage();
+        next.LoadSettingsFromStorage();
+        next.SaveSettingsToStorage();
+        await next.FinishPendingWorkAsync();
+
+        Assert.Equal(exclude, next.Exclude);
+        string[] told = ["Ignored \"**/gen/**\" in coverageTools.exclude in Tools > Options: the globs of a setting can have 10,000 characters in all."];
+        Assert.Equal(told, page.Problems);
+        Assert.Equal(told, next.Problems);
+    }
+
+    [Fact]
     public async Task Tells_each_time_that_the_options_are_read_or_kept()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();

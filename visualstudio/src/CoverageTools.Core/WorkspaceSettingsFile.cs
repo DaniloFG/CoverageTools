@@ -74,6 +74,7 @@ internal sealed class WorkspaceSettingsFile
                 continue;
             }
             if (value is Strings { HasOthers: true }) log($"Ignored what is not a string in {Prefix}{key} in {path}.");
+            if (key is "watch.globs" or "exclude" && Glob.Unused((string[])value!, $"{Prefix}{key} in {path}") is { } unused) log(unused);
             changes.Add(change);
         }
         return new WorkspaceSettingsFile(changes, values.TryGetValue(Prefix + "run.mode", out var mode) ? ModeOf(mode) : null);

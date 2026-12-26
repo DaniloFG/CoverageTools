@@ -45,7 +45,7 @@ public static class Glob
 
     /// <summary>What to say of the globs of a setting there is no room for; null when there is for all.</summary>
     /// <param name="setting">What it is called, and where it is.</param>
-    internal static string? Unused(IReadOnlyList<string> globs, string setting)
+    public static string? Unused(IReadOnlyList<string> globs, string setting)
     {
         var (_, unused) = ByUse(globs);
         if (unused.Count == 0) return null;

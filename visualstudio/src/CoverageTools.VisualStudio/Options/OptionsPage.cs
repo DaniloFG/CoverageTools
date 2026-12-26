@@ -48,7 +48,10 @@ public sealed class OptionsPage : DialogPage
     /// <summary>Whether there was something to read the options from. <see cref="DialogPage"/> says nothing where there is not.</summary>
     internal bool WasRead { get; private set; }
 
-    /// <summary>What went wrong while the options were read, for the output. The page is read as it is made, before anybody can listen to it.</summary>
+    /// <summary>
+    /// What went wrong while the options were read, and which globs are not used, for the output. The page is read as it is made, before anybody can listen
+    /// to it.
+    /// </summary>
     internal ConcurrentQueue<string> Problems { get; } = new();
 
     [Category(OptionTexts.Run)]
@@ -200,7 +203,7 @@ public sealed class OptionsPage : DialogPage
     public override void LoadSettingsFromStorage()
     {
         base.LoadSettingsFromStorage();
-        Applied?.Invoke(this, EventArgs.Empty);
+        TellApplied();
     }
 
     /// <summary>What cannot be kept is in effect all the same, until Visual Studio closes.</summary>
@@ -212,7 +215,7 @@ public sealed class OptionsPage : DialogPage
         }
         finally
         {
-            Applied?.Invoke(this, EventArgs.Empty);
+            TellApplied();
         }
     }
 
@@ -244,6 +247,12 @@ public sealed class OptionsPage : DialogPage
 
     /// <summary>For an option that was never kept. Without it, the page would stay with what was changed in it and then cancelled.</summary>
     protected override object? GetDefaultPropertyValue(PropertyDescriptor property) => EditedOptions.DefaultOf(property.Name);
+
+    private void TellApplied()
+    {
+        foreach (var problem in _options.NewProblems()) Problems.Enqueue(problem);
+        Applied?.Invoke(this, EventArgs.Empty);
+    }
 
     // The grid finds these by their names. They tell it which lists are not the default, and put the default back.
 

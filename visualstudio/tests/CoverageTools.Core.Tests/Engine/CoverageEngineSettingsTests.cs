@@ -205,14 +205,17 @@ public sealed class CoverageEngineSettingsTests : IDisposable
     [Fact]
     public async Task What_the_file_of_a_folder_sets_wrongly_is_told_with_its_path_once()
     {
-        _bench.Write("/x/lib/.vscode/settings.json", """{ "coverageTools.exclude": 1 }""");
+        const string OfLib = "/x/lib/.vscode/settings.json";
+        _bench.Write(OfLib, $$"""{ "coverageTools.exclude": 1, "coverageTools.watch.globs": ["a.xml", "{{new string('b', 10_000)}}"] }""");
         await _bench.OpenAsync(EngineBench.Solution("/w/api", "/x/lib"));
         Engine.Open(EngineBench.Solution("/w/api", "/x/lib", "/y/other"));
         await Eventually.TrueAsync(() => _bench.Searches == 2);
         Engine.Configure(User);
         await Eventually.TrueAsync(() => _bench.Searches == 3);
-        Assert.Single(_bench.Output, "Ignored coverageTools.exclude in /x/lib/.vscode/settings.json: it must be an array of strings.");
-        Assert.Equal(User.Settings, Searched["/x/lib"]);
+        Assert.Single(_bench.Output, $"Ignored coverageTools.exclude in {OfLib}: it must be an array of strings.");
+        var tooMany = $"Ignored \"{new string('b', 40)}…\" in coverageTools.watch.globs in {OfLib}: the globs of a setting can have 10,000 characters in all.";
+        Assert.Single(_bench.Output, tooMany);
+        Assert.Equal(User.Settings with { WatchGlobs = ["a.xml"] }, Searched["/x/lib"]);
     }
 
     [Fact]
