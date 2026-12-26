@@ -108,7 +108,7 @@ Read the diff before you commit it: it is what changes for the users of both ext
 
 - `samples` and `scenarios`: the `folders` that are open, the files, and what discovery finds: `projects`, `testFiles` by the key of the project, `solutions` with the keys of their projects, and `runnablePaths`, sorted.
   - `resolve`: what each path runs, `target` being `"full"` or the paths of a partial run. A path that ends in `/` is asked for as a directory. `resolveNothing`: the paths that run nothing.
-  - `refresh`: steps, one after the other. Each writes or removes files and gives one `path` to `refreshFile`. Expected: whether all is to be discovered again (`rediscover`) and whether what is known `changed`, with what is known then.
+  - `refresh`: steps, one after the other. Each writes or removes files and gives one `path` to `refreshFile`. Expected: whether the path was `known`, as only such a one is given to `refreshFile` when it is deleted; whether all is to be discovered again (`rediscover`); and whether what is known `changed`, with what is known then.
 - `nodeTools`: a `package.json` and what is next to it, and the project found: its adapter and its name.
 - `markers`: a file name, and whether a file of that name at `app/src/` asks for a new discovery, when all there was is `app/package.json` with `{"jest":{}}`.
 

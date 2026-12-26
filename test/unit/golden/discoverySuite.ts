@@ -71,7 +71,7 @@ async function refreshed(engine: Engine, files: Files, folders: readonly Folder[
       testFiles: portable(Object.fromEntries(after.testFiles), engine), runnablePaths: sorted(after.runnablePaths, engine),
     };
     if (after !== before && (after.projects !== before.projects || after.solutions !== before.solutions)) throw new Error('A refresh changed more than the golden files hold');
-    out.push({ rediscover, changed: after !== before, ...changed });
+    out.push({ known: engine.discovery.isKnown(before, spelled(engine, path)), rediscover, changed: after !== before, ...changed });
   }
   return out;
 }

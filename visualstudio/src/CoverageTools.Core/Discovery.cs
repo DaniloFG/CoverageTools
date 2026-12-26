@@ -69,6 +69,16 @@ public sealed record DiscoveryState
 
     /// <summary>The Python tests that no project lists, as those that a command runs. They make projects, or leave others out, like any other.</summary>
     internal IReadOnlyList<string> OtherPythonTests { get; init; } = [];
+
+    /// <summary>What is known besides <see cref="RunnablePaths"/>, for <see cref="Knows"/>.</summary>
+    internal PathSet OtherKnownPaths { get; init; } = PathSet.Empty;
+
+    /// <summary>
+    /// Whether a project, a solution or a test is at a path or below it. When it is deleted, nothing changes otherwise: one look-up tells, however
+    /// many tests there are.
+    /// </summary>
+    /// <param name="path">Normalized, as that of an event is.</param>
+    internal bool Knows(string path) => RunnablePaths.Contains(path) || OtherKnownPaths.Contains(path);
 }
 
 /// <param name="State">The new state, or the same object when nothing changed.</param>

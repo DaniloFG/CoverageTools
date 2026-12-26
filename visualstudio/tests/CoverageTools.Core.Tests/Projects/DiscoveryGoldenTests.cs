@@ -88,9 +88,15 @@ public class DiscoveryGoldenTests
                 foreach (var file in (step["write"] as JObject)?.Properties() ?? []) files.Write(file.Name, Golden.Text(file.Value), written);
                 foreach (var gone in Golden.Texts(step["remove"])) files.Remove(gone);
 
-                var refresh = discovery.Refresh(state, PathOf((string)step["path"]!), files, CancellationToken.None);
+                var path = PathOf((string)step["path"]!);
+                var refresh = discovery.Refresh(state, path, files, CancellationToken.None);
 
-                var actual = new JObject { ["rediscover"] = refresh.Rediscover, ["changed"] = !ReferenceEquals(refresh.State, state) };
+                var actual = new JObject
+                {
+                    ["known"] = state.Knows(rules.Resolve(path)),
+                    ["rediscover"] = refresh.Rediscover,
+                    ["changed"] = !ReferenceEquals(refresh.State, state),
+                };
                 state = refresh.State;
                 var expected = (JObject)Golden.Expected(step, rules);
                 foreach (var member in Of(state).Properties().Where(member => expected.ContainsKey(member.Name))) actual.Add(member);

@@ -19,6 +19,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
     private readonly FakeDiscovery _finder = new() { Projects = [Tests, Web] };
     private readonly FakeFileEvents _events;
     private readonly ProjectDiscovery _discovery;
+    private Action? _onAsked;
     private bool _isOpen = true;
     private int _readers;
 
@@ -27,6 +28,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
         _events = new FakeFileEvents(PathRules.Posix, path =>
         {
             _asked.Enqueue(path);
+            _onAsked?.Invoke();
             return _files.KindOf(path);
         });
         _events.Watch([Root], new Dictionary<string, IReadOnlyList<string>> { [Root.Path] = Settings.Default.Exclude });
@@ -226,23 +228,36 @@ public sealed class ProjectDiscoveryTests : IDisposable
     [InlineData(FileEventKind.Deleted, "web/moved", true)]
     [InlineData(FileEventKind.Changed, "moved", false)] // A folder in which something changed.
     [InlineData(FileEventKind.Created, "src/Api.Tests", true)]
+    [InlineData(FileEventKind.Created, "web/photo.webp", false)]
+    [InlineData(FileEventKind.Created, "LICENSE", false)]
+    [InlineData(FileEventKind.Created, "gone", false)] // No longer there when the disk is asked.
     [InlineData(FileEventKind.Deleted, "src/Api.Tests", true)]
+    [InlineData(FileEventKind.Deleted, "src/Acme.Json", true)]
+    [InlineData(FileEventKind.Deleted, "src/other", false)]
     [InlineData(FileEventKind.Created, ".", false)]
+    [InlineData(FileEventKind.Deleted, ".", false)]
     [InlineData(FileEventKind.Created, "Page.razor", false)]
     [InlineData(FileEventKind.Deleted, "photo.PNG", false)]
     [InlineData(FileEventKind.Changed, "anywhere/test_a.py", true)]
     [InlineData(FileEventKind.Created, "anywhere/a_test.py", true)]
+    [InlineData(FileEventKind.Deleted, "anywhere/a_test.py", false)]
     [InlineData(FileEventKind.Changed, "anywhere/Test_a.py", false)]
     [InlineData(FileEventKind.Changed, "anywhere/conftest.py", false)]
     [InlineData(FileEventKind.Changed, "T/sub/A.CS", true)]
     [InlineData(FileEventKind.Changed, "T/a.test.js", false)]
     [InlineData(FileEventKind.Deleted, "web/a.test.TSX", true)]
+    [InlineData(FileEventKind.Deleted, "web/other.test.tsx", false)]
     [InlineData(FileEventKind.Deleted, "web/a.test.json", false)]
     [InlineData(FileEventKind.Changed, "web/A.cs", false)]
     [InlineData(FileEventKind.Changed, "whole/A.cs", false)]
     public async Task What_is_looked_at_again(FileEventKind kind, string path, bool isLookedAt)
     {
+        foreach (var file in new[] { "moved/a.txt", "src/Api.Tests/a.txt", "web/photo.webp", "LICENSE" }) _files.Write(file, "");
         _finder.Projects = [Tests, Web, WatcherProject.At("/w/whole") with { Adapter = AdapterId.DotnetVstest, SupportsPartial = false }];
+        _finder.OnDiscover = (request, _, _) => FakeDiscovery.StateOf(request, _finder.Projects) with
+        {
+            RunnablePaths = new PathSet(new[] { ".", "web/moved", "src/Api.Tests", "src/Acme.Json", "web/a.test.TSX" }.Select(_files.At)),
+        };
         await StartAsync();
         Raise(kind, path);
         await IdleAsync();
@@ -294,6 +309,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
     [Fact]
     public async Task A_look_that_finds_that_the_projects_may_be_others_gives_a_search_once_things_are_quiet()
     {
+        _files.Write("moved/a.txt", "");
         await StartAsync();
         _finder.OnRefresh = (state, _, _) => new DiscoveryRefresh(state, true);
         Raise(FileEventKind.Created, "moved");
@@ -442,6 +458,7 @@ public sealed class ProjectDiscoveryTests : IDisposable
         var services = Services();
         _finder.OnDiscover = (request, _, _) => Free("Discover", FakeDiscovery.StateOf(request, _finder.Projects));
         _finder.OnRefresh = (state, _, _) => Free("Refresh", new DiscoveryRefresh(state with { }, false));
+        _onAsked = () => Free("KindOnDisk", 0);
         using (discovery = new ProjectDiscovery(services with
         {
             MakeReader = () => Free("MakeReader", _files),
@@ -451,17 +468,20 @@ public sealed class ProjectDiscoveryTests : IDisposable
         }))
         {
             await discovery.DiscoverAsync().WaitAsync(Limits.Long);
-            await Eventually.TrueAsync(() => !discovery.IsBusy);
-            // Each call has scheduled another search, until which nothing is looked at.
-            var last = discovery;
-            discovery = null;
-            _clock.Advance(TimeSpan.FromMilliseconds(750));
-            await Eventually.TrueAsync(() => !last.IsBusy);
-            discovery = last;
-            Raise(FileEventKind.Changed, "T/A.cs");
-            await Eventually.TrueAsync(() => !last.IsBusy);
+            foreach (var (kind, path) in new[] { (FileEventKind.Changed, "T/A.cs"), (FileEventKind.Created, "moved") })
+            {
+                await Eventually.TrueAsync(() => !discovery.IsBusy);
+                // Each call has scheduled another search, until which nothing is looked at.
+                var last = discovery;
+                discovery = null;
+                _clock.Advance(TimeSpan.FromMilliseconds(750));
+                await Eventually.TrueAsync(() => !last.IsBusy);
+                discovery = last;
+                Raise(kind, path);
+                await Eventually.TrueAsync(() => !last.IsBusy);
+            }
         }
-        Assert.Equal(["Changed", "Discover", "Log", "MakeReader", "Refresh", "Request"], called.Keys.Order());
+        Assert.Equal(["Changed", "Discover", "KindOnDisk", "Log", "MakeReader", "Refresh", "Request"], called.Keys.Order());
         Assert.All(called.Values, Assert.True);
     }
 

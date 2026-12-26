@@ -5166,12 +5166,13 @@
         {
           "write": { "inner/app/gen/y.test.js": "" },
           "path": "inner/app/gen/y.test.js",
-          "expected": { "rediscover": false, "changed": false }
+          "expected": { "known": false, "rediscover": false, "changed": false }
         },
         {
           "write": { "inner/app/b.test.js": "" },
           "path": "inner/app/b.test.js",
           "expected": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5300,12 +5301,13 @@
         {
           "write": { "web/build/gen2.test.js": "" },
           "path": "web/build/gen2.test.js",
-          "expected": { "rediscover": false, "changed": false }
+          "expected": { "known": false, "rediscover": false, "changed": false }
         },
         {
           "write": { "web/more/m.test.js": "", "web/more/build/x.test.js": "" },
           "path": "web/more",
           "expected": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": { "project:${root}/web/package.json": ["${root}/web/a.test.js", "${root}/web/more/m.test.js"] },
@@ -5323,6 +5325,7 @@
           "write": { "web/other/web/more/build/kept.test.js": "" },
           "path": "web/other",
           "expected": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5418,6 +5421,7 @@
           "write": { "web/b.test.js": "" },
           "path": "web/b.test.js",
           "expected": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5440,11 +5444,12 @@
             ]
           }
         },
-        { "path": "web/b.test.js", "expected": { "rediscover": false, "changed": false } },
+        { "path": "web/b.test.js", "expected": { "known": true, "rediscover": false, "changed": false } },
         {
           "write": { "T/Helper.cs": "public class CalcTests { [Fact] public void Adds() { } }" },
           "path": "T/Helper.cs",
           "expected": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5472,6 +5477,7 @@
           "remove": ["T/CalcTests.cs"],
           "path": "T/CalcTests.cs",
           "expected": {
+            "known": true,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5497,12 +5503,13 @@
         {
           "write": { "T/obj/Gen.cs": "public class CalcTests { [Fact] public void Adds() { } }" },
           "path": "T/obj/Gen.cs",
-          "expected": { "rediscover": false, "changed": false }
+          "expected": { "known": false, "rediscover": false, "changed": false }
         },
         {
           "write": { "web/more/c.test.js": "", "web/more/d.js": "" },
           "path": "web/more",
           "expected": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5527,11 +5534,12 @@
             ]
           }
         },
-        { "write": { "web/util.js": "" }, "path": "web/util.js", "expected": { "rediscover": false, "changed": false } },
+        { "write": { "web/util.js": "" }, "path": "web/util.js", "expected": { "known": false, "rediscover": false, "changed": false } },
         {
           "remove": ["web/more"],
           "path": "web/more",
           "expected": {
+            "known": true,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5557,18 +5565,19 @@
         {
           "write": { "web/package.json": "{\"name\":\"web\",\"scripts\":{\"test\":\"jest\"}}" },
           "path": "web/package.json",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": true, "rediscover": true, "changed": false }
         },
         {
           "write": { "web/test_new.py": ["def test_a():", "    assert True", ""] },
           "path": "web/test_new.py",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         },
-        { "remove": ["web/test_new.py"], "path": "web/test_new.py", "expected": { "rediscover": false, "changed": false } },
+        { "remove": ["web/test_new.py"], "path": "web/test_new.py", "expected": { "known": false, "rediscover": false, "changed": false } },
         {
           "write": { "py/tests/test_b.py": ["def test_a():", "    assert True", ""] },
           "path": "py/tests/test_b.py",
           "expected": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5597,6 +5606,7 @@
           "remove": ["py/test_a.py"],
           "path": "py/test_a.py",
           "expected": {
+            "known": true,
             "rediscover": false,
             "changed": true,
             "testFiles": {
@@ -5620,11 +5630,15 @@
             ]
           }
         },
-        { "remove": ["py/tests/test_b.py"], "path": "py/tests/test_b.py", "expected": { "rediscover": true, "changed": false } },
-        { "write": { "a.test.js": "" }, "path": "a.test.js", "expected": { "rediscover": false, "changed": false } },
-        { "remove": ["web"], "path": "web", "expected": { "rediscover": true, "changed": false } },
-        { "path": ".", "expected": { "rediscover": true, "changed": false } },
-        { "path": "../elsewhere/a.test.js", "expected": { "rediscover": false, "changed": false } }
+        {
+          "remove": ["py/tests/test_b.py"],
+          "path": "py/tests/test_b.py",
+          "expected": { "known": true, "rediscover": true, "changed": false }
+        },
+        { "write": { "a.test.js": "" }, "path": "a.test.js", "expected": { "known": false, "rediscover": false, "changed": false } },
+        { "remove": ["web"], "path": "web", "expected": { "known": true, "rediscover": true, "changed": false } },
+        { "path": ".", "expected": { "known": true, "rediscover": true, "changed": false } },
+        { "path": "../elsewhere/a.test.js", "expected": { "known": false, "rediscover": false, "changed": false } }
       ]
     },
     {
@@ -5679,23 +5693,23 @@
         {
           "write": { "packages/c/package.json": "{\"name\":\"c\",\"scripts\":{\"test\":\"jest\"}}", "packages/c/c.test.js": "" },
           "path": "packages/c",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         },
         {
           "write": {
             "more/U/U.csproj": "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /><PackageReference Include=\"xunit\" /></ItemGroup></Project>"
           },
           "path": "more",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         },
-        { "write": { "docs/a.md": "" }, "path": "docs", "expected": { "rediscover": false, "changed": false } },
+        { "write": { "docs/a.md": "" }, "path": "docs", "expected": { "known": false, "rediscover": false, "changed": false } },
         {
           "write": { "scripts/test_s.py": ["def test_a():", "    assert True", ""] },
           "path": "scripts",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         },
-        { "remove": ["sols"], "path": "sols", "expected": { "rediscover": true, "changed": false } },
-        { "remove": ["net"], "path": "net", "expected": { "rediscover": true, "changed": false } }
+        { "remove": ["sols"], "path": "sols", "expected": { "known": true, "rediscover": true, "changed": false } },
+        { "remove": ["net"], "path": "net", "expected": { "known": true, "rediscover": true, "changed": false } }
       ]
     },
     {
@@ -5769,14 +5783,18 @@
         ]
       },
       "refresh": [
-        { "path": "web/tools/gen.py", "expected": { "rediscover": false, "changed": false } },
-        { "path": "T/wwwroot/site.js", "expected": { "rediscover": false, "changed": false } },
-        { "path": "cli/a.test.js", "expected": { "rediscover": false, "changed": false } },
-        { "write": { "legacy/a.test.js": "" }, "path": "legacy/a.test.js", "expected": { "rediscover": false, "changed": false } },
+        { "path": "web/tools/gen.py", "expected": { "known": false, "rediscover": false, "changed": false } },
+        { "path": "T/wwwroot/site.js", "expected": { "known": false, "rediscover": false, "changed": false } },
+        { "path": "cli/a.test.js", "expected": { "known": false, "rediscover": false, "changed": false } },
+        {
+          "write": { "legacy/a.test.js": "" },
+          "path": "legacy/a.test.js",
+          "expected": { "known": false, "rediscover": false, "changed": false }
+        },
         {
           "write": { "legacy/package.json": "{\"scripts\":{\"test\":\"jest\"}}" },
           "path": "legacy/package.json",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         }
       ]
     },
@@ -5811,6 +5829,7 @@
           "write": { "tests/unit/test_b.py": ["def test_a():", "    assert True", ""] },
           "path": "tests/unit/test_b.py",
           "expected": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": { "project:${root}": ["${root}/tests/test_a.py", "${root}/tests/unit/test_b.py"] },
@@ -5827,10 +5846,10 @@
         {
           "write": { "api/tests/test_c.py": ["def test_a():", "    assert True", ""] },
           "path": "api/tests/test_c.py",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         },
-        { "path": "api/tests", "expected": { "rediscover": true, "changed": false } },
-        { "remove": ["api/tests"], "path": "api/tests", "expected": { "rediscover": false, "changed": false } }
+        { "path": "api/tests", "expected": { "known": false, "rediscover": true, "changed": false } },
+        { "remove": ["api/tests"], "path": "api/tests", "expected": { "known": false, "rediscover": false, "changed": false } }
       ]
     },
     {
@@ -5866,19 +5885,20 @@
         ]
       },
       "refresh": [
-        { "path": "api/tests/test_c.py", "expected": { "rediscover": false, "changed": false } },
-        { "path": "api/tests", "expected": { "rediscover": false, "changed": false } },
+        { "path": "api/tests/test_c.py", "expected": { "known": true, "rediscover": false, "changed": false } },
+        { "path": "api/tests", "expected": { "known": true, "rediscover": false, "changed": false } },
         {
           "remove": ["test_a.py"],
           "path": "test_a.py",
           "expected": {
+            "known": true,
             "rediscover": false,
             "changed": true,
             "testFiles": { "project:${root}": ["${root}/api/tests/test_c.py", "${root}/test_b.py"] },
             "runnablePaths": ["${root}", "${root}/api", "${root}/api/tests", "${root}/api/tests/test_c.py", "${root}/test_b.py"]
           }
         },
-        { "remove": ["test_b.py"], "path": "test_b.py", "expected": { "rediscover": true, "changed": false } }
+        { "remove": ["test_b.py"], "path": "test_b.py", "expected": { "known": true, "rediscover": true, "changed": false } }
       ]
     },
     {
@@ -5903,14 +5923,14 @@
         "runnablePaths": ["${root}", "${root}/web", "${root}/web/a.test.js", "${root}/web/package.json"]
       },
       "refresh": [
-        { "write": { "tools/readme.md": "" }, "path": "tools", "expected": { "rediscover": false, "changed": false } },
+        { "write": { "tools/readme.md": "" }, "path": "tools", "expected": { "known": false, "rediscover": false, "changed": false } },
         {
           "write": { "tools/legacy/readme.md": "" },
           "path": "tools/legacy/readme.md",
-          "expected": { "rediscover": false, "changed": false }
+          "expected": { "known": false, "rediscover": false, "changed": false }
         },
-        { "path": "tools/legacy", "expected": { "rediscover": true, "changed": false } },
-        { "path": "tools", "expected": { "rediscover": true, "changed": false } }
+        { "path": "tools/legacy", "expected": { "known": false, "rediscover": true, "changed": false } },
+        { "path": "tools", "expected": { "known": false, "rediscover": true, "changed": false } }
       ]
     },
     {
@@ -5937,17 +5957,17 @@
         {
           "write": { "inner/test_b.py": ["def test_a():", "    assert True", ""] },
           "path": "inner/test_b.py",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         },
         {
           "write": { "inner/more/test_c.py": ["def test_a():", "    assert True", ""] },
           "path": "inner/more",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         },
         {
           "write": { "sub/deep/test_d.py": ["def test_a():", "    assert True", ""] },
           "path": "sub",
-          "expected": { "rediscover": true, "changed": false }
+          "expected": { "known": false, "rediscover": true, "changed": false }
         }
       ]
     },
@@ -5973,11 +5993,23 @@
         "runnablePaths": ["${root}", "${root}/web", "${root}/web/a.test.js", "${root}/web/package.json"]
       },
       "refresh": [
-        { "path": "web/./a.test.js", "expected": { "rediscover": false, "changed": false } },
+        {
+          "path": "web/./a.test.js",
+          "expected": { "known": true, "rediscover": false, "changed": false },
+          "windows": { "known": true, "rediscover": false, "changed": false }
+        },
         {
           "write": { "web/b.test.js": "" },
           "path": "web/./b.test.js",
           "expected": {
+            "known": false,
+            "rediscover": false,
+            "changed": true,
+            "testFiles": { "project:${root}/web/package.json": ["${root}/web/a.test.js", "${root}/web/b.test.js"] },
+            "runnablePaths": ["${root}", "${root}/web", "${root}/web/a.test.js", "${root}/web/b.test.js", "${root}/web/package.json"]
+          },
+          "windows": {
+            "known": false,
             "rediscover": false,
             "changed": true,
             "testFiles": { "project:${root}/web/package.json": ["${root}/web/a.test.js", "${root}/web/b.test.js"] },
@@ -5988,10 +6020,30 @@
           "remove": ["web/a.test.js"],
           "path": "web/src/../a.test.js",
           "expected": {
+            "known": true,
             "rediscover": false,
             "changed": true,
             "testFiles": { "project:${root}/web/package.json": ["${root}/web/b.test.js"] },
             "runnablePaths": ["${root}", "${root}/web", "${root}/web/b.test.js", "${root}/web/package.json"]
+          },
+          "windows": {
+            "known": true,
+            "rediscover": false,
+            "changed": true,
+            "testFiles": { "project:${root}/web/package.json": ["${root}/web/b.test.js"] },
+            "runnablePaths": ["${root}", "${root}/web", "${root}/web/b.test.js", "${root}/web/package.json"]
+          }
+        },
+        {
+          "remove": ["web/b.test.js"],
+          "path": "WEB/B.test.js",
+          "expected": { "known": false, "rediscover": false, "changed": false },
+          "windows": {
+            "known": true,
+            "rediscover": false,
+            "changed": true,
+            "testFiles": { "project:${root}/web/package.json": [] },
+            "runnablePaths": ["${root}", "${root}/web", "${root}/web/package.json"]
           }
         }
       ]

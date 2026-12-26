@@ -55,7 +55,26 @@ internal static class DiscoveryStates
         Request = request,
         Rules = rules,
         OtherPythonTests = otherPythonTests,
+        OtherKnownPaths = new PathSet(OtherKnownPaths(rules, projects, otherPythonTests, solutions.Keys), rules),
     };
+
+    /// <summary>
+    /// The runnable paths end at the workspace folder of a project, which may be in another one. They have no directory of a solution, and nothing of
+    /// the tests that no project lists.
+    /// </summary>
+    private static IEnumerable<string> OtherKnownPaths(
+        PathRules rules, IReadOnlyList<Project> projects, IReadOnlyList<string> otherPythonTests, IEnumerable<string> solutions)
+    {
+        var above = new HashSet<string>(rules.Comparer);
+        foreach (var path in projects.Select(project => project.Directory).Concat(otherPythonTests).Concat(solutions))
+        {
+            foreach (var directory in DiscoveryOwners.DirectoriesAbove(path, rules))
+            {
+                if (!above.Add(directory)) break; // Those above it are there, too.
+            }
+        }
+        return above.Concat(otherPythonTests);
+    }
 
     private static IEnumerable<string> RunnablePaths(
         DiscoveryRequest request, PathRules rules, IReadOnlyList<Project> projects, IReadOnlyDictionary<string, IReadOnlyList<string>> testFiles)

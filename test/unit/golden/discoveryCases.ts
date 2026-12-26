@@ -323,7 +323,10 @@ export const SCENARIOS: readonly Scenario[] = [
     name: 'refresh: a path that is spelled in another way',
     files: { 'web/package.json': JEST('web'), 'web/a.test.js': '' },
     ask: [],
-    refresh: [{ path: 'web/./a.test.js' }, { write: { 'web/b.test.js': '' }, path: 'web/./b.test.js' }, { remove: ['web/a.test.js'], path: 'web/src/../a.test.js' }],
+    refresh: [
+      { path: 'web/./a.test.js' }, { write: { 'web/b.test.js': '' }, path: 'web/./b.test.js' },
+      { remove: ['web/a.test.js'], path: 'web/src/../a.test.js' }, { remove: ['web/b.test.js'], path: 'WEB/B.test.js' },
+    ],
   },
 ];
 

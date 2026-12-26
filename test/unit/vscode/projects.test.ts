@@ -64,8 +64,10 @@ const VSTEST_CSPROJ =
 
 const files = h.files;
 let readers: number;
-/** While set, `find` gives what it found after it (a slow search). */
+/** While set, `find` waits for it (a slow search). */
 let gate: Promise<void> | undefined;
+/** Called with what a search has found, before the search gives it. */
+let onFound: ((found: readonly string[]) => void) | undefined;
 let logs: string[];
 let events: InstanceType<typeof WorkspaceFileEvents>;
 let discovery: InstanceType<typeof ProjectDiscovery>;
@@ -77,11 +79,12 @@ function memoryFs(): VSCodeFsReader {
     async exists(p) { h.io.push(`exists ${p}`); return files.has(p) || [...files.keys()].some(f => f.startsWith(`${p}${nodePath.sep}`)); },
     async find(dir, include, exclude) {
       h.io.push(`find ${dir}`);
+      if (gate) await gate;
       const found = [...files.keys()].filter(f => f.startsWith(`${dir}${nodePath.sep}`)).filter(f => {
         const rel = nodePath.relative(dir, f).split(nodePath.sep).join('/');
         return matchesAny(rel, include) && !matchesAny(rel, exclude);
       }).sort();
-      if (gate) await gate;
+      onFound?.(found);
       return found;
     },
     async statMtime(p) { h.io.push(`stat ${p}`); return files.has(p) ? 1 : undefined; },
@@ -109,13 +112,12 @@ function createImages(from: number, count: number): void {
   }
 }
 
-/** Searches give what they found once the function it gives is called. */
-function slowSearch(): () => void {
-  let open!: () => void;
-  gate = new Promise(resolve => { open = resolve; });
-  return () => {
-    gate = undefined;
-    open();
+/** Does something once a search has found a file, before the search gives it. */
+function whenFound(p: string, act: () => void): void {
+  onFound = found => {
+    if (!found.includes(p)) return;
+    onFound = undefined;
+    act();
   };
 }
 
@@ -139,6 +141,7 @@ beforeEach(async () => {
   h.slowDisk = undefined;
   readers = 0;
   gate = undefined;
+  onFound = undefined;
   logs = [];
   events = new WorkspaceFileEvents({ settingsOf: () => DEFAULT_SETTINGS });
   discovery = new ProjectDiscovery({
@@ -306,56 +309,56 @@ test('a deleted folder with a solution, or with an open folder that has projects
 });
 
 test('what is deleted while a search that found it still runs does not stay', async () => {
-  // The first discovery: until it ends nothing is known.
-  let endSearch = slowSearch();
+  discovery.dispose();
   const fresh = another();
+  const deleteWhenFound = (p: string, more?: () => void): void => whenFound(n(p), () => {
+    files.delete(n(p));
+    fire('delete', n(p));
+    more?.();
+  });
+  // The first discovery: until it ends nothing is known. More changes than are looked at one by one are left to it.
+  deleteWhenFound('/w/web/a.test.js', () => { for (let i = 0; i < 1_000; i++) fire('change', n(`/w/T/F${i}.cs`)); });
   fresh.start();
-  await vi.advanceTimersByTimeAsync(0);
-  files.delete(n('/w/web/a.test.js'));
-  fire('delete', n('/w/web/a.test.js'));
-  endSearch();
   await vi.advanceTimersByTimeAsync(5_000);
+  expect(onFound).toBeUndefined();
   expect(names(fresh)).toEqual(['T', 'web']);
   expect(webTests(fresh)).toEqual([]);
 
   // A later one, which finds a test that was not known until then.
   files.set(n('/w/web/b.test.js'), '');
-  endSearch = slowSearch();
+  deleteWhenFound('/w/web/b.test.js');
   fire('change', n('/w/web/package.json'));
-  await vi.advanceTimersByTimeAsync(1_000);
-  files.delete(n('/w/web/b.test.js'));
-  fire('delete', n('/w/web/b.test.js'));
-  endSearch();
   await vi.advanceTimersByTimeAsync(5_000);
+  expect(onFound).toBeUndefined();
   expect(webTests(fresh)).toEqual([]);
 
   // The search of a folder that was moved in.
   files.set(n('/w/web/more/c.test.js'), '');
   files.set(n('/w/web/more/d.test.js'), '');
-  endSearch = slowSearch();
+  deleteWhenFound('/w/web/more/c.test.js');
   fire('create', n('/w/web/more'));
-  await vi.advanceTimersByTimeAsync(0);
-  files.delete(n('/w/web/more/c.test.js'));
-  fire('delete', n('/w/web/more/c.test.js'));
-  endSearch();
   await vi.advanceTimersByTimeAsync(5_000);
+  expect(onFound).toBeUndefined();
   expect(webTests(fresh)).toEqual(['more/d.test.js']);
   fresh.dispose();
 });
 
-test('a folder that is moved in during the first discovery is found', async () => {
-  const endSearch = slowSearch();
+test('a folder that is moved in while a discovery runs is found', async () => {
+  discovery.dispose();
   const fresh = another();
+  const moveInWhenFound = (found: string, folder: string, file: string, text: string): void => whenFound(n(found), () => {
+    files.set(n(`${folder}/${file}`), text);
+    fire('create', n(folder));
+  });
+  moveInWhenFound('/w/web/a.test.js', '/w/web/more', 'b.test.js', '');
   fresh.start();
-  await vi.advanceTimersByTimeAsync(0);
-  files.set(n('/w/tests/App.Tests/App.Tests.csproj'), VSTEST_CSPROJ);
-  files.set(n('/w/web/more/b.test.js'), '');
-  fire('create', n('/w/tests/App.Tests'));
-  fire('create', n('/w/web/more'));
-  endSearch();
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(webTests(fresh)).toEqual(['a.test.js', 'more/b.test.js']);
+
+  moveInWhenFound('/w/web/a.test.js', '/w/tests/App.Tests', 'App.Tests.csproj', VSTEST_CSPROJ);
+  fire('change', n('/w/web/package.json'));
   await vi.advanceTimersByTimeAsync(5_000);
   expect(names(fresh)).toEqual(['T', 'App.Tests', 'web']);
-  expect(webTests(fresh)).toEqual(['a.test.js', 'more/b.test.js']);
   fresh.dispose();
 });
 
