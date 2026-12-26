@@ -5,8 +5,7 @@
 See [What's included](#whats-included) and [CHANGELOG.md](CHANGELOG.md).
 
 There is also one for Visual Studio 2022 and 2026:
-[Coverage Tools for Visual Studio](https://marketplace.visualstudio.com/items?itemName=DaniloFG.coverage-tools-visual-studio)
-([what it does](visualstudio/README.md)).
+[Coverage Tools for Visual Studio](https://github.com/DaniloFG/CoverageTools/blob/main/visualstudio/README.md).
 
 ## The problem
 

@@ -77,11 +77,18 @@ describe('the page of the Marketplace', () => {
     expect(files.filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
   });
 
-  test('and to the right extensions, as the README of VS Code does', () => {
-    const items = (text: string) => new Set(matches(text, /marketplace\.visualstudio\.com\/items\?itemName=([^)#\s]+)/g));
+  const items = (text: string) => new Set(matches(text, /marketplace\.visualstudio\.com\/items\?itemName=([^)#\s]+)/g));
+
+  test('and to the right extensions', () => {
     const mine = `${publication.publisher}.${publication.identity.internalName}`;
     expect([...items(page)].sort()).toEqual([`${visualStudioCode.publisher}.${visualStudioCode.name}`, mine].sort());
-    expect([...items(read('README.md'))]).toEqual([mine]);
+  });
+
+  // The page of VS Code is out first, and this one is on the Marketplace only once its first publication has gone well.
+  test('the page of VS Code sends people to this one in the repository, where it is from the merge on', () => {
+    const links = matches(read('README.md'), /\[Coverage Tools for Visual Studio\]\(([^)\s]+)\)/g);
+    expect(links).toEqual([`${REPOSITORY}/blob/main/visualstudio/README.md`]);
+    for (const file of ['README.md', 'CHANGELOG.md']) expect([...items(read(file))]).toEqual([]);
   });
 
   test('the file to download has the name that the build gives it', () => {
