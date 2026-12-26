@@ -83,6 +83,9 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - The first test file of a Python project inside another one, and the folder of a
   command of `coverageTools.commands`, now show up in the list of projects as soon
   as they are there. They could be missing until the window was reloaded.
+- A test file that appears while VS Code looks for the projects, as when you
+  switch to a branch with a new project, is no longer left out of the menus and
+  of the runs of its folder until it changes again.
 - Opening a folder with hundreds of Python projects, or of commands in
   `coverageTools.commands`, no longer takes up to a quarter of a minute, and
   hundreds of globs in the settings no longer slow the look through its files.
