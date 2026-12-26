@@ -70,6 +70,12 @@ test('triggers on push to main, on v* tags and manually with a version input', (
   expect(Object.keys(workflow.on).sort()).toEqual(['push', 'workflow_dispatch']);
 });
 
+test('CONTRIBUTING.md names every path that publishes, and what of scripts/ does not', () => {
+  const contributing = readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
+  const section = /^### When the workflow runs$([\s\S]*?)^### /m.exec(contributing)?.[1];
+  for (const pattern of workflow.on.push.paths) expect(section).toContain(`\`${pattern.replace(/^!|\*\*$/g, '')}\``);
+});
+
 test('top-level permissions are read-only and only the publish job can write contents', () => {
   expect(workflow.permissions).toEqual({ contents: 'read' });
   expect(Object.keys(workflow.jobs)).toEqual(['publish']);

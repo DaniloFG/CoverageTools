@@ -40,9 +40,10 @@ The `.github/workflows/publish-extension.yml` workflow lints, builds, checks the
 tests, packages and publishes the extension to the VS Code Marketplace; users get the update
 automatically. It runs:
 
-- **on every merge to `main` that touches what goes into the extension**: `src/`, `scripts/`,
-  `media/`, `docs/images/`, `README.md`, `CHANGELOG.md`, `package.json`, `package-lock.json`
-  and the build files (`esbuild.mjs`, `tsconfig.json`, `.vscodeignore`);
+- **on every merge to `main` that touches what goes into the extension**: `src/`, `media/`,
+  `docs/images/`, `README.md`, `CHANGELOG.md`, `package.json`, `package-lock.json`, the build
+  files (`esbuild.mjs`, `tsconfig.json`, `.vscodeignore`) and `scripts/`, except for those of
+  the Visual Studio extension (`scripts/visualstudio-*` and `scripts/check-vsix.*`);
 - **when a `v*` tag is pushed** (`git tag v0.5.1 && git push origin v0.5.1`), with the version
   of the tag;
 - **manually**, from *Actions → Publish VS Code extension → Run workflow*, with an optional
