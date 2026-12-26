@@ -277,7 +277,7 @@ against them:
 - **One run at a time, unless you ask.** Test runs are separate processes,
   queued so your machine stays usable. Parallel runs are opt-in and limited to
   the cores and free memory of the machine.
-- **Small.** The bundled code is about 100 KB.
+- **Small.** The bundled code is about 130 KB.
 - **No telemetry and no network access.**
 
 ## Settings
