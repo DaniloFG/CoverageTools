@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Description>The coverage engine: discovery, runs, report detection and the accumulated coverage. Knows nothing of Visual Studio.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="$(NewtonsoftJsonVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CoverageTools.Core.Tests" />
+    <InternalsVisibleTo Include="CoverageTools.VisualStudio.Tests" />
+  </ItemGroup>
+
+</Project>

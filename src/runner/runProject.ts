@@ -5,8 +5,10 @@ import type { Adapter, AdapterId, CommandSpec, FsReader, PlanContext, Project, R
 import { unionFileListsInSlices } from '../merge';
 import { formatOf } from '../parsers/load';
 import { FORMAT_PRIORITY, type ReportFormat } from '../parsers/types';
+import { relativeWithin } from '../paths';
 import type { Settings } from '../settings';
 import type { CoverageStore } from '../store';
+import { applyReport } from '../watcher/apply';
 import type { ParserClient } from '../worker/client';
 import { exec } from './exec';
 
@@ -40,13 +42,16 @@ const TEST_FAILURES = /\b[1-9]\d* (?:failed|failing)\b|FAILED \((?:failures|erro
 /** How much of the end of the output is kept to tell the two apart. */
 const OUTPUT_TAIL = 32_768;
 
+/** The exit code of a Microsoft.Testing.Platform application that ran no test. It writes its report all the same. */
+const ZERO_TESTS = 8;
+
 const cancelled = (): RunOutcome => ({ status: 'cancelled' });
 
 /**
  * Runs one project's tests with coverage and loads the report into the store: replaced for a full
- * run, unioned for a partial one. Reports are written to a fresh temp directory outside the workspace,
- * which is always removed, and the watcher is told to ignore the project while it runs. Never rejects:
- * every failure is an outcome.
+ * run, unioned for a partial one, and left as it is when none of the files of the report is there. Reports
+ * are written to a fresh temp directory outside the workspace, which is always removed, and the watcher is
+ * told to ignore the project while it runs. Never rejects: every failure is an outcome.
  */
 export async function runProject(project: Project, target: RunTarget, deps: RunDeps, signal: AbortSignal): Promise<RunOutcome> {
   if (signal.aborted) return cancelled();
@@ -79,10 +84,12 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
 
     // When the adapter scans the project itself, reports already there are left over from earlier runs:
     // only files that are new or changed since this snapshot count.
-    const insideTmp = isInside(plan.reportSearchDir, tmpDir);
+    const insideTmp = relativeWithin(tmpDir, plan.reportSearchDir) !== undefined;
     const before = insideTmp ? undefined : await scanReports(plan.reportSearchDir);
     if (signal.aborted) return cancelled();
 
+    const canBeEmpty = project.adapter === 'dotnet-mtp' && target.kind === 'partial';
+    let empty = 0;
     let failedCode: number | null | undefined;
     let tail = '';
     const onOutput = (chunk: string): void => {
@@ -98,9 +105,14 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
         return { status: 'spawn-error', message: `Could not start ${step.command}: ${messageOf(e)}`, hint: plan.hint };
       }
       if (signal.aborted) return cancelled();
+      if (canBeEmpty && code === ZERO_TESTS) {
+        empty++;
+        continue;
+      }
       // A failing step does not stop the next ones: a later step may still turn its output into a report.
       if (code !== 0 && failedCode === undefined && !step.ignoreFailure) failedCode = code;
     }
+    if (empty === plan.steps.length) return { status: 'no-report', hint: 'No test matched the selection.' };
 
     const candidates = await findReports(plan.reportSearchDir, before);
     if (signal.aborted) return cancelled();
@@ -111,10 +123,13 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     const errors: string[] = [];
     const roots = rootsFor(project, deps.roots);
     const all = plan.unionReports === true;
+    const reports = all ? candidates.filter(c => formatOf(c) === formatOf(candidates[0])) : candidates;
     const loaded: Array<Awaited<ReturnType<typeof deps.parser.parse>>> = [];
-    for (const report of all ? candidates.filter(c => formatOf(c) === formatOf(candidates[0])) : candidates) {
+    const loadedFrom: string[] = [];
+    for (const report of reports) {
       try {
         loaded.push(await deps.parser.parse(report, roots));
+        loadedFrom.push(report);
         if (!all) break;
       } catch (e) {
         if (signal.aborted) return cancelled();
@@ -129,10 +144,19 @@ export async function runProject(project: Project, target: RunTarget, deps: RunD
     let files = loaded[0].files;
     for (const more of loaded.slice(1)) files = await unionFileListsInSlices(files, more.files);
     if (signal.aborted) return cancelled();
-    if (target.kind === 'full') deps.store.replace(project.key, files);
-    else await deps.store.unionInSlices(project.key, files);
-    if (all && (errors.length > 0 || loaded.length < plan.steps.length)) {
-      deps.output(`Warning: ${loaded.length} of ${plan.steps.length} coverage reports were loaded; coverage of some selected tests is missing.\n`);
+    const dropped = loaded.reduce((sum, report) => sum + report.dropped, 0);
+    if (files.length === 0 && dropped > 0) {
+      // Stores nothing, whatever the target, and says why.
+      await applyReport(deps.store, project.key, { files, dropped }, loadedFrom.join(', '), line => deps.output(`${line}\n`));
+    } else if (target.kind === 'full') {
+      deps.store.replace(project.key, files);
+    } else {
+      await deps.store.unionInSlices(project.key, files);
+    }
+    // One for each step that ran tests at least; a step may write several.
+    const expected = Math.max(plan.steps.length - empty, reports.length);
+    if (all && loaded.length < expected) {
+      deps.output(`Warning: ${loaded.length} of ${expected} coverage reports were loaded; coverage of some selected tests is missing.\n`);
     }
 
     if (failedCode !== undefined && THRESHOLD_MESSAGE.test(tail) && !TEST_FAILURES.test(tail)) {
@@ -174,11 +198,6 @@ function describe(step: CommandSpec): string {
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
-}
-
-function isInside(child: string, parent: string): boolean {
-  const rel = path.relative(parent, path.resolve(child));
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
 interface Found { format: ReportFormat; mtimeMs: number; size: number; ino: number }

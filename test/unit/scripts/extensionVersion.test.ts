@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { expect, test } from 'vitest';
 import { nextExtensionVersion } from '../../../scripts/extension-version.mjs';
 
@@ -17,4 +19,11 @@ test('the tags argument is optional', () => {
 
 test('an invalid file version throws', () => {
   expect(() => nextExtensionVersion('1.0')).toThrow();
+});
+
+test.each(['relesed', 'released 0.1.0'])('"%s" is an error, not a version that would stop the publication', (args) => {
+  const script = path.resolve(__dirname, '../../../scripts/extension-version.mjs');
+  const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args.split(' ')], { encoding: 'utf8' });
+  expect({ status, stdout }).toEqual({ status: 1, stdout: '' });
+  expect(stderr).toMatch(/^Usage: /);
 });

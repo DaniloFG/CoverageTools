@@ -10,6 +10,8 @@ export interface ParseContext {
   reportDir: string;
   /** Workspace folder roots; relative paths are tried against each. */
   roots: readonly string[];
+  /** Where each of `roots` really is, in their order: a tool may write that for one that was opened by the letter of a network drive, or through a link. */
+  realRoots?(): readonly string[];
   fileExists(p: string): boolean;
   /**
    * The path rules report paths are resolved with; the platform's when omitted. Tests set

@@ -146,6 +146,83 @@ test('an unreadable report yields bad-report and keeps the previous data', async
   expect(seenTmpDirs.every(d => !existsSync(d))).toBe(true);
 });
 
+/** A run whose steps do nothing: the reports are there, `[path in the temp directory, text]`, and `output` is what it prints. */
+async function runWithReports(target: RunTarget, ...reports: ReadonlyArray<readonly [name: string, text: string]>): Promise<{ status: string; output: string[] }> {
+  planFor = ctx => {
+    for (const [name, text] of reports) {
+      mkdirSync(path.dirname(path.join(ctx.tmpDir, name)), { recursive: true });
+      writeFileSync(path.join(ctx.tmpDir, name), text);
+    }
+    return { steps: [{ command: NODE, args: ['-e', ''], cwd: root }], reportSearchDir: ctx.tmpDir, hint: '', unionReports: reports.length > 1 };
+  };
+  const output: string[] = [];
+  const { status } = await runProject(project, target, deps({ output: chunk => output.push(chunk) }), live());
+  return { status, output };
+}
+
+const ELSEWHERE = 'TN:\nSF:/ci/src/a.js\nDA:1,1\nend_of_record\nSF:/ci/src/b.js\nDA:1,0\nend_of_record\n';
+
+test.each<RunTarget>([full, { kind: 'partial', paths: ['/w'] }])('a $kind run whose report is about files that are not there keeps the earlier coverage and says so', async target => {
+  store.replace(project.key, [file(srcB, [[1, 1]])]);
+  const { status, output } = await runWithReports(target, ['lcov.info', ELSEWHERE]);
+  expect(status).toBe('ok');
+  expect(store.merged().map(e => e.path)).toEqual([srcB]);
+  expect(output.at(-1)).toBe(`Kept the earlier coverage: none of the 2 file(s) in ${path.join(seenTmpDirs[0], 'lcov.info')} could be found in the workspace (paths outside the workspace, or files that no longer exist).\n`);
+});
+
+test('of several reports, all are named when none of their files is there, and nothing is said when one is', async () => {
+  store.replace(project.key, [file(srcB, [[1, 1]])]);
+  const none = await runWithReports(full, ['1/lcov.info', ELSEWHERE], ['2/lcov.info', ELSEWHERE]);
+  expect(none.output.at(-1)).toMatch(/^Kept the earlier coverage: none of the 4 file\(s\) in .+lcov\.info, .+lcov\.info could be found in the workspace /);
+  expect(store.merged().map(e => e.path)).toEqual([srcB]);
+
+  const some = await runWithReports(full, ['1/lcov.info', ELSEWHERE], ['2/lcov.info', lcov(1)]);
+  expect(some.output.join('')).not.toContain('Kept');
+  expect(store.merged().map(e => e.path)).toEqual([srcA]);
+});
+
+test('a report without files is about no file: a full run leaves the project without coverage', async () => {
+  store.replace(project.key, [file(srcB, [[1, 1]])]);
+  const { status, output } = await runWithReports(full, ['lcov.info', 'TN:\n']);
+  expect(status).toBe('ok');
+  expect(output.join('')).not.toContain('Kept');
+  expect(store.merged()).toEqual([]);
+});
+
+/** A project on Microsoft.Testing.Platform, whose applications exit with code 8 when they ran no test. */
+const onPlatform: Project = { ...project, adapter: 'dotnet-mtp', ecosystem: 'dotnet' };
+const platformDeps = (over: Partial<RunDeps> = {}): RunDeps => deps({ adapters: new Map<AdapterId, Adapter>([['dotnet-mtp', fakeAdapter]]), ...over });
+const exits = (code: number): CommandSpec => ({ command: NODE, args: ['-e', `process.exit(${code})`], cwd: root });
+
+test.each([['with a report', true], ['without one', false]])('a selection in which Microsoft.Testing.Platform found no test, %s, says so and changes nothing', async (_name, reported) => {
+  store.replace(project.key, [file(srcB, [[1, 1]])]);
+  planFor = ctx => ({
+    steps: [reported ? writeLcov(path.join(ctx.tmpDir, 'lcov.info'), 0, { exitCode: 8 }) : exits(8)], reportSearchDir: ctx.tmpDir, hint: 'adapter hint',
+  });
+  expect(await runProject(onPlatform, partial(), platformDeps(), live())).toEqual({ status: 'no-report', hint: 'No test matched the selection.' });
+  expect(store.merged().map(e => e.path)).toEqual([srcB]);
+});
+
+test.each([
+  ['the others ran', 0, { status: 'ok' }],
+  ['the others failed', 2, { status: 'tests-failed', message: 'A step exited with code 2' }],
+])('a run without a test among those of a split selection is no failure and lacks no report: %s', async (_name, exitCode, outcome) => {
+  const output: string[] = [];
+  planFor = ctx => ({
+    steps: [exits(8), writeLcov(path.join(ctx.tmpDir, 'lcov.info'), 3, { exitCode }), exits(8)], reportSearchDir: ctx.tmpDir, hint: '', unionReports: true,
+  });
+  expect(await runProject(onPlatform, partial(), platformDeps({ output: chunk => output.push(chunk) }), live())).toEqual(outcome);
+  expect(linesOf(srcA)).toEqual([[1, 3], [2, 0]]);
+  expect(output.join('')).not.toContain('Warning');
+});
+
+test('exit code 8 is a failure like any other in a full run, and from another tool', async () => {
+  planFor = ctx => ({ steps: [writeLcov(path.join(ctx.tmpDir, 'lcov.info'), 1, { exitCode: 8 })], reportSearchDir: ctx.tmpDir, hint: '' });
+  const failure = { status: 'tests-failed', message: 'A step exited with code 8' };
+  expect(await runProject(onPlatform, full, platformDeps(), live())).toEqual(failure);
+  expect(await runProject(project, partial(), deps(), live())).toEqual(failure);
+});
+
 test('the report is picked by format priority, ignoring coverage.py data, then by modification time', async () => {
   const istanbul = (count: number) => JSON.stringify({
     [srcA]: { path: srcA, statementMap: { 0: { start: { line: 1, column: 0 }, end: { line: 1, column: 4 } } }, fnMap: {}, branchMap: {}, s: { 0: count }, f: {}, b: {} },
@@ -436,4 +513,22 @@ test('a full plan with unionReports joins its reports and replaces the project w
   });
   expect((await runProject(project, { kind: 'full' }, deps(), live())).status).toBe('ok');
   expect(store.merged().map(e => [e.path, e.summary.statements])).toEqual([[srcA, { covered: 2, total: 3 }]]);
+});
+
+test.each([
+  ['a step that wrote nothing', 3, [1], '1 of 3'],
+  ['a report cut short next to a step that wrote nothing', 3, [1, 0], '1 of 3'],
+  ['a report cut short', 2, [1, 0], '1 of 2'],
+  ['one of the three reports of a single step cut short', 1, [1, 0, 1], '2 of 3'],
+])('a plan with unionReports tells how many reports were loaded: %s', async (_name, steps, reports, loaded) => {
+  const output: string[] = [];
+  const script = 'const fs = require("fs"); const [dir, ...texts] = process.argv.slice(1);'
+    + 'texts.forEach((text, i) => { fs.mkdirSync(dir + "/" + i); fs.writeFileSync(dir + "/" + i + "/lcov.info", text); });';
+  planFor = ctx => ({
+    steps: Array.from({ length: steps }, (_, i): CommandSpec =>
+      ({ command: NODE, args: ['-e', script, ctx.tmpDir, ...(i === 0 ? reports.map(whole => lcov(1, whole === 1)) : [])], cwd: root })),
+    reportSearchDir: ctx.tmpDir, hint: '', unionReports: true,
+  });
+  expect(await runProject(project, partial(), deps({ output: chunk => output.push(chunk) }), live())).toEqual({ status: 'ok' });
+  expect(output.at(-1)).toBe(`Warning: ${loaded} coverage reports were loaded; coverage of some selected tests is missing.\n`);
 });

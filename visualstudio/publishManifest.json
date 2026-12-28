@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/vsix-publish",
+  "identity": {
+    "internalName": "coverage-tools-visual-studio"
+  },
+  "publisher": "DaniloFG",
+  "overview": "README.md",
+  "assetFiles": [
+    { "pathOnDisk": "images/window.png", "targetPath": "images/window.png" },
+    { "pathOnDisk": "images/picker.png", "targetPath": "images/picker.png" },
+    { "pathOnDisk": "images/editor.png", "targetPath": "images/editor.png" },
+    { "pathOnDisk": "images/solution-explorer.png", "targetPath": "images/solution-explorer.png" }
+  ],
+  "categories": ["testing", "coding"],
+  "priceCategory": "free",
+  "private": false,
+  "qna": true,
+  "repo": "https://github.com/DaniloFG/CoverageTools"
+}

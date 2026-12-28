@@ -102,17 +102,50 @@ function unionTwo(a: FileCoverageData, b: FileCoverageData): FileCoverageData {
   };
 }
 
+/**
+ * The sum of the parts of a file, whose list it takes over, with a pause after each addition. Neighbours are
+ * added up first, then those sums: one part after the other onto a single sum would copy it for each of them.
+ */
+function* added(parts: FileCoverageData[]): Generator<void, FileCoverageData> {
+  for (let count = parts.length; count > 1; count = Math.ceil(count / 2)) {
+    for (let i = 0; i + 1 < count; i += 2) {
+      parts[i / 2] = unionTwo(parts[i], parts[i + 1]);
+      yield;
+    }
+    if (count % 2 === 1) parts[(count - 1) / 2] = parts[count - 1];
+  }
+  return parts[0];
+}
+
+/** The union of two file lists, with the pauses of `added` and some while it goes through the lists. */
+function* listsAdded(a: readonly FileCoverageData[], b: readonly FileCoverageData[]): Generator<void, FileCoverageData[]> {
+  const byPath = new Map<string, FileCoverageData[]>();
+  for (const list of [a, b]) {
+    for (let i = 0; i < list.length; i++) {
+      const parts = byPath.get(list[i].path);
+      if (parts === undefined) byPath.set(list[i].path, [list[i]]);
+      else parts.push(list[i]);
+      if ((i & 15) === 15) yield;
+    }
+  }
+  const files: FileCoverageData[] = [];
+  for (const parts of byPath.values()) files.push(parts.length === 1 ? parts[0] : yield* added(parts));
+  return files;
+}
+
+/** Works through without a pause. */
+function atOnce<T>(work: Generator<void, T>): T {
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
 /** Unions the coverage of several parts of the same file. Inputs are never modified. */
 export function unionFiles(parts: readonly FileCoverageData[]): FileCoverageData {
   if (parts.length === 0) throw new Error('unionFiles needs at least one part');
-  let result = parts[0];
-  for (let p = 1; p < parts.length; p++) {
-    if (parts[p].path !== result.path) {
-      throw new Error(`unionFiles got different paths: ${result.path} and ${parts[p].path}`);
-    }
-    result = unionTwo(result, parts[p]);
-  }
-  return result;
+  const other = parts.find(part => part.path !== parts[0].path);
+  if (other !== undefined) throw new Error(`unionFiles got different paths: ${parts[0].path} and ${other.path}`);
+  return atOnce(added([...parts]));
 }
 
 /**
@@ -120,14 +153,7 @@ export function unionFiles(parts: readonly FileCoverageData[]): FileCoverageData
  * Order: first appearance across `a` then `b`.
  */
 export function unionFileLists(a: readonly FileCoverageData[], b: readonly FileCoverageData[]): FileCoverageData[] {
-  const byPath = new Map<string, FileCoverageData>();
-  for (const list of [a, b]) {
-    for (const f of list) {
-      const existing = byPath.get(f.path);
-      byPath.set(f.path, existing ? unionTwo(existing, f) : f);
-    }
-  }
-  return [...byPath.values()];
+  return atOnce(listsAdded(a, b));
 }
 
 export interface SliceOptions {
@@ -149,18 +175,13 @@ export const DEFAULT_SLICES: SliceOptions = {
 export async function unionFileListsInSlices(
   a: readonly FileCoverageData[], b: readonly FileCoverageData[], options: SliceOptions = DEFAULT_SLICES,
 ): Promise<FileCoverageData[]> {
-  const byPath = new Map<string, FileCoverageData>();
+  const work = listsAdded(a, b);
   let sliceStart = performance.now();
-  for (const list of [a, b]) {
-    for (let i = 0; i < list.length; i++) {
-      const f = list[i];
-      const existing = byPath.get(f.path);
-      byPath.set(f.path, existing ? unionTwo(existing, f) : f);
-      if ((i & 15) === 15 && performance.now() - sliceStart >= options.sliceMs) {
-        await options.yieldToLoop();
-        sliceStart = performance.now();
-      }
-    }
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+    if (performance.now() - sliceStart < options.sliceMs) continue;
+    await options.yieldToLoop();
+    sliceStart = performance.now();
   }
-  return [...byPath.values()];
 }

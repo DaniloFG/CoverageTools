@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { Project, RunTarget } from '../adapters/types';
+import { pathKey } from '../paths';
 import type { RunOutcome } from './runProject';
 
 export interface RunItem { project: Project; target: RunTarget }
@@ -10,8 +11,9 @@ export interface BatchDeps {
   run(item: RunItem, signal: AbortSignal): Promise<RunOutcome>;
   /** The `n`-th item (1-based) of `total` starts; not called for items cancelled before they start. */
   onStart?(item: RunItem, n: number, total: number): void;
-  /** An item `onStart` was called for has settled. */
+  /** An item `onStart` was called for has settled. When this throws, the run keeps its outcome and `warn` is told. */
   onEnd?(item: RunItem): void;
+  warn?(message: string): void;
   /** Items claimed there (see `InFlight.claim`) are released as each one settles. */
   inFlight?: InFlight;
 }
@@ -45,11 +47,6 @@ export class InFlight {
   }
 }
 
-const isUnder = (child: string, parent: string): boolean => {
-  const rel = path.relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-};
-
 /**
  * One item per project, in order of first appearance: a full run of a project covers its partial
  * runs; partial runs of the same project become one with the union of their paths, leaving out any
@@ -61,13 +58,28 @@ export function mergeRunItems(items: readonly RunItem[]): RunItem[] {
     let entry = byProject.get(project.key);
     if (entry === undefined) byProject.set(project.key, entry = { project, full: false, paths: [] });
     if (target.kind === 'full') entry.full = true;
-    else entry.paths.push(...target.paths);
+    else for (const p of target.paths) entry.paths.push(p);
   }
-  return [...byProject.values()].map(({ project, full, paths }): RunItem => {
-    if (full) return { project, target: { kind: 'full' } };
-    const unique = [...new Set(paths)];
-    return { project, target: { kind: 'partial', paths: unique.filter(p => !unique.some(o => o !== p && isUnder(p, o))) } };
-  });
+  return [...byProject.values()].map(({ project, full, paths }): RunItem =>
+    ({ project, target: full ? { kind: 'full' } : { kind: 'partial', paths: outermost(paths) } }));
+}
+
+/** The paths, each once and in the spelling that comes first, that do not lie inside another one of them. */
+function outermost(paths: readonly string[]): string[] {
+  const byPlace = new Map<string, string>();
+  for (const p of paths) {
+    // Resolved, as a folder may come with a separator at its end.
+    const place = pathKey(path.resolve(p));
+    if (!byPlace.has(place)) byPlace.set(place, p);
+  }
+  // Each path is looked up by the folders above it: compared with one another, thousands of selected files would take minutes.
+  const isInside = (place: string): boolean => {
+    for (let dir = path.dirname(place); dir !== place; place = dir, dir = path.dirname(place)) {
+      if (byPlace.has(dir)) return true;
+    }
+    return false;
+  };
+  return [...byPlace].filter(([place]) => !isInside(place)).map(([, p]) => p);
 }
 
 /**
@@ -97,24 +109,55 @@ export function runBatch(items: readonly RunItem[], deps: BatchDeps): Promise<Ru
       return { item, outcome: { status: 'spawn-error', message: messageOf(e) } };
     } finally {
       deps.inFlight?.release(item);
-      if (starts) deps.onEnd?.(item);
+      if (starts) ended(item);
     }
   }, exclusiveKey(item.project))));
+
+  function ended(item: RunItem): void {
+    try {
+      deps.onEnd?.(item);
+    } catch (e) {
+      deps.warn?.(`The progress of the runs could not be shown: ${messageOf(e)}`);
+    }
+  }
 }
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** Logs process output line by line (a log channel stamps every entry); `flush` logs an unfinished last line. */
+/** The longest text that is logged at once, and so the most that is kept of a line that may never end, such as a progress of dots. */
+const MAX_LOGGED = 65_536;
+
+/** Logs process output line by line (a log channel stamps every entry), and a long line in pieces; `flush` logs an unfinished last line. */
 export function lineLogger(log: (msg: string) => void): { write(chunk: string): void; flush(): void } {
   let rest = '';
+  let isBegun = false;
+  /** Logs the pieces that have more of the line after them, and gives what comes after them. */
+  const logPieces = (line: string): string => {
+    let at = 0;
+    for (; line.length - at > MAX_LOGGED; at += MAX_LOGGED) log(line.slice(at, at + MAX_LOGGED));
+    isBegun ||= at > 0;
+    return at === 0 ? line : line.slice(at);
+  };
+  const logEnd = (line: string): void => {
+    const end = logPieces(line);
+    // Nothing may be left of a line whose pieces are logged.
+    if (end !== '' || !isBegun) log(end);
+    isBegun = false;
+  };
   return {
     write(chunk) {
-      const lines = (rest + chunk).split(/\r?\n/);
-      rest = lines.pop() ?? '';
-      for (const line of lines) log(line);
+      // Only the new text is searched: a line may come in thousands of pieces.
+      if (chunk.includes('\n')) {
+        const lines = (rest + chunk).split(/\r?\n/);
+        rest = lines.pop() ?? '';
+        lines.forEach(logEnd);
+      } else {
+        rest += chunk;
+      }
+      rest = logPieces(rest);
     },
     flush() {
-      if (rest !== '') log(rest);
+      if (rest !== '') logEnd(rest);
       rest = '';
     },
   };

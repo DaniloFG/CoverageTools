@@ -136,7 +136,6 @@ test('partial plan adds the framework filter for the test classes of the files a
   const project = await detected(fs);
   const single = await dotnetMtpAdapter.plan(project, { kind: 'partial', paths: [path.join(dir, 'CalcTests.cs')] }, ctx(fs));
   expect(single.steps[0].args).toEqual(['run', '--project', csproj, '--no-launch-profile', '--', ...COVERAGE_ARGS, '--filter-class', 'Calc.Tests.CalcTests']);
-  // A filter can match nothing, and then no report is written either.
   expect(single.hint).toBe(PARTIAL_HINT);
 
   const folder = await dotnetMtpAdapter.plan(project, { kind: 'partial', paths: [dir] }, ctx(fs, { dotnetExtraArgs: ['--x'] }));
@@ -146,7 +145,32 @@ test('partial plan adds the framework filter for the test classes of the files a
 
   const helper = path.join(dir, 'Helper.cs');
   const none = await dotnetMtpAdapter.plan(project, { kind: 'partial', paths: [helper] }, ctx(memoryFs({ [csproj]: XUNIT3, [helper]: 'class Helper {}' })));
-  expect(none).toEqual({ steps: [], reportSearchDir: tmp, hint: 'No test classes were found in the selected files, so there is nothing to run.' });
+  expect(none).toEqual({
+    steps: [], reportSearchDir: tmp,
+    hint: 'The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes.',
+  });
+});
+
+test('a TUnit class without tests of its own is a test class only with [InheritsTests]', async () => {
+  const at = (name: string): string => path.join(dir, 'Contracts', name);
+  const fs = memoryFs({
+    [csproj]: '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="TUnit" /></ItemGroup></Project>',
+    [at('StorageContract.cs')]: 'namespace N; public abstract class StorageContract { [Test] public async Task Reads() { } }',
+    [at('PlainStorageTests.cs')]: 'namespace N; public class PlainStorageTests : StorageContract { }',
+    [at('Sqlite.cs')]: 'namespace N; [InheritsTests] public class Sqlite : StorageContract { }',
+  });
+  const project = await detected(fs);
+  expect(await dotnetMtpAdapter.isTestFile(project, at('PlainStorageTests.cs'), fs)).toBe(false);
+  expect(await dotnetMtpAdapter.isTestFile(project, at('Sqlite.cs'), fs)).toBe(true);
+  expect(await dotnetMtpAdapter.isTestFile(project, at('StorageContract.cs'), fs)).toBe(true);
+
+  for (const p of [project, { ...project, meta: {} }]) {
+    const folder = await dotnetMtpAdapter.plan(p, { kind: 'partial', paths: [path.join(dir, 'Contracts')] }, ctx(fs));
+    expect(folder.steps[0].args.slice(-2)).toEqual(['--treenode-filter', '/*/N/Sqlite/*']);
+    const plain = await dotnetMtpAdapter.plan(p, { kind: 'partial', paths: [at('PlainStorageTests.cs')] }, ctx(fs));
+    expect(plain.steps).toEqual([]);
+    expect(plain.hint).toMatch(/^The selected files have no test class to run\./);
+  }
 });
 
 test('isTestFile accepts .cs files with test attributes inside the project, outside bin/ and obj/', async () => {
@@ -155,6 +179,7 @@ test('isTestFile accepts .cs files with test attributes inside the project, outs
     [csproj]: XUNIT3,
     [path.join(dir, 'CalcTests.cs')]: tests,
     [path.join(dir, 'Helper.cs')]: 'public class Helper {}',
+    [path.join(dir, '..shared', 'CalcTests.cs')]: tests,
     [path.join(dir, 'obj', 'X.cs')]: tests,
     [path.join(dir, 'bin', 'X.cs')]: tests,
     [path.resolve('/w/Other/CalcTests.cs')]: tests,
@@ -162,6 +187,7 @@ test('isTestFile accepts .cs files with test attributes inside the project, outs
   const project = await detected(fs);
   const is = (p: string) => dotnetMtpAdapter.isTestFile(project, p, fs);
   expect(await is(path.join(dir, 'CalcTests.cs'))).toBe(true);
+  expect(await is(path.join(dir, '..shared', 'CalcTests.cs'))).toBe(true);
   expect(await is(path.join(dir, 'Helper.cs'))).toBe(false);
   expect(await is(path.join(dir, 'obj', 'X.cs'))).toBe(false);
   expect(await is(path.join(dir, 'bin', 'X.cs'))).toBe(false);

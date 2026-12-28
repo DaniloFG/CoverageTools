@@ -1,0 +1,8 @@
+<Project>
+
+  <ItemGroup>
+    <!-- Nothing here uses the network: an implicit using would hide it if something did. -->
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+
+</Project>

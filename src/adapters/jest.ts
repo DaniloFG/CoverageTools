@@ -36,7 +36,7 @@ export const jestAdapter: Adapter = {
       ecosystem: 'node',
       dir,
       definingFile: pkgFile,
-      name: typeof pkg.name === 'string' && pkg.name !== '' ? pkg.name : path.basename(dir),
+      name: typeof pkg.name === 'string' && pkg.name !== '' ? pkg.name : path.basename(dir) || dir,
       supportsPartial: true,
       meta: {},
     } satisfies Project;

@@ -219,6 +219,12 @@ test('node --test keeps the pre and post scripts, a redirection with its env, an
   expect(steps[1].env).toMatchObject({ A: '1' });
 });
 
+test('node --test: a pre or post script that is no text is not run, as npm has none then', async () => {
+  const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { pretest: ['tsc'], test: 'node --test', posttest: 1 } }) });
+  const { steps } = await nodeGenericAdapter.plan(project, { kind: 'full' }, ctx(fs, {}, 'function'));
+  expect(steps.map(s => s.command)).toEqual([`node --test ${NATIVE} ${DEFAULT_REPORTER}`]);
+});
+
 test('c8 still collects when Node cannot write LCOV or the line is not one plain node --test', async () => {
   const command = async (test: string, reporter: string) => {
     const { project, fs } = await projectOf({ [pkgFile]: pkg({ scripts: { test, unit: 'node --test' } }) });

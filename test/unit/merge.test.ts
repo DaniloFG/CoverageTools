@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { EOL, FileBuilder } from '../../src/model';
-import { unionFileLists, unionFiles } from '../../src/merge';
+import { EOL, FileBuilder, type FileCoverageData } from '../../src/model';
+import { unionFileLists, unionFileListsInSlices, unionFiles } from '../../src/merge';
+import { processorSeconds } from './adapters/processorTime';
 import { declRanges, decls, file, lines } from './helpers';
 
 test('union sums matching records and keeps unmatched ones from both sides', () => {
@@ -57,6 +58,47 @@ test('union of three parts sums all of them and saturates', () => {
   ]);
   expect(u.path).toBe('/w/a.ts');
   expect(lines(u)).toEqual([[1, 0xffffffff], [2, 3]]);
+});
+
+test.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('however many parts are added up, here %i, the first one gives the range and none is lost', count => {
+  const parts = Array.from({ length: count }, (_, i) => {
+    const b = new FileBuilder('/w/a.ts');
+    b.addLine(1, 1);
+    b.addLine(100 - i, i);
+    b.addBranch(1, 0, i % 2, 1);
+    b.addDeclaration('f', 1, i, 9, i, 1);
+    return b.build();
+  });
+  const u = unionFiles(parts);
+  expect(lines(u)).toEqual([[1, count], ...parts.map((_, i) => [100 - i, i]).reverse()]);
+  expect(Array.from(u.branches)).toEqual([1, 0, 0, Math.ceil(count / 2), ...(count > 1 ? [1, 0, 1, Math.floor(count / 2)] : [])]);
+  expect(declRanges(u)).toEqual([['f', 1, 0, 9, 0, count]]);
+  expect(unionFileLists(parts.slice(0, 4), parts.slice(4))).toEqual([u]);
+});
+
+test('unionFiles takes the parts of one file only', () => {
+  expect(() => unionFiles([])).toThrow('unionFiles needs at least one part');
+  const parts = ['/w/a.ts', '/w/a.ts', '/w/a.ts', '/w/b.ts', '/w/c.ts'].map(path => file(path, [[1, 1]]));
+  expect(() => unionFiles(parts)).toThrow('unionFiles got different paths: /w/a.ts and /w/b.ts');
+});
+
+// As in a report with an entry for each class or function of a generated file.
+test('a file that comes twenty thousand times costs what its lines do', async () => {
+  const parts = Array.from({ length: 20_000 }, (_, i) => file('/w/a.ts', Array.from({ length: 5 }, (_, k) => [5 * i + k + 1, 1] as const)));
+  // Not `toEqual`, which would take minutes to describe a difference among so many.
+  const hasAll = (union: FileCoverageData): boolean =>
+    union.statements.length === 100_000 * 5 && lines(union).every(([line, count], i) => line === i + 1 && count === 1);
+  expect(await processorSeconds(() => expect(hasAll(unionFiles(parts))).toBe(true))).toBeLessThan(5);
+  expect(await processorSeconds(() => expect(unionFileLists(parts, []).map(hasAll)).toEqual([true]))).toBeLessThan(5);
+  expect(await processorSeconds(async () => expect((await unionFileListsInSlices([], parts)).map(hasAll)).toEqual([true]))).toBeLessThan(5);
+}, 120_000);
+
+test('one file with many parts is added up in slices, too', async () => {
+  const parts = Array.from({ length: 10 }, (_, i) => file('/w/a.ts', [[i + 1, 1]]));
+  let yields = 0;
+  const yieldToLoop = (): Promise<void> => { yields++; return Promise.resolve(); };
+  expect(await unionFileListsInSlices(parts, [], { sliceMs: 0, yieldToLoop })).toEqual([unionFiles(parts)]);
+  expect(yields).toBe(9);
 });
 
 test('unionFileLists unions by path and keeps files present on one side only', () => {

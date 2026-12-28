@@ -88,6 +88,14 @@ test('paths under .git and excluded paths reach no listener', () => {
   expect(seen.map(e => e.rel)).toEqual(['.github/workflows/ci.yml']);
 });
 
+test('an excluded path may have a line break in it', () => {
+  events.start();
+  fire('create', n('/w/node_modules/a\nb'));
+  expect(seen).toEqual([]);
+  fire('create', n('/w/src/a\nb'));
+  expect(seen.map(e => e.rel)).toEqual(['src/a\nb']);
+});
+
 test('the excludes follow the setting', () => {
   events.start();
   settings = { ...DEFAULT_SETTINGS, exclude: ['**/gen/**'] };

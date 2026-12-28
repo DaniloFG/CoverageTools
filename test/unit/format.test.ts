@@ -76,6 +76,8 @@ test('a project is labelled by its workspace folder name, then its path inside t
   expect(label('/repo-other/package.json')).toBe('/repo-other/package.json');
   expect(label('/elsewhere/coverage')).toBe('/elsewhere/coverage');
   expect(projectLabel('/repo/a', [], path.posix)).toBe('/repo/a');
+  // The root of a disk is a folder without a name.
+  expect(['/', '/a/package.json'].map(l => projectLabel(l, [{ name: '', fsPath: '/' }], path.posix))).toEqual(['/', '/a/package.json']);
 });
 
 test('on Windows the folder is matched without regard to case and the label uses forward slashes', () => {

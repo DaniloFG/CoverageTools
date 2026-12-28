@@ -21,8 +21,12 @@ export interface BatcherOptions {
 }
 
 interface Group {
-  /** Paths seen since the last flush, oldest first. */
-  paths: string[];
+  /** Paths seen since the last flush, in the order of their last events, with the burst of each. */
+  paths: Map<string, number>;
+  /** The number of the last burst: events with less than the quiet time from each to the next. */
+  burst: number;
+  /** When the last event came. */
+  last: number;
   /** Bumped by every event, so that a retry of an older report is not started after a newer event. */
   generation: number;
   debounce?: unknown;
@@ -42,13 +46,16 @@ function dirOf(path: string): string {
   return path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
 }
 
-/** The reports to ingest: the highest-priority format (the most recently pushed among equals), per directory when `many`, else once. */
-function pick(paths: readonly string[], many: boolean): string[] {
+/**
+ * The reports to ingest: the highest-priority format of the last burst (the most recently pushed among equals), per directory when `many`,
+ * else once.
+ */
+function pick(paths: ReadonlyMap<string, number>, many: boolean): string[] {
   const best = new Map<string, string>();
-  for (const p of paths) {
+  for (const [p, burst] of paths) {
     const dir = many ? dirOf(p) : '';
     const current = best.get(dir);
-    if (current === undefined || rank(p) <= rank(current)) {
+    if (current === undefined || burst !== paths.get(current) || rank(p) <= rank(current)) {
       best.delete(dir); // keeps the map ordered by the last push
       best.set(dir, p);
     }
@@ -66,18 +73,20 @@ export class ReportBatcher {
 
   constructor(private readonly o: BatcherOptions) {}
 
-  push(path: string): void {
+  /** @param at When the event came, if it waited to be pushed: each burst takes the place of the one before it, as it would have done then. */
+  push(path: string, at = Date.now()): void {
     if (this.disposed) return;
     const key = this.o.groupOf(path);
     if (this.o.isSuppressed(key)) return;
     let group = this.groups.get(key);
     if (!group) {
-      group = { paths: [], generation: 0, running: false };
+      group = { paths: new Map(), burst: 0, last: at, generation: 0, running: false };
       this.groups.set(key, group);
     }
-    const seen = group.paths.indexOf(path);
-    if (seen >= 0) group.paths.splice(seen, 1);
-    group.paths.push(path);
+    if (at - group.last >= this.o.debounceMs) group.burst++;
+    group.last = at;
+    group.paths.delete(path); // Behind the others: its last event counts.
+    group.paths.set(path, group.burst);
     group.generation++;
     this.clearTimer(group, 'retry');
     this.clearTimer(group, 'debounce');
@@ -99,7 +108,7 @@ export class ReportBatcher {
 
   private flush(key: string, group: Group): void {
     const paths = pick(group.paths, this.o.ingestsMany?.(key) ?? false);
-    group.paths = [];
+    group.paths.clear();
     if (this.o.isSuppressed(key)) {
       this.forgetIfIdle(key, group);
       return;
@@ -150,7 +159,7 @@ export class ReportBatcher {
   }
 
   private forgetIfIdle(key: string, group: Group): void {
-    const idle = !group.running && group.debounce === undefined && group.retry === undefined && group.paths.length === 0;
+    const idle = !group.running && group.debounce === undefined && group.retry === undefined && group.paths.size === 0;
     if (idle && this.groups.get(key) === group) this.groups.delete(key);
   }
 

@@ -20,6 +20,12 @@ function lineNumber(value: string | undefined): number {
   return n >= 1 ? n : 0;
 }
 
+/** Each file may be looked for under all of them. */
+const MAX_SOURCES = 100;
+
+/** More branches than any report has: a line can say that it has billions, and each is counted out. */
+const MAX_ARMS = 5_000_000;
+
 /** Which `<line>` elements are counted: the ones directly in the class, or the ones of its methods. */
 type Level = 'class' | 'method';
 
@@ -44,7 +50,9 @@ interface Pass {
  */
 export function parseCobertura(xml: string, ctx: ParseContext): ParsedReport {
   const pass = parseLevel(xml, ctx, 'class');
-  if (pass.classLines !== pass.linesValid && pass.methodLines === pass.linesValid) return parseLevel(xml, ctx, 'method').report;
+  // A tool that does not add up its lines may write 0 or nothing for the total.
+  const isOfMethods = pass.methodLines > 0 && pass.methodLines === pass.linesValid && pass.classLines !== pass.linesValid;
+  if (isOfMethods) return parseLevel(xml, ctx, 'method').report;
   return pass.report;
 }
 
@@ -62,7 +70,7 @@ const MAX_UNPLACED = 200;
  * they are only added when that explains the report's total exactly.
  */
 function addUnplacedBranches(classes: readonly ClassBranches[], covered: number, total: number): void {
-  if (!(total > 0) || !(covered >= 0) || covered > total) return;
+  if (!(total > 0) || total > MAX_ARMS || !(covered >= 0) || covered > total) return;
   if (classes.length === 0) return;
   const found: Array<[number, number]> = classes.length === 1 ? [[covered, total]] : [];
   if (classes.length > 1) {
@@ -100,6 +108,7 @@ function parseLevel(xml: string, ctx: ParseContext, level: Level): Pass {
   let linesValid: number | undefined;
   let classLines = 0;
   let methodLines = 0;
+  let armCount = 0;
   /** What the report counts and its lines do not show yet. */
   let branchesCovered = NaN;
   let branchesTotal = NaN;
@@ -133,6 +142,8 @@ function parseLevel(xml: string, ctx: ParseContext, level: Level): Pass {
               const cond = attrs['condition-coverage'];
               const arms = cond === undefined ? undefined : parseConditions(cond);
               if (arms !== undefined) {
+                armCount += arms[1];
+                if (armCount > MAX_ARMS) throw new NotCoverageReportError('Not a Cobertura report: it has more branches than there can be');
                 branchesCovered -= arms[0];
                 branchesTotal -= arms[1];
                 if (current !== undefined) {
@@ -191,7 +202,7 @@ function parseLevel(xml: string, ctx: ParseContext, level: Level): Pass {
           return;
         case 'source': {
           const source = (sourceText ?? '').trim();
-          if (source !== '') sources.push(source);
+          if (source !== '' && sources.length < MAX_SOURCES) sources.push(source);
           sourceText = undefined;
           return;
         }

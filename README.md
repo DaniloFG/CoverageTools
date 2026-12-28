@@ -4,6 +4,9 @@
 
 See [What's included](#whats-included) and [CHANGELOG.md](CHANGELOG.md).
 
+There is also one for Visual Studio 2022 and 2026:
+[Coverage Tools for Visual Studio](https://github.com/DaniloFG/CoverageTools/blob/main/visualstudio/README.md).
+
 ## The problem
 
 VS Code can show test coverage natively: the **Test Coverage** view, a
@@ -97,6 +100,8 @@ write, whatever tool wrote it:
 
 A test run only produces data if it writes one of these. A plain
 `dotnet test`, `yarn test`, or `pytest` without coverage options is ignored.
+When projects of different stacks share a folder, the name of a report says
+which of them it belongs to.
 
 ## Usage
 
@@ -271,7 +276,7 @@ against them:
 - **One run at a time, unless you ask.** Test runs are separate processes,
   queued so your machine stays usable. Parallel runs are opt-in and limited to
   the cores and free memory of the machine.
-- **Small.** The bundled code is about 100 KB.
+- **Small.** The bundled code is about 130 KB.
 - **No telemetry and no network access.**
 
 ## Settings
@@ -290,6 +295,10 @@ against them:
 | `coverageTools.python.interpreter` | `""` (auto-detect) | Python interpreter used to run tests and convert `.coverage` files. Empty: the project's `.venv` or `venv`, then the interpreter selected in the Python extension, then `python3` (on Windows: `py`, `python`, `python3`) |
 | `coverageTools.python.extraArgs` | `[]` | Extra arguments for the Python test runner (pytest or unittest) |
 | `coverageTools.commands` | `{}` | Your own coverage command per project: maps a project directory, relative to the workspace folder, to a command line run there through the shell. `${coverageDir}` is replaced with a temporary directory where the command must write an Istanbul JSON, Cobertura or LCOV report. The directory becomes a project (full runs only) and replaces any project found inside it |
+
+The globs of `coverageTools.watch.globs` can have 10,000 characters in all,
+enough for some 400 of them, and so can those of `coverageTools.exclude`. The
+ones there is no room for are left out, and the output says so.
 
 ## Requirements
 
@@ -350,10 +359,11 @@ against them:
 - **What c8 leaves out** is c8's own choice: its defaults, or the project's c8
   or nyc configuration. By default it counts spec files that are not in a
   `test` or `__tests__` folder; exclude them in `.c8rc.json` if you do not want them.
-- **Very large selections on Windows.** Running a folder with a great many
+- **Very large selections on Windows.** Running a great many .NET or Python
   test files at once can exceed the Windows command-line length limit, because
-  each selected test file is passed on the command line; run the whole project
-  or a smaller folder instead.
+  each one is passed on the command line; run the whole project or a smaller
+  folder instead. A large selection of Jest or Vitest files is split into
+  several runs.
 
 **.NET**
 
@@ -361,9 +371,14 @@ against them:
   also pick up a same-named class in another namespace (for example
   `Tests.CalcTests` and `UnitTests.CalcTests`).
 - **Generic and inherited test classes.** A partial run of a generic test
-  class can also run another class whose name starts the same, and tests
-  declared in an abstract base class run only when you run the file of the
-  derived class.
+  class can also run another class whose name starts the same. The tests of an
+  abstract class run with the classes that derive from it: run the files of
+  those classes, or their folder. A class that declares no test of its own
+  counts as a test class when it has a base class and its name ends in `Test`,
+  `Tests`, `Spec` or `Specs`, or when the name of its base class does
+  (`StorageTestsBase` too); any other runs with the whole project only. With
+  TUnit, what decides is the attribute `[InheritsTests]` on the class, whatever
+  the names.
 - **TUnit and the global namespace.** With TUnit, a partial run that includes
   a test class in the global namespace also runs same-named classes in every
   namespace.

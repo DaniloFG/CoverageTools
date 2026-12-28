@@ -99,6 +99,25 @@ test('among same-format reports, the most recently pushed wins', async () => {
   expect(calls.map(c => c[1])).toEqual(['/a/TestResults/g2/coverage.cobertura.xml', '/a/TestResults/g1/coverage.cobertura.xml']);
 });
 
+test('of reports that waited, only what came in one burst with the last one competes by format', async () => {
+  const { timers, calls, batcher } = setup();
+  batcher.push('/a/coverage/coverage-final.json', 0);
+  batcher.push('/a/coverage/lcov.info', 3_000);
+  batcher.push('/a/coverage/cobertura-coverage.xml', 3_749);
+  batcher.push('/a/coverage/lcov.info', 4_498);
+  await timers.advance(750);
+  expect(calls).toEqual([['/a', '/a/coverage/cobertura-coverage.xml']]);
+});
+
+test('a report that came 750 ms after the last event of its group takes the place of the others, whatever its format', async () => {
+  const { timers, calls, batcher } = setup();
+  batcher.push('/a/coverage/coverage-final.json', 0);
+  batcher.push('/b/coverage/lcov.info', 400); // Of another group.
+  batcher.push('/a/coverage/lcov.info', 750);
+  await timers.advance(750);
+  expect(calls).toEqual([['/b', '/b/coverage/lcov.info'], ['/a', '/a/coverage/lcov.info']]);
+});
+
 test('events for a suppressed group are discarded', async () => {
   const { timers, calls, batcher } = setup({ suppressed: group => group === '/a' });
   batcher.push('/a/coverage/lcov.info');
@@ -213,6 +232,21 @@ test('distinct reports of a group are all ingested when the group allows several
   expect(calls).toHaveLength(2);
   expect(calls[0]).toContain('/g1/');
   expect(calls[1]).toContain('/g2/');
+});
+
+test('each directory gives the best report of its last burst when the group allows several', async () => {
+  const timers = fakeTimers();
+  const calls: string[] = [];
+  const batcher = new ReportBatcher({
+    debounceMs: 750, retryMs: 1000, groupOf: () => 'dir:/w', isSuppressed: () => false, ingestsMany: () => true,
+    ingest: async (_g, p) => { calls.push(p); return 'ok'; }, timers,
+  });
+  batcher.push('/w/1/coverage-final.json', 0);
+  batcher.push('/w/2/coverage-final.json', 0);
+  batcher.push('/w/2/lcov.info', 700);
+  batcher.push('/w/1/lcov.info', 3_000);
+  await timers.advance(750);
+  expect(calls).toEqual(['/w/2/coverage-final.json', '/w/1/lcov.info']);
 });
 
 test('only the failed report of a group is retried', async () => {

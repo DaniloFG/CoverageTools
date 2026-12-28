@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -11,9 +11,11 @@ import { nodeGenericAdapter } from '../../src/adapters/nodeGeneric';
 import { pythonAdapter } from '../../src/adapters/python';
 import type { Adapter, FsReader, Project } from '../../src/adapters/types';
 import { vitestAdapter } from '../../src/adapters/vitest';
-import { discover, refreshFile, resolveTarget, type DiscoveryState } from '../../src/discovery';
+import { discover, isKnown, MARKER_FILE, refreshFile, resolveTarget, type DiscoveryState, type TestFileCache } from '../../src/discovery';
+import { matchesAny } from '../../src/glob';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings';
 import { nodeFsReader } from '../e2e/helpers';
+import { processorSeconds } from './adapters/processorTime';
 
 /**
  * Stands in for the MTP adapter until it exists: a test project on Microsoft.Testing.Platform, with
@@ -51,6 +53,7 @@ const VSTEST_CSPROJ =
 const MTP_UNKNOWN_CSPROJ =
   '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><IsTestProject>true</IsTestProject>' +
   '<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner></PropertyGroup></Project>';
+const TUNIT_CSPROJ = '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="TUnit" Version="0.6.0" /></ItemGroup></Project>';
 const LIBRARY_CSPROJ = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>';
 const TEST_CS = 'public class CalcTests { [Fact] public void Adds() { } }';
 const HELPER_CS = 'public static class Helper { /* [Fact] */ public static string S = "[Fact]"; }';
@@ -204,6 +207,27 @@ test('.cs files are read in batches with the event loop free in between, and the
   // Without statMtime every discovery reads the files again.
   await discover([root], fs, () => settings(), adapters);
   expect(csReads()).toBe(before + 1 + 45);
+});
+
+test('whether a .cs file has tests is told again for another test framework, though nobody wrote the file', async () => {
+  // Tests that it inherits: xUnit runs them, TUnit would with [InheritsTests].
+  const root = await tree({ 'T/A.csproj': TUNIT_CSPROJ, 'T/OrderTests.cs': 'public class OrderTests : RepositoryTests<Order> { }' });
+  const cache: TestFileCache = new Map();
+  const testsOf = async (): Promise<object> => {
+    const { testFiles } = await discover([root], nodeFsReader(), () => settings(), ADAPTERS, { statMtime: async () => 1, testFileCache: cache });
+    return Object.fromEntries([...testFiles].map(([key, found]) => [path.basename(key), found.map(f => path.basename(f))]));
+  };
+  expect(await testsOf()).toEqual({ 'A.csproj': [] });
+  await writeFile(at(root, 'T/A.csproj'), VSTEST_CSPROJ);
+  expect(await testsOf()).toEqual({ 'A.csproj': ['OrderTests.cs'] });
+  await writeFile(at(root, 'T/A.csproj'), TUNIT_CSPROJ);
+  expect(await testsOf()).toEqual({ 'A.csproj': [] });
+
+  // Projects in one directory, each with its own framework, whichever is asked about first.
+  await writeFile(at(root, 'T/B.csproj'), VSTEST_CSPROJ);
+  await writeFile(at(root, 'T/C.csproj'), TUNIT_CSPROJ);
+  cache.clear();
+  for (let i = 0; i < 2; i++) expect(await testsOf()).toEqual({ 'A.csproj': [], 'B.csproj': ['OrderTests.cs'], 'C.csproj': [] });
 });
 
 test('in one Node directory the order is custom, jest, vitest, node-generic', async () => {
@@ -571,6 +595,53 @@ test('refreshFile updates one test file without a new discovery, and asks for on
   expect((await refreshFile({ ...state }, at(root, 'web/a.test.js'), fs)).rediscover).toBe(true);
 });
 
+test('refreshFile asks for a new discovery for the first test of a Python project inside another one, and for the last one of the other', async () => {
+  const root = await tree({ 'pyproject.toml': '', 'tests/test_a.py': PY_TEST, 'api/pyproject.toml': '', 'api/app.py': '' });
+  const fs = countingFs();
+  let state = await run([root], settings(), fs);
+  expect(summary(state, root)).toEqual([['python', '.']]);
+
+  await mkdir(at(root, 'api/tests'));
+  await writeFile(at(root, 'api/tests/test_b.py'), PY_TEST);
+  expect((await refreshFile(state, at(root, 'api/tests/test_b.py'), fs)).rediscover).toBe(true);
+  expect((await refreshFile(state, at(root, 'api/tests'), fs)).rediscover).toBe(true);
+  expect(summary(await run([root], settings(), fs), root)).toEqual([['python', 'api']]);
+
+  // Outside of any other marker it is only one more test.
+  await writeFile(at(root, 'tests/test_c.py'), PY_TEST);
+  const more = await refreshFile(state, at(root, 'tests/test_c.py'), fs);
+  expect(more.rediscover).toBe(false);
+  expect([...more.state.testFiles.values()]).toEqual([[at(root, 'tests/test_a.py'), at(root, 'tests/test_c.py')]]);
+
+  // The outer project has the tests of the inner one, which do not ask for anything when they are saved.
+  const outer = settings({ nestedProjects: 'outer' });
+  state = await run([root], outer, fs);
+  expect(summary(state, root)).toEqual([['python', '.']]);
+  expect(await refreshFile(state, at(root, 'api/tests/test_b.py'), fs)).toEqual({ state, rediscover: false });
+  expect(await refreshFile(state, at(root, 'api/tests'), fs)).toEqual({ state, rediscover: false });
+  await unlink(at(root, 'tests/test_a.py'));
+  const fewer = await refreshFile(state, at(root, 'tests/test_a.py'), fs);
+  expect(fewer.rediscover).toBe(false);
+  await unlink(at(root, 'tests/test_c.py'));
+  expect((await refreshFile(fewer.state, at(root, 'tests/test_c.py'), fs)).rediscover).toBe(true);
+  expect(summary(await run([root], outer, fs), root)).toEqual([['python', 'api']]);
+});
+
+test('refreshFile asks for a new discovery when the directory of a custom command comes to be there', async () => {
+  const root = await tree({ 'web/package.json': JEST('web'), 'web/a.test.js': '' });
+  const fs = countingFs();
+  const commands = settings({ commands: { 'tools/legacy': 'make' } });
+  const state = await run([root], commands, fs);
+  expect(summary(state, root)).toEqual([['jest', 'web']]);
+
+  await mkdir(at(root, 'tools'));
+  expect(await refreshFile(state, at(root, 'tools'), fs)).toEqual({ state, rediscover: false });
+  await mkdir(at(root, 'tools/legacy'));
+  expect((await refreshFile(state, at(root, 'tools/legacy'), fs)).rediscover).toBe(true);
+  expect((await refreshFile(state, at(root, 'tools'), fs)).rediscover).toBe(true); // Moved in with it.
+  expect(summary(await run([root], commands, fs), root)).toEqual([['custom', 'tools/legacy'], ['jest', 'web']]);
+});
+
 test('custom commands apply after the nesting rule', async () => {
   const files = {
     'package.json': JEST('root'),
@@ -593,6 +664,89 @@ test('custom commands apply after the nesting rule', async () => {
   ]);
   expect(outer.testFiles.get(outer.projects[0].key)).toEqual([at(root, 'root.test.js')]);
 });
+
+test('a selection of thousands of test files is resolved at once, with the files of a state that has changed', async () => {
+  const project: Project = { key: 'project:app', adapter: 'vitest', ecosystem: 'node', dir: path.resolve('/w/app'), name: 'app', supportsPartial: true, meta: {} };
+  const files = Array.from({ length: 8_000 }, (_, i) => path.join(project.dir, 'src', `feature${i % 100}`, `component${i}.test.ts`));
+  const state: DiscoveryState = {
+    folders: [project.dir], projects: [project], testFiles: new Map([[project.key, files]]), solutions: new Map(), runnablePaths: new Set(files),
+  };
+  const found = (from: DiscoveryState, paths: readonly string[]): number => paths.filter(p => resolveTarget(p, false, from).length === 1).length;
+  expect(await processorSeconds(() => expect(found(state, files)).toBe(files.length))).toBeLessThan(5);
+  expect(found({ ...state, testFiles: new Map([[project.key, files.slice(1)]]) }, files.slice(0, 2))).toBe(1);
+  expect(resolveTarget(path.join(project.dir, 'src', 'component.ts'), false, state)).toEqual([]);
+}, 120_000);
+
+test('a folder with thousands of test files that is moved in is taken over at once', async () => {
+  const root = await tree({ 'package.json': JEST('app'), 'src/a.test.js': '' });
+  const many = (folder: string): string[] => Array.from({ length: 5_000 }, (_, i) => at(root, `${folder}/b${i}.test.js`));
+  // The files that are there besides those on the disk: a disk with so many takes longer than what is measured.
+  let there = many('src');
+  const real = nodeFsReader();
+  const fs: FsReader = {
+    ...real,
+    exists: async p => p === at(root, 'more') || (await real.exists(p)),
+    find: async (dir, include, exclude) => [
+      ...(dir === root || dir === at(root, 'src') ? await real.find(dir, include, exclude) : []),
+      ...(include.some(glob => glob.includes('ts,tsx')) ? there.filter(f => f.startsWith(dir + path.sep)) : []),
+    ],
+  };
+  const state = await run([root], settings(), fs);
+  const { key } = state.projects[0];
+  expect(state.testFiles.get(key)).toHaveLength(5_001);
+
+  there = [...there, ...many('more')];
+  let next = state;
+  expect(await processorSeconds(async () => { next = (await refreshFile(state, at(root, 'more'), fs)).state; })).toBeLessThan(5);
+  expect(next.testFiles.get(key)).toHaveLength(10_001);
+  // What was known already keeps its place, and is not there twice.
+  expect((await refreshFile(next, at(root, 'more'), fs)).state).toBe(next);
+}, 120_000);
+
+/** Files in memory: a disk with so many takes longer than what is measured. */
+function memoryFs(files: ReadonlyMap<string, string>): FsReader {
+  const paths = [...files.keys()].sort();
+  const dirs = new Set<string>();
+  for (const file of paths) for (let d = path.dirname(file); !dirs.has(d); d = path.dirname(d)) dirs.add(d);
+  return {
+    readText: async p => files.get(p),
+    exists: async p => files.has(p) || dirs.has(p),
+    find: async (dir, include, exclude) => {
+      const start = dir + path.sep;
+      const rel = (f: string) => f.slice(start.length).split(path.sep).join('/');
+      return paths.filter(f => f.startsWith(start) && matchesAny(rel(f), include) && !matchesAny(rel(f), exclude));
+    },
+  };
+}
+
+test.each([
+  ['python', 'pyproject.toml', '[project]\nname = "service"\n', (i: number) => `tests/test_feature${i}.py`],
+  ['jest', 'package.json', JEST('service'), (i: number) => `src/feature${i}.test.js`],
+])('hundreds of %s projects cost what their files do, not what those of all the others do', async (adapter, marker, text, testFile) => {
+  const root = path.resolve('/w');
+  const files = new Map<string, string>();
+  for (let i = 0; i < 500; i++) {
+    files.set(at(root, `packages/service${i}/${marker}`), text);
+    for (let k = 0; k < 20; k++) files.set(at(root, `packages/service${i}/${testFile(k)}`), '');
+  }
+  const fs = memoryFs(files);
+  let state: DiscoveryState | undefined;
+  expect(await processorSeconds(async () => { state = await run([root], settings(), fs); })).toBeLessThan(5);
+  expect(state?.projects.map(p => p.adapter)).toEqual(Array.from({ length: 500 }, () => adapter));
+  expect([...state!.testFiles.values()].map(tests => tests.length)).toEqual(Array.from({ length: 500 }, () => 20));
+}, 120_000);
+
+test('thousands of custom commands are sorted out at once', async () => {
+  const root = path.resolve('/w');
+  const files = new Map(['app/readme.md', 'app/py/test_a.py', 'lib/test_b.py'].map(rel => [at(root, rel), '']));
+  // All of them for the same directory, but for the first one: it is inside it.
+  const commands = Object.fromEntries([['app/py', 'make py'], ...Array.from({ length: 5_000 }, (_, i) => [`app/${i}/..`, `make ${i}`])]);
+  let state: DiscoveryState | undefined;
+  expect(await processorSeconds(async () => { state = await run([root], settings({ commands }), memoryFs(files)); })).toBeLessThan(5);
+  expect(summary(state!, root)).toEqual([['python', '.'], ['custom', 'app']]);
+  expect(state!.projects[1].meta.command).toBe('make 0');
+  expect(state!.testFiles.get(state!.projects[0].key)).toEqual([at(root, 'lib/test_b.py')]);
+}, 120_000);
 
 test('resolveTarget on a directory with nested projects also runs the tests of the enclosing project there', async () => {
   const root = await tree({
@@ -668,6 +822,54 @@ test('refreshFile: projects or solutions in a directory moved in or deleted ask 
   // A deleted directory that held only a solution.
   await rm(at(root, 'sols'), { recursive: true });
   expect((await refreshFile(state, at(root, 'sols'), fs)).rediscover).toBe(true);
+});
+
+test('what can be deleted with a change in what a discovery finds is known, whatever its name', async () => {
+  const root = await tree({
+    'web/package.json': JEST('web'), 'web/a.test.js': '', 'web/docs/Old.Parts/a.md': '',
+    'web/src/x/b.test.js': '', 'web/src/x/b.test.js.snap': '', 'web/src/x/util.js': '',
+    'net/Acme.Json/T/T.csproj': VSTEST_CSPROJ, 'net/Acme.Json/T/Calc/CalcTests.cs': TEST_CS, 'net/Acme.Json/T/Calc/Helper.cs': HELPER_CS,
+    'net/Acme.Json/Lib/Calc.cs': HELPER_CS,
+    'sols/old/All.sln': sln('..\\..\\net\\Acme.Json\\T\\T.csproj'), 'sols/None.sln': sln('..\\gone.csproj'),
+    'py/setup.py': '', 'py/tests/unit/test_a.py': PY_TEST, 'py/app/main.py': '', 'empty/tox.ini': '',
+    'legacy/run.sh': '', 'legacy/tests/test_l.py': PY_TEST,
+    'more/Inner.Xml/app/package.json': JEST('app'), 'more/Inner.Xml/app/c.test.js': '', 'more/Inner.Xml/notes': '', 'more/notes': '',
+  });
+  const folders = [root, at(root, 'more/Inner.Xml')];
+  const own = settings({ commands: { legacy: 'make cov' } });
+  const state = await run(folders, own);
+  const found = ({ projects, testFiles, solutions }: DiscoveryState): object => ({ projects, testFiles, solutions });
+  const known: string[] = [];
+  const paths = (await readdir(root, { recursive: true })).map(p => p.split(path.sep).join('/')).sort();
+  for (const rel of paths) {
+    const gone = at(root, rel);
+    const fs = nodeFsReader();
+    const isThere = (p: string): boolean => p !== gone && !p.startsWith(gone + path.sep);
+    const without: FsReader = {
+      readText: async p => (isThere(p) ? fs.readText(p) : undefined),
+      exists: async p => isThere(p) && fs.exists(p),
+      find: async (...search) => (await fs.find(...search)).filter(isThere),
+    };
+    const then = await run(folders, own, without);
+    if (isKnown(state, gone)) {
+      known.push(rel);
+      expect(found(then), rel).not.toEqual(found(state));
+    } else if (!MARKER_FILE.test(path.basename(rel))) {
+      // The name of a file that makes projects is enough.
+      expect(found(then), rel).toEqual(found(state));
+      expect(await refreshFile(state, gone, without), rel).toEqual({ state, rediscover: false });
+    }
+  }
+  expect(known).toEqual([
+    'legacy',
+    'more', 'more/Inner.Xml', 'more/Inner.Xml/app', 'more/Inner.Xml/app/c.test.js', 'more/Inner.Xml/app/package.json',
+    'net', 'net/Acme.Json', 'net/Acme.Json/T', 'net/Acme.Json/T/Calc', 'net/Acme.Json/T/Calc/CalcTests.cs', 'net/Acme.Json/T/T.csproj',
+    'py', 'py/setup.py', 'py/tests', 'py/tests/unit', 'py/tests/unit/test_a.py',
+    'sols', 'sols/old', 'sols/old/All.sln',
+    'web', 'web/a.test.js', 'web/package.json', 'web/src', 'web/src/x', 'web/src/x/b.test.js',
+  ]);
+  expect(isKnown(state, path.dirname(root))).toBe(true);
+  expect(isKnown(state, `${root}-more`)).toBe(false);
 });
 
 test('refreshFile stats the path once and searches it as a directory moved in only when it is one', async () => {

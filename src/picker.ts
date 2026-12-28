@@ -36,7 +36,8 @@ export function pickerRows(
   for (const project of projects) {
     const folder = folderOf(project);
     if (headed && folder !== current) {
-      rows.push({ kind: 'folder', label: folders.find(f => f.fsPath === folder)?.name ?? path.basename(folder) });
+      // The root of a disk has no name.
+      rows.push({ kind: 'folder', label: (folders.find(f => f.fsPath === folder)?.name ?? path.basename(folder)) || folder });
     }
     current = folder;
     const where = path.relative(folder, project.definingFile ?? project.dir).split(path.sep).join('/');

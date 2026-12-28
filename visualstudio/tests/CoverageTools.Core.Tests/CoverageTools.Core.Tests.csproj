@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0</TargetFrameworks>
+    <!-- Only where the SDK knows it, so that the .NET 8 SDK builds the solution too. -->
+    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppTargetFrameworkVersion)', '10.0'))">net8.0;net10.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CoverageTools.Core/CoverageTools.Core.csproj" />
+  </ItemGroup>
+
+  <!-- What of the Visual Studio layer uses nothing of Visual Studio or WPF, so that it is tested on Linux too. -->
+  <ItemGroup>
+    <Compile Include="../../src/CoverageTools.VisualStudio/Logic/**/*.cs" LinkBase="VisualStudio/Logic" />
+    <Compile Include="../../src/CoverageTools.VisualStudio/Services/I*.cs" LinkBase="VisualStudio/Services" />
+    <Compile Include="../../src/CoverageTools.VisualStudio/Ids.cs;../../src/CoverageTools.VisualStudio/AutomationIds.cs" LinkBase="VisualStudio" />
+    <PackageReference Include="Microsoft.VisualStudio.Threading" Version="$(VisualStudioThreadingVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(TestSdkVersion)" />
+    <PackageReference Include="xunit" Version="$(XunitVersion)" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="$(XunitRunnerVersion)" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

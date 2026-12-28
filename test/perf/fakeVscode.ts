@@ -6,7 +6,7 @@
 // with esbuild, in the fresh processes the activation-time test starts.
 import Module from 'node:module';
 import nodePath from 'node:path';
-import { globToRegExp } from '../../src/glob';
+import { compileGlob } from '../../src/glob';
 
 export interface FileCall { api: 'fs.stat' | 'fs.readFile' | 'fs.readDirectory' | 'findFiles' | 'createFileSystemWatcher'; path: string }
 
@@ -167,8 +167,8 @@ export function createFakeVscode(options: FakeOptions = {}) {
       const pattern = typeof include === 'string' ? new RelativePattern(folders[0]?.uri ?? Uri.file('/'), include) : include;
       const base = pattern.baseUri.fsPath;
       record('findFiles', base);
-      const inc = globToRegExp(pattern.pattern);
-      const exc = exclude ? globToRegExp(exclude) : undefined;
+      const inc = compileGlob(pattern.pattern);
+      const exc = exclude ? compileGlob(exclude) : undefined;
       const out: Uri[] = [];
       for (const f of files.keys()) {
         const rel = nodePath.relative(base, f).split(nodePath.sep).join('/');

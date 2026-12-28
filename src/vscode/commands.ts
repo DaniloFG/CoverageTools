@@ -114,6 +114,7 @@ async function run(deps: CommandDeps, inFlight: InFlight, requested: RunItem[]):
               const message = under.end(item.project.name);
               if (message !== undefined) progress.report({ message });
             },
+            warn: deps.log,
           });
         } finally {
           cancel.dispose();

@@ -178,3 +178,106 @@ test('replaceInSlices gives the event loop control back, then replaces like repl
   await store.replaceInSlices('a', many, options);
   expect(store.merged()).toHaveLength(2000);
 });
+
+test('of the replacements of a project that overlap, the last one to start wins, whichever ends first', async () => {
+  const store = new CoverageStore();
+  const goOn: Array<() => void> = [];
+  // Each waits once: after its sixteenth file.
+  const start = (name: string): Promise<void> => store.replaceInSlices(
+    'a', Array.from({ length: 16 }, (_, i) => file(`/${name}/f${i}.ts`, [[1, 1]])),
+    { sliceMs: 0, yieldToLoop: () => new Promise(resolve => goOn.push(resolve)) });
+  const held = (): string[] => [...new Set(store.merged().map(e => e.path.split('/')[1]))];
+
+  const first = start('first');
+  const second = start('second');
+  goOn[1]();
+  await second;
+  const third = start('third');
+  goOn[0]();
+  await first;
+  expect(held()).toEqual(['second']);
+  goOn[2]();
+  await third;
+  expect(held()).toEqual(['third']);
+
+  const fourth = start('fourth');
+  store.replace('a', [file('/run/f.ts', [[1, 1]])]);
+  goOn[3]();
+  await fourth;
+  expect(held()).toEqual(['run']);
+
+  // Cleared is not older than it, either.
+  const fifth = start('fifth');
+  store.replace('a', [file('/run/f.ts', [[1, 1]])]);
+  store.clear();
+  goOn[4]();
+  await fifth;
+  expect(store.keys()).toEqual([]);
+});
+
+test('move gives what one project holds to another, unless a later replacement took the place of what that one has', () => {
+  const store = new CoverageStore();
+  let changes = 0;
+  store.onDidChange(() => changes++);
+  const held = (): object => Object.fromEntries(store.keys().map(key => [key, store.totalsOf(key)]));
+
+  store.replace('early', [file('/w/a.ts', [[1, 1], [2, 1]])]);
+  store.replace('other', [file('/w/b.ts', [[1, 1]])]);
+  changes = 0;
+  store.move('early', 'p');
+  expect([changes, held()]).toEqual([1, { other: { covered: 1, total: 1 }, p: { covered: 2, total: 2 } }]);
+
+  store.replace('early', [file('/w/a.ts', [[1, 1], [2, 1]])]);
+  store.replace('p', [file('/w/a.ts', [[1, 1], [2, 0]])]);
+  changes = 0;
+  store.move('early', 'p');
+  expect([changes, held()]).toEqual([1, { other: { covered: 1, total: 1 }, p: { covered: 1, total: 2 } }]);
+
+  store.replace('late', [file('/w/a.ts', [[1, 0], [2, 0]])]);
+  store.move('late', 'other');
+  expect(store.keys()).toEqual(['other', 'p']);
+  expect(store.totalsOf('other')).toEqual({ covered: 0, total: 2 });
+
+  changes = 0;
+  store.move('late', 'other');
+  store.move('missing', 'p');
+  expect(changes).toBe(0);
+});
+
+test('of what is moved to a project and a replacement of it in slices, the one that started last stays, whichever ends first', async () => {
+  const store = new CoverageStore();
+  const goOn: Array<() => void> = [];
+  const start = (name: string): Promise<void> => store.replaceInSlices(
+    'p', Array.from({ length: 16 }, (_, i) => file(`/${name}/f${i}.ts`, [[1, 1]])),
+    { sliceMs: 0, yieldToLoop: () => new Promise(resolve => goOn.push(resolve)) });
+  const held = (): string[] => [...new Set(store.merged().map(e => e.path.split('/')[1]))];
+
+  const older = start('older');
+  store.replace('early', [file('/moved/f.ts', [[1, 1]])]);
+  store.move('early', 'p');
+  goOn[0]();
+  await older;
+  expect(held()).toEqual(['moved']);
+
+  store.replace('early', [file('/moved/f.ts', [[1, 1]])]);
+  const newer = start('newer');
+  goOn[1]();
+  await newer;
+  store.move('early', 'p');
+  expect(held()).toEqual(['newer']);
+  expect(store.keys()).toEqual(['p']);
+});
+
+test('onDidClear is raised each time everything is cleared, also when there was nothing', () => {
+  const store = new CoverageStore();
+  let clears = 0;
+  const listening = store.onDidClear(() => clears++);
+  store.clear();
+  store.replace('a', [file('/a.ts', [[1, 1]])]);
+  store.clear('a');
+  expect(clears).toBe(1);
+  store.clear();
+  listening.dispose();
+  store.clear();
+  expect(clears).toBe(2);
+});

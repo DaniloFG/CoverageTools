@@ -122,7 +122,7 @@ test('a partial target with no test classes yields a plan with no steps and an e
   const plan = await dotnetVstestAdapter.plan(await detected(fs), { kind: 'partial', paths: [helper] }, ctx(fs));
   expect(plan.steps).toEqual([]);
   expect(plan.reportSearchDir).toBe(tmp);
-  expect(plan.hint).toBe('No test classes were found in the selected files, so there is nothing to run.');
+  expect(plan.hint).toBe('The selected files have no test class to run. The tests of an abstract class run with the classes that derive from it: run the files of those classes.');
 });
 
 test('isTestFile accepts .cs files with test attributes inside the project, outside bin/ and obj/', async () => {

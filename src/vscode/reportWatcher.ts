@@ -4,8 +4,8 @@ import os from 'node:os';
 import nodePath from 'node:path';
 import * as vscode from 'vscode';
 import { resolveInterpreter } from '../adapters/python';
-import type { FsReader, Project } from '../adapters/types';
-import { globToRegExp, oneGlob } from '../glob';
+import type { FsReader } from '../adapters/types';
+import { GlobSet, oneGlob } from '../glob';
 import { formatOf } from '../parsers/load';
 import { NotCoverageReportError, ReportParseError, type ParsedReport } from '../parsers/types';
 import { exec } from '../runner/exec';
@@ -15,7 +15,8 @@ import { applyReport } from '../watcher/apply';
 import { ownerOf, ownersOf, resultsRootOf, unownedKey } from '../watcher/attribution';
 import { ReportBatcher, type IngestResult } from '../watcher/batcher';
 import { ingestCoverageData } from '../watcher/coveragepy';
-import { anyOf, type FileEvent, type FileEventSource } from './fileEvents';
+import { mayBeFolder, type FileEvent, type FileEventSource } from './fileEvents';
+import type { KnownProjects } from './projects';
 
 /** Quiet time after the last event of a group before its report is read. */
 const WATCH_DEBOUNCE_MS = 750;
@@ -23,21 +24,10 @@ const WATCH_DEBOUNCE_MS = 750;
 const RETRY_MS = 1_000;
 /** At most this many report files are looked at in one created folder, then only the recent ones are kept. */
 const MAX_FOLDER_RESULTS = 200;
-/** At most this many created paths wait for the next scan; further ones of the same burst are not looked at. */
 /** At most this many recent reports of one created folder are loaded. */
 const MAX_FOLDER_REPORTS = 50;
+/** At most this many created paths wait for the next scan; further ones of the same burst are not looked at. */
 const MAX_PENDING_DIRS = 1_000;
-/** Extensions of files that are certainly not folders: a created `a.ts` costs no stat, a created `my.results` does. */
-const FILE_EXTENSIONS = new Set([
-  'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'pyc', 'cs', 'csproj', 'sln', 'java', 'kt', 'go', 'rs', 'rb', 'php', 'c', 'cc', 'cpp', 'h', 'hpp',
-  'md', 'txt', 'log', 'yml', 'yaml', 'toml', 'ini', 'cfg', 'lock', 'html', 'css', 'scss', 'map', 'svg', 'png', 'jpg', 'gif', 'zip', 'tgz', 'gz',
-  'sh', 'ps1', 'bat', 'dll', 'exe', 'pdb', 'so', 'o', 'class', 'jar', 'tmp', 'swp', 'bak', 'orig', 'json', 'xml', 'info', 'lcov', 'sqlite', 'db',
-]);
-
-function mayBeFolder(name: string): boolean {
-  const dot = name.lastIndexOf('.');
-  return dot < 0 || !FILE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
-}
 /** At most this many created folders are searched per quiet period (the outermost ones). */
 const MAX_FOLDER_SCANS = 200;
 /**
@@ -52,7 +42,7 @@ export interface ReportWatcherDeps {
   /** The settings that apply to a workspace folder or a file in it. */
   settingsOf(scope: vscode.Uri): Settings;
   /** The discovered projects; a report belongs to the nearest one above it. */
-  projects(): readonly Project[];
+  projects(): KnownProjects;
   /** Whether reports of this group (a project key, or `dir:<results root>`) are to be ignored for now. */
   isSuppressed(key: string): boolean;
   /** Workspace Trust; coverage.py data files are only converted in a trusted workspace. */
@@ -71,8 +61,8 @@ export interface ReportWatcherDeps {
 }
 
 interface Matcher {
-  globs: RegExp | undefined;
-  exclude: RegExp[];
+  globs: GlobSet;
+  exclude: GlobSet;
   excludeGlob: string | undefined;
   /** What a created folder is searched for: the last segment of each report glob, under any directory. */
   folderGlob: string | undefined;
@@ -89,18 +79,27 @@ const posixRelative = (from: string, to: string): string => nodePath.relative(fr
  * timer and probes no interpreter.
  *
  * A folder created with reports already inside comes as one event for the folder (VS Code drops the
- * children's). Created extension-less paths are collected over one quiet period; then only the
+ * children's). Created paths that may be folders are collected over one quiet period; then only the
  * outermost ones are stat'ed and, if they are folders, searched for report names (at most
  * MAX_FOLDER_RESULTS each). Of what is found, only reports written in the last RECENT_REPORT_MS are
  * loaded: a folder moved or copied in brings its old reports, which are not loaded.
+ *
+ * Whose a report is, is only known once the projects are: until the first discovery has ended, reports
+ * wait. The coverage of a report that no project owned goes to its project if one is found later.
  */
 export class ReportWatcher {
   private readonly batcher: ReportBatcher;
   /** Per watched workspace folder: its report globs and excludes, compiled once. */
   private readonly matchers = new Map<string, Matcher>();
-  /** Created extension-less paths waiting for the quiet period to end, with their event. */
+  /** Created paths that may be folders, waiting for the quiet period to end, with their event. */
   private readonly createdDirs = new Map<string, FileEvent>();
   private scanTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The events of reports that wait for the first discovery: where the report is, and when it came. */
+  private waiting: Array<{ path: string; folder: string; rel: string; at: number }> = [];
+  /** By `unowned:` key in the store, the report it was read from. */
+  private readonly unowned = new Map<string, string>();
+  /** The keys of the projects that share a group: a run of any of them may be what wrote its reports. */
+  private readonly sharedGroups = new Map<string, readonly string[]>();
   private readonly subscriptions: vscode.Disposable[];
   private disposed = false;
   /** Aborted on dispose: stops a running coverage.py conversion. */
@@ -112,7 +111,7 @@ export class ReportWatcher {
       retryMs: RETRY_MS,
       groupOf: path => this.groupOf(path),
       ingestsMany: group => group.startsWith('dir:'),
-      isSuppressed: group => deps.isSuppressed(group),
+      isSuppressed: group => (this.sharedGroups.get(group) ?? [group]).some(key => deps.isSuppressed(key)),
       ingest: (_group, path) => this.ingest(path),
       timers: { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) },
     });
@@ -125,6 +124,8 @@ export class ReportWatcher {
       deps.events.onDidFileEvent(e => {
         if (e.kind !== 'delete') this.onEvent(e);
       }),
+      deps.projects().onDidChange(() => this.onProjects()),
+      deps.store.onDidClear(() => this.forgetReports()),
     ];
     this.rebuild();
   }
@@ -134,7 +135,13 @@ export class ReportWatcher {
     this.abort.abort();
     for (const d of this.subscriptions) d.dispose();
     this.clearScan();
+    this.forgetReports();
     this.batcher.dispose();
+  }
+
+  private forgetReports(): void {
+    this.waiting = [];
+    this.unowned.clear();
   }
 
   private rebuild(): void {
@@ -142,11 +149,11 @@ export class ReportWatcher {
     this.clearScan();
     for (const folder of this.folders()) {
       const settings = this.deps.settingsOf(folder.uri);
-      if (!settings.watchEnabled) continue;
+      if (!settings.watchEnabled || settings.watchGlobs.length === 0) continue;
       const names = [...new Set(settings.watchGlobs.map(lastSegment))];
       this.matchers.set(folder.uri.fsPath, {
-        globs: anyOf(settings.watchGlobs),
-        exclude: settings.exclude.map(globToRegExp),
+        globs: new GlobSet(settings.watchGlobs),
+        exclude: new GlobSet(settings.exclude),
         excludeGlob: oneGlob(settings.exclude),
         folderGlob: oneGlob(names.map(n => `**/${n}`)),
       });
@@ -157,10 +164,39 @@ export class ReportWatcher {
   private onEvent(e: FileEvent): void {
     if (this.disposed) return;
     const matcher = this.matchers.get(e.folder);
-    if (matcher === undefined || matcher.globs === undefined) return;
-    if (matcher.globs.test(e.rel)) this.batcher.push(e.path);
-    // A name without a file extension may be a folder created with reports in it (`coverage`, a TestResults run).
+    if (matcher === undefined) return;
+    if (matcher.globs.test(e.rel)) this.push(e.path, e.folder, e.rel);
+    // It may be a folder created with reports in it (`coverage`, a TestResults run).
     else if (e.kind === 'create' && e.rel !== '' && mayBeFolder(e.name)) this.queueCreated(e);
+  }
+
+  private push(path: string, folder: string, rel: string): void {
+    if (this.deps.projects().known !== undefined) this.batcher.push(path);
+    else this.waiting.push({ path, folder, rel, at: Date.now() });
+  }
+
+  /** The projects are known, or are other ones. */
+  private onProjects(): void {
+    for (const { path, folder, rel, at } of this.waiting.splice(0)) {
+      // The folders and settings may be other ones, too.
+      const matcher = this.matchers.get(folder);
+      if (matcher?.globs.test(rel) && !matcher.exclude.test(rel)) this.batcher.push(path, at);
+    }
+    for (const [key, path] of [...this.unowned]) this.adopt(key, path);
+  }
+
+  /** Gives what was read from a report that no project owned to the one that owns it now, if any. */
+  private adopt(key: string, path: string): void {
+    const owner = this.ownerKeyOf(path);
+    if (owner === undefined) return;
+    this.unowned.delete(key);
+    this.deps.store.move(key, owner);
+  }
+
+  /** After the coverage was stored: its project may have been found while the report was read. */
+  private noteUnowned(key: string, path: string): void {
+    this.unowned.set(key, path);
+    this.adopt(key, path);
   }
 
   private queueCreated(e: FileEvent): void {
@@ -198,25 +234,25 @@ export class ReportWatcher {
   private async scanCreatedFolder(e: FileEvent): Promise<void> {
     const { folder, path: dir } = e;
     const matcher = this.matchers.get(folder);
-    if (matcher?.globs === undefined || matcher.folderGlob === undefined) return;
+    if (matcher?.folderGlob === undefined) return;
     const now = this.deps.now?.() ?? Date.now();
-    const found: string[] = [];
+    const found: Array<{ path: string; rel: string }> = [];
     try {
       // The event's one stat, shared with project discovery.
       if ((await e.kindOnDisk()) !== 'directory') return;
       const uris = await vscode.workspace.findFiles(
         new vscode.RelativePattern(vscode.Uri.file(dir), matcher.folderGlob), matcher.excludeGlob ?? null, MAX_FOLDER_RESULTS);
       for (const uri of uris) {
-        const relative = posixRelative(folder, uri.fsPath);
-        if (!matcher.globs.test(relative) || matcher.exclude.some(re => re.test(relative))) continue;
+        const rel = posixRelative(folder, uri.fsPath);
+        if (!matcher.globs.test(rel) || matcher.exclude.test(rel)) continue;
         const { mtime } = await vscode.workspace.fs.stat(uri);
-        if (now - mtime <= RECENT_REPORT_MS && found.length < MAX_FOLDER_REPORTS) found.push(uri.fsPath);
+        if (now - mtime <= RECENT_REPORT_MS && found.length < MAX_FOLDER_REPORTS) found.push({ path: uri.fsPath, rel });
       }
     } catch {
       return; // Gone again, or not readable.
     }
     if (this.disposed || this.matchers.get(folder) !== matcher) return;
-    for (const p of found) this.batcher.push(p);
+    for (const { path, rel } of found) this.push(path, folder, rel);
   }
 
   private folders(): readonly vscode.WorkspaceFolder[] {
@@ -232,29 +268,29 @@ export class ReportWatcher {
     return this.folders().map(f => f.uri.fsPath);
   }
 
-  private keyOf(path: string, signature: string): string {
-    return this.ownerKeyOf(path) ?? unownedKey(path, signature);
-  }
-
   /**
-   * The owning project's key. When projects share a directory (Node and Python at one root) and the
-   * report's format does not tell them apart, each format gets its own key, so that their reports
-   * do not replace each other; the store unions them when it merges.
+   * The owning project's key. When projects share a directory (two .NET projects) and neither the
+   * report's name nor its format tells them apart, each format gets its own key, so that their
+   * reports do not replace each other; the store unions them when it merges.
    */
   private ownerKeyOf(path: string): string | undefined {
     const format = formatOf(path);
-    const owners = ownersOf(path, this.deps.projects(), nodePath, format);
+    const owners = ownersOf(path, this.deps.projects().known ?? [], nodePath, format);
     if (owners.length === 0) return undefined;
-    return owners.length > 1 && format !== undefined ? `${owners[0].key}#${format}` : owners[0].key;
+    if (owners.length === 1 || format === undefined) return owners[0].key;
+    const shared = `${owners[0].key}#${format}`;
+    this.sharedGroups.set(shared, owners.map(owner => owner.key));
+    return shared;
   }
 
   /** coverage.py data: converted with the interpreter of the owning project, or of the file's directory. */
-  private ingestCoverageData(path: string): Promise<IngestResult> {
-    return ingestCoverageData(path, {
+  private async ingestCoverageData(path: string): Promise<IngestResult> {
+    let unowned: string | undefined;
+    const result = await ingestCoverageData(path, {
       isTrusted: () => this.deps.isTrusted(),
       interpreterFor: file => {
         const uri = vscode.Uri.file(file);
-        const dir = ownerOf(file, this.deps.projects(), nodePath, 'coveragepy')?.dir ?? nodePath.dirname(file);
+        const dir = ownerOf(file, this.deps.projects().known ?? [], nodePath, 'coveragepy')?.dir ?? nodePath.dirname(file);
         return resolveInterpreter(dir, this.deps.settingsOf(uri), this.deps.fs, this.deps.pythonSelection(uri));
       },
       exec,
@@ -269,12 +305,14 @@ export class ReportWatcher {
         }
       },
       store: this.deps.store,
-      keyOf: (file, signature) => this.keyOf(file, signature),
+      keyOf: (file, signature) => this.ownerKeyOf(file) ?? (unowned = unownedKey(file, signature)),
       roots: () => this.roots(),
       log: msg => this.deps.log(msg),
       signal: this.abort.signal,
       timers: { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) },
     });
+    if (result === 'ok' && unowned !== undefined && !this.disposed) this.noteUnowned(unowned, path);
+    return result;
   }
 
   private async ingest(path: string): Promise<IngestResult> {
@@ -297,8 +335,11 @@ export class ReportWatcher {
       return 'drop';
     }
     if (this.disposed) return 'drop';
-    const applied = await applyReport(this.deps.store, this.keyOf(path, report.signature), report, path, msg => this.deps.log(msg));
+    const owner = this.ownerKeyOf(path);
+    const key = owner ?? unownedKey(path, report.signature);
+    const applied = await applyReport(this.deps.store, key, report, path, msg => this.deps.log(msg));
     if (!applied || this.disposed) return 'ok';
+    if (owner === undefined) this.noteUnowned(key, path);
     // Tells when a report was taken in (tests wait on this line too).
     this.deps.log(`Loaded ${path} (${report.files.length} file(s)).`);
     return 'ok';
