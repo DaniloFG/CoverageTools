@@ -164,13 +164,16 @@ jobs:
       - name: Check the .vsix
         run: node scripts/check-vsix.mjs release/*.vsix "$VERSION"
 
-      # VsixPublisher comes in the package that builds the .vsix (Microsoft.VSSDK.BuildTools), so its version is the
-      # one the project asks for. The one of Visual Studio changes with the image of the runner.
+      # VsixPublisher comes in Microsoft.VSSDK.BuildTools, the package that builds the .vsix. The one of 18.13.1091 has
+      # the upload refused with "VS30063: You are not authorized", so the one that publishes is of an earlier version.
+      # The .vsix was made and tested with the version of the project, and is not touched here.
       - name: Find VsixPublisher
         id: tool
+        env:
+          PUBLISHER_BUILD_TOOLS: 18.12.1606
         run: |
-          dotnet restore "$EXTENSION"
-          TOOL=$(dotnet msbuild "$EXTENSION" -getProperty:VsSDKToolsPath | tr -d '\r')/VsixPublisher.exe
+          dotnet restore "$EXTENSION" -p:VssdkBuildToolsVersion="$PUBLISHER_BUILD_TOOLS"
+          TOOL=$(dotnet msbuild "$EXTENSION" -p:VssdkBuildToolsVersion="$PUBLISHER_BUILD_TOOLS" -getProperty:VsSDKToolsPath | tr -d '\r')/VsixPublisher.exe
           if [ ! -f "$TOOL" ]; then
             echo "::error::There is no $TOOL. It comes with Microsoft.VSSDK.BuildTools, which $EXTENSION has to reference."
             exit 1
