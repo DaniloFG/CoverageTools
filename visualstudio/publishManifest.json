@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/vsix-publish",
   "identity": {
-    "internalName": "coverage-tools-visual-studio"
+    "internalName": "CoverageTools"
   },
   "publisher": "DaniloFG",
   "overview": "README.md",
