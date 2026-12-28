@@ -38,7 +38,7 @@ describe('publishManifest.json', () => {
 
   test('has the address of the page, which is for good: with another one it would be a new extension', () => {
     expect(publication.publisher).toBe(visualStudioCode.publisher);
-    expect(publication.identity).toEqual({ internalName: 'coverage-tools-visual-studio' });
+    expect(publication.identity).toEqual({ internalName: 'CoverageTools' });
   });
 
   test('has from one to three of the categories that VsixPublisher takes', () => {

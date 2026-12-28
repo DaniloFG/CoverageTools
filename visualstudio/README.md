@@ -400,7 +400,7 @@ You only need the ones your solution uses.
 - **From Visual Studio:** open `Extensions > Manage Extensions`, search for
   "Coverage Tools" and install it. The installation ends after you close Visual
   Studio. The extension is also on the
-  [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=DaniloFG.coverage-tools-visual-studio).
+  [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=DaniloFG.CoverageTools).
 - **From a `.vsix` file:** download `CoverageTools.VisualStudio.vsix` from the
   [GitHub Releases page](https://github.com/DaniloFG/CoverageTools/releases)
   (the releases named "Coverage Tools for Visual Studio"), close Visual Studio

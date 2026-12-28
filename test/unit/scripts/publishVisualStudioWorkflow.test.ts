@@ -246,8 +246,14 @@ describe('the jobs', () => {
     for (const step of allSteps) expect(`${step.run} ${JSON.stringify(step.with)}`).not.toContain('visualstudio/');
   });
 
-  test('the version of the tool that publishes is the one the project asks for', () => {
+  // VsixPublisher 18.13.1091 has the upload refused with VS30063, so the one that publishes is pinned apart from the build.
+  test('the tool that publishes is a pinned one, found where the restore with that version puts it', () => {
     const find = steps(publish).find((step) => step.id === 'tool');
+    expect(find?.env).toEqual({ PUBLISHER_BUILD_TOOLS: '18.12.1606' });
+    for (const command of ['dotnet restore', 'dotnet msbuild']) {
+      const line = find?.run?.split('\n').find((l) => l.includes(command));
+      expect(line).toContain('-p:VssdkBuildToolsVersion="$PUBLISHER_BUILD_TOOLS"');
+    }
     expect(find?.run).toContain('-getProperty:VsSDKToolsPath');
     expect(text).not.toMatch(/buildtools[\\/]|program files/i);
   });
