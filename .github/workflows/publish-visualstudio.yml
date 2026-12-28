@@ -165,12 +165,13 @@ jobs:
         run: node scripts/check-vsix.mjs release/*.vsix "$VERSION"
 
       # VsixPublisher comes in Microsoft.VSSDK.BuildTools, the package that builds the .vsix. The one of 18.13.1091 has
-      # the upload refused with "VS30063: You are not authorized", so the one that publishes is of an earlier version.
-      # The .vsix was made and tested with the version of the project, and is not touched here.
+      # the upload refused with "VS30063: You are not authorized", and the one of 18.12.1606 cannot load
+      # Microsoft.Identity.Client, so the one that publishes is of an earlier version. The .vsix was made and tested
+      # with the version of the project, and is not touched here.
       - name: Find VsixPublisher
         id: tool
         env:
-          PUBLISHER_BUILD_TOOLS: 18.12.1606
+          PUBLISHER_BUILD_TOOLS: 18.5.40034
         run: |
           dotnet restore "$EXTENSION" -p:VssdkBuildToolsVersion="$PUBLISHER_BUILD_TOOLS"
           TOOL=$(dotnet msbuild "$EXTENSION" -p:VssdkBuildToolsVersion="$PUBLISHER_BUILD_TOOLS" -getProperty:VsSDKToolsPath | tr -d '\r')/VsixPublisher.exe
